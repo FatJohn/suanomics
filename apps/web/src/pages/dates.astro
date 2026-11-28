@@ -112,11 +112,14 @@ const months = groupByMonth(briefs)
     font-size: 13px;
     color: var(--ink-2);
   }
+  /* 產業名可能長過一行（例：「半導體與AI供應鏈（晶圓代工、先進封裝…）」），名稱要能折行，
+     方向記號自己不換行，跟在名稱最後一個字後面。 */
   .ind li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
-    white-space: nowrap;
+    max-width: 100%;
+  }
+  .ind li :global(.mark) {
+    margin-left: 0.35em;
+    vertical-align: -1px;
   }
   li a {
     font-weight: 500;
