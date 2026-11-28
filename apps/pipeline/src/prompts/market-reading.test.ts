@@ -1,0 +1,76 @@
+import { checkCompliance } from '@suanomics/shared'
+import { describe, expect, it } from 'vitest'
+import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
+import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
+import { MARKET_READING_SECTION } from './market-reading.js'
+import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
+
+// #150：baguanomics 蒸餾的判讀框架只併入 analyst tier1／tier2 與 synthesizer。
+const PROMPTS = [
+  ['analyst-tier1', ANALYST_TIER1_SYSTEM_PROMPT],
+  ['analyst-tier2', ANALYST_TIER2_SYSTEM_PROMPT],
+  ['synthesizer', SYNTHESIZER_SYSTEM_PROMPT],
+] as const
+
+describe('市場判讀檢查（#150）', () => {
+  it.each(PROMPTS)('1. %s 要求先拆外資、投信、自營商並辨識 ETF 套利，不拿合計當方向證據（G2）', (_, prompt) => {
+    expect(prompt).toContain('先分別看外資、投信、自營商')
+    expect(prompt).toContain('ETF 溢折價')
+    expect(prompt).toContain('不拿三大法人合計當方向證據')
+  })
+
+  // tier1 的 macro frame 要求直接引用「外資動向」，而該訊號組含三大法人合計；兩條規則要說清楚分工。
+  it.each(PROMPTS)('1a. %s 說明引用「外資動向」時照原句，不改寫成只靠合計的結論', (_, prompt) => {
+    expect(prompt).toContain('「外資動向」是匯率、法人買賣超與外資期貨淨部位三項的一致性判讀')
+    expect(prompt).toContain('不改寫成只靠三大法人合計的結論')
+  })
+
+  // 快照沒有個股法人買賣超與 ETF 溢折價，沒有退路時模型會自己補標的或數字。
+  it.each(PROMPTS)('1b. %s 在素材沒有個股、族群或 ETF 資料時略過該檢查', (_, prompt) => {
+    expect(prompt).toContain('素材沒有這些資料時略過這項檢查，不自行補寫標的或溢折價數字')
+  })
+
+  it.each(PROMPTS)('2. %s 把核心與總體通膨落差寫成政策利率下一步的定價，不寫成升息或降息的時點', (_, prompt) => {
+    expect(prompt).toContain('核心通膨與總體通膨的落差')
+    expect(prompt).toContain('影響市場對政策利率下一步（升息、降息或按兵不動）的定價')
+    expect(prompt).toContain('不寫成升息或降息的時點')
+  })
+
+  it.each(PROMPTS)('3. %s 在利率判讀檢查市場定價與央行溝通是否一致', (_, prompt) => {
+    expect(prompt).toContain('市場對後續會議的定價與央行溝通是否一致')
+    expect(prompt).toContain('素材沒有會議定價或央行溝通內容時略過這項檢查')
+  })
+
+  it.each(PROMPTS)('4. %s 用熊市／牛市標籤前先寫基準期間（G1、G5）', (_, prompt) => {
+    expect(prompt).toContain('用「熊市」「牛市」標籤前，先寫出基準高點或低點的日期')
+  })
+
+  // tier2 沒有術語建議段，只檢查原本就有術語清單的 tier1 與 synthesizer。
+  it.each([PROMPTS[0], PROMPTS[2]])('5. %s 的術語建議含外資淨賣超等四個術語', (_, prompt) => {
+    expect(prompt).toMatch(/下列精準術語在真正貼切時可用[^\n]*外資淨賣超、風險貼水、信用利差擴大、融資維持率警戒線調整/)
+  })
+
+  it.each(PROMPTS)('6. %s 說明融資維持率機制，且融資餘額要寫資料日（G5）', (_, prompt) => {
+    expect(prompt).toContain('融資維持率')
+    expect(prompt).toContain('融資餘額要寫資料日，不和其他日期的指數漲跌放進同一個因果句')
+  })
+
+  it.each(PROMPTS)('7. %s 只留一次性衝擊、所得消費背離、信用利差的檢查問題', (_, prompt) => {
+    expect(prompt).toContain('關稅或能源價格衝擊被稱為一次性')
+    expect(prompt).toContain('所得與消費的月增方向是否一致')
+    expect(prompt).toContain('信用利差擴大來自個別公司還是整個產業')
+  })
+})
+
+describe('市場判讀檢查的新增文字（#150）', () => {
+  const ADDED_TEXT = [MARKET_READING_SECTION, '外資淨賣超、風險貼水、信用利差擴大、融資維持率警戒線調整']
+
+  it.each(ADDED_TEXT)('通過 shared 的禁用語與個股方向檢查：%s', (text) => {
+    expect(checkCompliance(text)).toBeNull()
+  })
+
+  // 蒸餾原文的結論句（降息時點、可能下修、見頂、事後修復）不得帶進來。
+  it('不含暗示後續方向的結論句', () => {
+    expect(MARKET_READING_SECTION).not.toMatch(/降息框架|可能(?:下修|反彈|見頂|回落|修復)|見頂風險|較慢反映/)
+  })
+})
