@@ -49,8 +49,10 @@ const months = groupByMonth(briefs)
 <style>
   h1 {
     margin: 14px 0 0;
-    font-size: 24px;
+    font-size: clamp(21px, 1.2rem + 1vw, 30px);
     font-weight: 900;
+    line-height: 1.45;
+    letter-spacing: 0.01em;
   }
   .lead {
     margin: 2px 0 0;
@@ -65,8 +67,9 @@ const months = groupByMonth(briefs)
     margin: 0;
     padding-bottom: 4px;
     border-bottom: 2px solid var(--ink);
-    font-size: 17px;
+    font-size: 19px;
     font-weight: 900;
+    line-height: 1.5;
   }
   ol {
     margin: 0;

@@ -20,6 +20,29 @@ typography:
     fontWeight: 900
     lineHeight: 1.45
     letterSpacing: "0.01em"
+  display-compact:
+    fontFamily: "PingFang TC, Noto Sans TC, Microsoft JhengHei, Heiti TC, sans-serif"
+    fontSize: "20px"
+    fontWeight: 900
+    lineHeight: 1.4
+  brand:
+    fontFamily: "PingFang TC, Noto Sans TC, Microsoft JhengHei, Heiti TC, sans-serif"
+    fontSize: "20px"
+    fontWeight: 900
+    lineHeight: 1.35
+    letterSpacing: "0.06em"
+  brand-compact:
+    fontFamily: "PingFang TC, Noto Sans TC, Microsoft JhengHei, Heiti TC, sans-serif"
+    fontSize: "18px"
+    fontWeight: 900
+    lineHeight: 1.35
+    letterSpacing: "0.06em"
+  brand-tagline:
+    fontFamily: "PingFang TC, Noto Sans TC, Microsoft JhengHei, Heiti TC, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: 1.5
+    letterSpacing: "0.12em"
   headline:
     fontFamily: "PingFang TC, Noto Sans TC, Microsoft JhengHei, Heiti TC, sans-serif"
     fontSize: "19px"
@@ -41,6 +64,11 @@ typography:
     fontWeight: 400
     lineHeight: 1.85
     fontFeature: "tnum"
+  small:
+    fontFamily: "PingFang TC, Noto Sans TC, Microsoft JhengHei, Heiti TC, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.6
   label:
     fontFamily: "PingFang TC, Noto Sans TC, Microsoft JhengHei, Heiti TC, sans-serif"
     fontSize: "13px"
@@ -54,6 +82,7 @@ typography:
     lineHeight: 1.6
 rounded:
   none: "0px"
+  focus: "2px"
 spacing:
   xs: "6px"
   sm: "8px"
@@ -166,13 +195,17 @@ components:
 
 ### Hierarchy
 
-- **Display**（900，`clamp(21px, 1.2rem + 1vw, 30px)`，1.45）：每日講義的大標題。
-- **Headline**（900，19px，1.5）：講義各節標題（導讀、詳解、正反觀點、出處）。
-- **Title**（900，15px）：正反觀點的欄標題與「總結」小標；歷史頁月份標題用 17px。
+- **Display**（900，`clamp(21px, 1.2rem + 1vw, 30px)`，1.45）：每日講義的大標題，也是歷史講義頁與首頁空狀態的頁標題。新聞頁標題固定 21px（即 Display 的下限），不隨視窗放大，因為它是轉述的外站標題，不是本站講義。
+- **Display compact**（900，20px，1.4）：寬 480px 以下且高 740px 以下的矮手機，講義大標題縮到這級，讓首屏放得下全部產業列（#96）。
+- **Brand**（900，20px，字距 0.06em）：刊頭品牌名；矮手機用 **Brand compact** 18px，理由同上。品牌名是字標，不套講義的標題級距。
+- **Brand tagline**（400，12px，字距 0.12em）：刊頭的 slogan 與右側「開盤前重點講義」。比 Caption 小 0.5px 是刻意的：改成 12.5px 時 slogan 在寬 360 到 364px 折成兩行，刊頭高 17.6px，360x780 首屏少一列產業（Chromium 與 WebKit 皆然）。
+- **Headline**（900，19px，1.5）：講義各節標題（導讀、詳解、正反觀點、出處）與歷史頁的月份標題。
+- **Title**（900，15px）：正反觀點的欄標題與「總結」小標。
 - **Lead**（500，15.5px）：本日主軸句（行高 1.8）與每節結論句（行高 1.75）。
 - **Body**（400，16px，1.85）：敘事段落，欄寬上限 68ch；列表項目用 15px，行高 1.7（正反觀點的列表 1.75）。
+- **Small**（400，14px）：次要文字，包括導覽列、刊頭日期、重點框的產業列與理由、「出處」連結列、「回到重點」、目錄、寬螢幕的術語小卡（手機的貼底紙條是 15px）、歷史頁副標，以及新聞頁的資訊列、說明與返回連結。行高依用途在 1.55 到 1.75 之間，frontmatter 的 1.6 是預設值。
 - **Label**（700，13px，字距 0.2em）：重點框的框上標籤；目錄標題與「總結」也用 0.12em 字距。
-- **Caption**（400，12.5px）：回次／閱讀時間／來源數列、歷史頁的日期列，字色 `ink-2`。
+- **Caption**（400，12.5px）：回次／閱讀時間／來源數列、歷史頁的日期列、重點框下的提示，字色 `ink-2`。
 
 ### Named Rules
 
@@ -196,7 +229,7 @@ components:
 
 ## Shapes
 
-全部直角（`rounded.none`）：重點框、框上標籤、主要按鈕、跳到本文連結都沒有圓角。唯一的圓角是 focus outline 的 2px，讓焦點框不切到字。重點框的標籤以絕對定位壓在框線上（`top: -0.85em`），是講義上「框上寫標題」的筆法。
+全部直角（`rounded.none`）：重點框、框上標籤、主要按鈕、跳到本文連結都沒有圓角。唯一的圓角是 focus outline 的 2px（`rounded.focus`），讓焦點框不切到字。重點框的標籤以絕對定位壓在框線上（`top: -0.85em`），是講義上「框上寫標題」的筆法。
 
 圖示全部是 12×12 的內嵌 SVG：方向三角形（實心）、不確定的空心圓、展開用的 V 形箭頭、外連的斜箭頭，筆劃寬 1.6。
 
@@ -232,11 +265,11 @@ components:
 
 ### 分節詳解
 
-節標題前有藍色的「詳解 N／M」（0.8em、字距 0.12em），標題下是一句紅筆劃線的結論（500、15.5px、2px 紅色底線、offset 0.32em），接著是敘事段落與 13.5px 的「出處」連結列（粗體標籤、頓號分隔）。
+節標題前有藍色的「詳解 N／M」（0.8em、字距 0.12em），標題下是一句紅筆劃線的結論（500、15.5px、2px 紅色底線、offset 0.32em），接著是敘事段落與 14px 的「出處」連結列（粗體標籤、頓號分隔）。
 
 ### 正反觀點
 
-開頭一行引用受檢驗的主軸（15px，主軸 500），後接 13.5px 的「回到本日必考重點」連結。下方「支持主軸成立的理由」與「可能推翻主軸的風險」兩欄圓點列表，marker 用藍色；每點句尾掛 12.5px 的方框標籤：「見詳解 N」是藍框藍字的連結、hover 反白，跳到該節；「整體判斷」是格線色框、次要字色，不是連結。「總結」區塊上方 2px 墨線、下方 1px 格線，小標用紅色。
+開頭一行引用受檢驗的主軸（15px，主軸 500），後接 14px 的「回到本日必考重點」連結。下方「支持主軸成立的理由」與「可能推翻主軸的風險」兩欄圓點列表，marker 用藍色；每點句尾掛 12.5px 的方框標籤：「見詳解 N」是藍框藍字的連結、hover 反白，跳到該節；「整體判斷」是格線色框、次要字色，不是連結。「總結」區塊上方 2px 墨線、下方 1px 格線，小標用紅色。
 
 ### 出處
 
@@ -250,7 +283,7 @@ components:
 
 頂部 3px 墨線、標題 900 字距 0.12em，項目間用 1px 虛線；連結預設墨黑配格線色底線，hover 轉藍。桌機（1024px 以上）放在右欄並跟著捲動；較窄的螢幕改放在重點框下方，用 `details` 預設收合、點標題展開，不用 script。
 
-導讀、每節詳解、正反觀點與出處的結尾各有一個靠右的 13.5px「回到重點」連結，跳回重點框。
+導讀、每節詳解、正反觀點與出處的結尾各有一個靠右的 14px「回到重點」連結，跳回重點框。
 
 ### Buttons
 
