@@ -17,7 +17,7 @@ import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
 
 // 結構：ANALYST_TIER1_SYSTEM_PROMPT = TIER1_DISTILLED_PROMPT（蒸餾來的 16 條 frame）
-// + renderMacroFramesSection()（手寫 macro pack、append 在 distilled body 之後）。
+// + 手寫段落（時間框架、資料日、利率路徑、市場判讀檢查、論據來源）+ renderMacroFramesSection()（手寫 macro pack、放最後）。
 
 const TIER1_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
 

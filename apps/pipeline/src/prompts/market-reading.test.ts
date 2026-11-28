@@ -19,14 +19,26 @@ describe('市場判讀檢查（#150）', () => {
     expect(prompt).toContain('不拿三大法人合計當方向證據')
   })
 
-  it.each(PROMPTS)('2. %s 把核心與總體通膨落差寫成政策利率下一步的定價，不寫成降息時點', (_, prompt) => {
+  // tier1 的 macro frame 要求直接引用「外資動向」，而該訊號組含三大法人合計；兩條規則要說清楚分工。
+  it.each(PROMPTS)('1a. %s 說明引用「外資動向」時照原句，不改寫成只靠合計的結論', (_, prompt) => {
+    expect(prompt).toContain('「外資動向」是匯率、法人買賣超與外資期貨淨部位三項的一致性判讀')
+    expect(prompt).toContain('不改寫成只靠三大法人合計的結論')
+  })
+
+  // 快照沒有個股法人買賣超與 ETF 溢折價，沒有退路時模型會自己補標的或數字。
+  it.each(PROMPTS)('1b. %s 在素材沒有個股、族群或 ETF 資料時略過該檢查', (_, prompt) => {
+    expect(prompt).toContain('素材沒有這些資料時略過這項檢查，不自行補寫標的或溢折價數字')
+  })
+
+  it.each(PROMPTS)('2. %s 把核心與總體通膨落差寫成政策利率下一步的定價，不寫成升息或降息的時點', (_, prompt) => {
     expect(prompt).toContain('核心通膨與總體通膨的落差')
     expect(prompt).toContain('影響市場對政策利率下一步（升息、降息或按兵不動）的定價')
-    expect(prompt).toContain('不寫成降息時點')
+    expect(prompt).toContain('不寫成升息或降息的時點')
   })
 
   it.each(PROMPTS)('3. %s 在利率判讀檢查市場定價與央行溝通是否一致', (_, prompt) => {
     expect(prompt).toContain('市場對後續會議的定價與央行溝通是否一致')
+    expect(prompt).toContain('素材沒有會議定價或央行溝通內容時略過這項檢查')
   })
 
   it.each(PROMPTS)('4. %s 用熊市／牛市標籤前先寫基準期間（G1、G5）', (_, prompt) => {
