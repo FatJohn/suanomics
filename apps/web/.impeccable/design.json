@@ -260,8 +260,12 @@
         "value": "360px"
       },
       {
-        "name": "compact",
+        "name": "masthead-logo-36",
         "value": "480px"
+      },
+      {
+        "name": "compact",
+        "value": "(max-width: 480px) and (max-height: 740px)"
       },
       {
         "name": "viewpoints-2col",
@@ -310,7 +314,7 @@
       "name": "講義欄位列",
       "kind": "custom",
       "refersTo": "field-chip",
-      "description": "回次、閱讀分鐘、來源則數，每格底下一條短線。",
+      "description": "回次、閱讀分鐘、來源則數，三格之間只用間距分開，不畫底線。",
       "html": "<p class=\"ds-fields\"><span>第 7 回</span><span>閱讀 5 分鐘</span><span>來源 7 則</span></p>",
       "css": ".ds-fields{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:6px 0;border-bottom:1px solid var(--rule,#cfd6de);font:12.5px var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);color:var(--ink-2,#4a5562)} .ds-fields span{padding:0 4px;line-height:1.6}"
     },
