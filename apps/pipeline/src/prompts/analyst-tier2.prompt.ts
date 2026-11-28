@@ -1,4 +1,5 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
 
 // Tier 2 Analyst system prompt
@@ -32,6 +33,8 @@ export const ANALYST_TIER2_SYSTEM_PROMPT = `你是 Cascade（連動）財經分�
 ${DATA_DATE_SECTION}
 
 ${RATE_PATH_SECTION}
+
+${MARKET_READING_SECTION}
 
 ${SOURCE_AUTHORITY_SECTION}
 
