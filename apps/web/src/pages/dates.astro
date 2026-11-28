@@ -36,7 +36,7 @@ const months = groupByMonth(briefs)
             <a href={`/d/${b.date}`}><Headline text={b.headline} /></a>
             {b.industries.length > 0 && (
               <ul class="ind" aria-label="牽動產業">
-                {b.industries.map(i => <li>{i.name}<DirectionMark direction={i.direction} /></li>)}
+                {b.industries.map(i => <li>{[...i.name].slice(0, -1).join('')}<span class="tail">{[...i.name].at(-1)}<DirectionMark direction={i.direction} /></span></li>)}
               </ul>
             )}
           </li>
@@ -112,11 +112,17 @@ const months = groupByMonth(briefs)
     font-size: 13px;
     color: var(--ink-2);
   }
+  /* 產業名可能長過一行（例：「半導體與AI供應鏈（晶圓代工、先進封裝…）」），名稱要能折行；
+     最後一個字和方向記號包成不換行的一段，記號才不會單獨掉到下一行。 */
   .ind li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
+    max-width: 100%;
+  }
+  .tail {
     white-space: nowrap;
+  }
+  .tail :global(.mark) {
+    margin-left: 0.35em;
+    vertical-align: -1px;
   }
   li a {
     font-weight: 500;

@@ -27,7 +27,6 @@ export interface BriefView {
   viewpoints: { supportPoints: ViewpointView[], riskPoints: ViewpointView[], netRead: string } | null
   industries: IndustryView[]
   sources: SourceView[]
-  disclaimer: string
   audioUrl: string | null
 }
 
@@ -176,7 +175,6 @@ export function presentBrief(date: string, brief: MarketBrief, news: readonly Br
     viewpoints: presentViewpoints(brief),
     industries: presentIndustries(brief, citations),
     sources: presentSources(citations, news),
-    disclaimer: brief.disclaimer,
     audioUrl: httpsUrl(audioUrl),
   }
 }

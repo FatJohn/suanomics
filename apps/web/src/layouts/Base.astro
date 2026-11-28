@@ -1,5 +1,6 @@
 ---
 import { SITE_NAME } from '@suanomics/shared'
+import { SITE_DISCLAIMER } from '../lib/disclaimer'
 import { weekdayLabel } from '../lib/handout'
 import { absoluteUrl, metaDescription } from '../lib/seo'
 import { pageTitle } from '../lib/title'
@@ -70,7 +71,7 @@ const cardTitle = ogTitle ?? pageTitle(title)
       <main id="content"><slot /></main>
       <footer class="foot">
         <p class="sign">今天就畫到這裡。掐指算不準的，交給算力；算力算不準的，回頭看出處。</p>
-        <p>本站內容由程式依公開資料整理，僅供參考、非投資建議。</p>
+        <p>{SITE_DISCLAIMER}</p>
         <p><a href="https://github.com/FatJohn/suanomics">原始碼</a>公開在 GitHub，以 Apache-2.0 授權。</p>
       </footer>
     </div>
@@ -171,7 +172,8 @@ const cardTitle = ogTitle ?? pageTitle(title)
     }
   }
   /* 手機寬度下 40px 的 logo 會把 slogan 擠成兩行、刊頭長高（361px 寬的高螢幕實測過），
-     480px 以下一律縮成 36px；360px 以下連 36px 都放不下，只留文字。 */
+     480px 以下一律縮成 36px。360px 寬（主流 Android）36px 雖不長高，但品牌名右側只剩約 2px，
+     換字型就可能折行，縮成 32px 留餘裕；359px 以下放不下，只留文字（#146 逐 px 實測）。 */
   @media (max-width: 480px) {
     .brand-mark {
       width: 36px;
@@ -179,6 +181,12 @@ const cardTitle = ogTitle ?? pageTitle(title)
     }
   }
   @media (max-width: 360px) {
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+    }
+  }
+  @media (max-width: 359px) {
     .brand-mark {
       display: none;
     }
