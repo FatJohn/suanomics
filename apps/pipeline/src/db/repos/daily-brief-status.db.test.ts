@@ -59,8 +59,9 @@ describe('daily brief status', () => {
   it('近日摘要排除 incomplete', async () => {
     await saveDailyBrief(DATE_A, [], 'ok', { headline: 'H' })
     await saveIncompleteDailyBrief(DATE_B, [], {})
+    // 查詢範圍是整張表早於 before 的列，其他 db 測試並行寫入同一張表的 complete brief 也會進來，只比對本測試的日期。
     const dates = (await getRecentBriefSummaries(3, '2096-03-03')).map(b => b.briefDate)
-    expect(dates).toEqual([DATE_A])
+    expect(dates.filter(d => d === DATE_A || d === DATE_B)).toEqual([DATE_A])
   })
 
   it('同日重跑覆寫來源結果，歷史依日期新到舊', async () => {
