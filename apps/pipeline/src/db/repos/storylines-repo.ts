@@ -95,8 +95,8 @@ export async function getStorylinesTouchedOn(briefDate: string): Promise<Storyli
 
 // 週末回顧：撈 updates 陣列中任一 briefDate 落在 [start, end]（含端點）的 storyline、不分 status
 // （confirmed/refuted 的線是「本週兌現/被證偽」回顧最有價值的料）。jsonb array 用 EXISTS + BETWEEN。
-export async function getStorylinesUpdatedInRange(start: string, end: string): Promise<Storyline[]> {
-  const db = getDb()
+// db 參數讓測試能在 rollback 的 transaction 裡跑同一條查詢（#162）。
+export async function getStorylinesUpdatedInRange(start: string, end: string, db: Pick<ReturnType<typeof getDb>, 'select'> = getDb()): Promise<Storyline[]> {
   const rows = await db.select().from(storylines).where(
     sql`EXISTS (SELECT 1 FROM jsonb_array_elements(${storylines.updates}) e WHERE e->>'briefDate' BETWEEN ${start} AND ${end})`,
   )
