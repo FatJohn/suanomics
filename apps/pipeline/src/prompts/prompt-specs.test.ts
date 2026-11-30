@@ -55,6 +55,10 @@ const GARNISH_TERMS = [
   '客戶流失率波動',
 ] as const
 
+// 預告價格轉折或後續路徑的詞（suanomics#157）。baguanomics 據此標出暗示價格走向的蒸餾框架，
+// 判準權威留在本 repo；frame-style 是 none 的 agent 不產候選，不帶這一段。
+const PRICE_PATH_TERMS = ['見頂', '見底', '觸頂', '觸底', '築底', '落底', '修復', '更大跌幅', '補跌'] as const
+
 const SPECS: Record<AgentName, AgentSpec> = {
   'news-categorizer': { frameStyle: 'none', prompts: { NEWS_CATEGORIZER_SYSTEM_PROMPT }, schemas: { NewsCategorizerResponse: schemas.NewsCategorizerResponse } },
   'news-tagger': { frameStyle: 'none', prompts: { NEWS_TAGGER_SYSTEM_PROMPT }, schemas: { NewsTaggerResponse: schemas.NewsTaggerResponse } },
@@ -137,6 +141,8 @@ function renderSpec(agent: AgentName, spec: AgentSpec): string {
   lines.push('', '## 合規', ...bulletSection('### 禁用語', FORBIDDEN_PHRASES))
   if (spec.garnishTerms)
     lines.push(...bulletSection('### 抽象評價贅詞', spec.garnishTerms))
+  if (spec.frameStyle !== 'none')
+    lines.push(...bulletSection('### 走向暗示詞', PRICE_PATH_TERMS))
   return `${lines.join('\n')}\n`
 }
 
@@ -150,6 +156,13 @@ describe('docs/prompt-specs 與程式常數一致', () => {
   // baguanomics 會讀目錄裡全部 *.md；agent 改名後留下的舊檔要擋下。
   it('規格目錄沒有 AGENT_NAMES 以外的檔案', () => {
     expect(readdirSync(SPECS_DIR).sort()).toEqual(AGENT_NAMES.map(a => `${a}.md`).sort())
+  })
+
+  // 「更大跌幅」可以，「跌幅」不行：單獨出現的機制詞會讓 baguanomics 誤標描述機制的框架。
+  it('走向暗示詞含預告轉折的詞，不含單看描述機制的詞', () => {
+    expect(PRICE_PATH_TERMS).toEqual(expect.arrayContaining(['見頂', '見底', '觸頂', '觸底', '築底', '落底', '修復', '更大跌幅', '補跌']))
+    for (const term of ['反彈', '跌幅', '轉向', '走勢'])
+      expect(PRICE_PATH_TERMS).not.toContain(term)
   })
 
   it.each(AGENT_NAMES)('%s', async (agent) => {

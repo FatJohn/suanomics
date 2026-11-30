@@ -13,9 +13,10 @@
 | 輸出 schema | 各 agent 傳給模型的 Zod schema，以 `z.toJSONSchema` 轉成 JSON Schema |
 | 禁用語 | `packages/shared` 的 `FORBIDDEN_PHRASES`，每份規格檔都帶完整清單 |
 | 抽象評價贅詞 | 測試檔內的 `GARNISH_TERMS`，decomposer、analyst-tier1、analyst-tier2、synthesizer、podcast-writer 帶 |
+| 走向暗示詞 | 測試檔內的 `PRICE_PATH_TERMS`，frame-style 不是 `none` 的規格檔帶完整清單 |
 | agent 清單 | `apps/pipeline/src/agents/models.ts` 的 `AGENT_NAMES`，每個 agent 一份 |
 
-測試用 vitest 的 file snapshot 比對規格檔與程式常數，不符時 `pnpm -r test` 失敗，CI 因此擋下 prompt 改了、規格檔沒重產的 PR；`agents/` 多出 `AGENT_NAMES` 以外的檔也會失敗。改了 prompt 或禁用語後，執行下列指令重產，規格檔的 diff 與程式改動放同一個 PR。`@suanomics/shared` 從 `dist` 匯出，禁用語改在 `packages/shared` 時要先 build，否則會從舊的 `dist` 重產：
+測試用 vitest 的 file snapshot 比對規格檔與程式常數，不符時 `pnpm -r test` 失敗，CI 因此擋下 prompt 改了、規格檔沒重產的 PR；`agents/` 多出 `AGENT_NAMES` 以外的檔也會失敗。改了 prompt、禁用語或走向暗示詞後，執行下列指令重產，規格檔的 diff 與程式改動放同一個 PR。`@suanomics/shared` 從 `dist` 匯出，禁用語改在 `packages/shared` 時要先 build，否則會從舊的 `dist` 重產：
 
 ```bash
 pnpm --filter @suanomics/shared build
@@ -33,6 +34,7 @@ baguanomics 的規格檔解析器只認下列結構：
 | `## 條件附加段` | 只在特定條件接到 prompt 後面的段落，baguanomics 不對它產候選 |
 | `## 輸出 schema` | 每個 schema 一個 JSON fence |
 | `### 禁用語`、`### 抽象評價贅詞` | `- ` 條列 |
+| `### 走向暗示詞` | `- ` 條列，預告價格轉折或後續路徑的詞（如見頂、修復、更大跌幅）；baguanomics 用來標出暗示價格走向的框架，只在 frame-style 不是 `none` 的規格檔出現 |
 
 frame-style 決定 baguanomics 怎麼排研究素材：
 
