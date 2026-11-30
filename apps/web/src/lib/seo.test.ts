@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absoluteUrl, DEFAULT_DESCRIPTION, metaDescription, sitemapXml } from './seo'
+import { absoluteUrl, articleJsonLd, DEFAULT_DESCRIPTION, jsonLdScript, metaDescription, sitemapXml, websiteJsonLd } from './seo'
 
 const SITE = 'https://suanomics.everbegin.net'
 
@@ -70,5 +70,56 @@ describe('sitemapXml', () => {
   it('escapes XML special characters in URLs', () => {
     expect(sitemapXml([{ loc: 'https://e.test/?a=1&b=<2>' }]))
       .toContain('<loc>https://e.test/?a=1&amp;b=&lt;2&gt;</loc>')
+  })
+})
+
+describe('articleJsonLd', () => {
+  it('describes a daily brief as an Article published by the site', () => {
+    expect(articleJsonLd({
+      headline: '美債殖利率走高',
+      description: '台股電子承壓',
+      date: '2026-11-19',
+      url: `${SITE}/d/2026-11-19/`,
+      image: `${SITE}/og-image.png`,
+      siteName: '掐指連總經',
+      siteUrl: `${SITE}/`,
+    })).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      'headline': '美債殖利率走高',
+      'description': '台股電子承壓',
+      'datePublished': '2026-11-19T00:00:00+08:00',
+      'image': [`${SITE}/og-image.png`],
+      'mainEntityOfPage': `${SITE}/d/2026-11-19/`,
+      'url': `${SITE}/d/2026-11-19/`,
+      'author': { '@type': 'Organization', 'name': '掐指連總經', 'url': `${SITE}/` },
+      'publisher': { '@type': 'Organization', 'name': '掐指連總經', 'url': `${SITE}/` },
+    })
+  })
+})
+
+describe('websiteJsonLd', () => {
+  it('names the site and its URL', () => {
+    expect(websiteJsonLd({ siteName: '掐指連總經', siteUrl: `${SITE}/` })).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      'name': '掐指連總經',
+      'url': `${SITE}/`,
+    })
+  })
+})
+
+describe('jsonLdScript', () => {
+  const tricky = { headline: '他說「漲」</script><script>alert(1)</script> "quoted" \'single\' & <!-- \u2028' }
+
+  it('never lets the text close the script tag early or open an HTML comment', () => {
+    const out = jsonLdScript(tricky)
+    expect(out).not.toMatch(/<\/script/i)
+    expect(out).not.toContain('<!--')
+    expect(out).not.toContain('<')
+  })
+
+  it('still parses back to the same value as JSON', () => {
+    expect(JSON.parse(jsonLdScript(tricky))).toEqual(tricky)
   })
 })
