@@ -17,3 +17,7 @@ dist/
 .astro/
 .wrangler/
 .neon
+
+# impeccable install 寫進 worktree 的專案層 skill 與 agent（2026-11-30，agents-guideline #92）
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
