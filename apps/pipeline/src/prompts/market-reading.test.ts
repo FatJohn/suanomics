@@ -26,8 +26,18 @@ describe('市場判讀檢查（#150）', () => {
   })
 
   // 快照沒有個股法人買賣超與 ETF 溢折價，沒有退路時模型會自己補標的或數字。
-  it.each(PROMPTS)('1b. %s 在素材沒有個股、族群或 ETF 資料時略過該檢查', (_, prompt) => {
-    expect(prompt).toContain('素材沒有這些資料時略過這項檢查，不自行補寫標的或溢折價數字')
+  it.each(PROMPTS)('1b. %s 缺哪種資料就略過對應的子檢查', (_, prompt) => {
+    expect(prompt).toContain('缺哪一種資料就略過對應的子檢查，不自行補寫標的、溢折價或申贖數字')
+  })
+
+  // #154：舊寫法用「或」串三種資料當同一個前提，只有法人買賣超時也會要求檢查溢折價。
+  it('1c. 溢折價偏離的檢查只以溢折價資料為前提，不因只有法人買賣超資料而打開', () => {
+    const clauses = MARKET_READING_SECTION.split(/[；。]/)
+    const premiumCheck = clauses.filter(c => c.includes('溢折價是否明顯偏離'))
+    expect(premiumCheck).toHaveLength(1)
+    expect(premiumCheck[0]).toContain('素材有 ETF 溢折價資料時')
+    expect(premiumCheck[0]).not.toContain('法人買賣超')
+    expect(premiumCheck[0]).not.toContain('申贖')
   })
 
   it.each(PROMPTS)('2. %s 把核心與總體通膨落差寫成政策利率下一步的定價，不寫成升息或降息的時點', (_, prompt) => {
