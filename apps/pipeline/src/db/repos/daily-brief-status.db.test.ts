@@ -7,10 +7,12 @@ import { getSourceFetchHistory, recordSourceFetchResults } from './source-fetch-
 
 const DATE_A = '2096-03-01'
 const DATE_B = '2096-03-02'
+// 取最新一筆的查詢掃整張表，incomplete 要比其他 db 測試寫入的日期（最晚 2099）都晚，status 過濾被拿掉時才會被選中。
+const DATE_LATEST = '2199-03-02'
 const SLUG = 'orch25-source'
 
 async function cleanup(): Promise<void> {
-  await getDb().delete(dailyBriefs).where(inArray(dailyBriefs.briefDate, [DATE_A, DATE_B]))
+  await getDb().delete(dailyBriefs).where(inArray(dailyBriefs.briefDate, [DATE_A, DATE_B, DATE_LATEST]))
   await getDb().delete(sourceFetchResults).where(like(sourceFetchResults.slug, 'orch25-%'))
 }
 
@@ -37,8 +39,8 @@ describe('daily brief status', () => {
 
   it('最新一筆跳過 incomplete', async () => {
     await saveDailyBrief(DATE_A, [], 'ok', { headline: 'H' })
-    await saveIncompleteDailyBrief(DATE_B, [], {})
-    expect((await getLatestDailyBrief())?.briefDate).not.toBe(DATE_B)
+    await saveIncompleteDailyBrief(DATE_LATEST, [], {})
+    expect((await getLatestDailyBrief())?.briefDate).not.toBe(DATE_LATEST)
   })
 
   it('日期清單排除 incomplete', async () => {
