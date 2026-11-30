@@ -13,6 +13,7 @@ const numbers = lectureNumbers(briefs.map(b => b.date))
 <Base
   issueDate={latest?.date}
   current="today"
+  structuredData="website"
   ogTitle={latest && pageTitle(latest.headline)}
   description={latest && (latest.dailyThesis || latest.summary)}
 >

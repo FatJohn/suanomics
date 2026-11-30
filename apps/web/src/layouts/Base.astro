@@ -2,7 +2,7 @@
 import { SITE_NAME } from '@suanomics/shared'
 import { SITE_DISCLAIMER } from '../lib/disclaimer'
 import { weekdayLabel } from '../lib/handout'
-import { absoluteUrl, metaDescription } from '../lib/seo'
+import { absoluteUrl, articleJsonLd, jsonLdScript, metaDescription, websiteJsonLd } from '../lib/seo'
 import { pageTitle } from '../lib/title'
 import '../styles/global.css'
 
@@ -16,13 +16,21 @@ interface Props {
   // 分享卡片的標題預設同 <title>；首頁 <title> 固定是站名，卡片改用當天標題。
   ogTitle?: string | undefined
   ogType?: 'website' | 'article'
+  // schema.org 結構化資料：講義頁用 article（需 title 與 issueDate），首頁用 website，其他頁不輸出。
+  structuredData?: 'article' | 'website'
 }
-const { title, issueDate, current, description, ogTitle, ogType = 'website' } = Astro.props
+const { title, issueDate, current, description, ogTitle, ogType = 'website', structuredData } = Astro.props
 const site = Astro.site?.href ?? Astro.url.origin
 const canonical = absoluteUrl(Astro.url.pathname, site)
 const ogImage = absoluteUrl('/og-image.png', site)
 const desc = metaDescription(description)
 const cardTitle = ogTitle ?? pageTitle(title)
+const siteUrl = absoluteUrl('/', site)
+const jsonLd = structuredData === 'website'
+  ? websiteJsonLd({ siteName: SITE_NAME, siteUrl })
+  : structuredData === 'article' && title && issueDate
+    ? articleJsonLd({ headline: title, description: desc, date: issueDate, url: canonical, image: ogImage, siteName: SITE_NAME, siteUrl })
+    : undefined
 ---
 
 <html lang="zh-Hant-TW">
@@ -47,6 +55,7 @@ const cardTitle = ogTitle ?? pageTitle(title)
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={`${SITE_NAME}：賽博半仙・算命不如算力`} />
     <meta name="twitter:card" content="summary_large_image" />
+    {jsonLd && <script is:inline type="application/ld+json" set:html={jsonLdScript(jsonLd)} />}
   </head>
   <body>
     <a class="skip" href="#content">跳到本文</a>
