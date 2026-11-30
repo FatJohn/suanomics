@@ -24,6 +24,7 @@ const { brief, lectureNo } = Astro.props
   issueDate={brief.date}
   description={brief.dailyThesis || brief.summary}
   ogType="article"
+  structuredData="article"
 >
   <BriefArticle brief={brief} lectureNo={lectureNo} />
 </Base>

@@ -38,3 +38,40 @@ export function sitemapXml(entries: readonly SitemapEntry[]): string {
     '',
   ].join('\n')
 }
+
+interface SiteIdentity { siteName: string, siteUrl: string }
+
+export interface ArticleInput extends SiteIdentity {
+  headline: string
+  description: string
+  // 講義日期 YYYY-MM-DD，以台北時區當天零時為發布時間。
+  date: string
+  url: string
+  image: string
+}
+
+export function articleJsonLd({ headline, description, date, url, image, siteName, siteUrl }: ArticleInput) {
+  const site = { '@type': 'Organization', 'name': siteName, 'url': siteUrl }
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline,
+    description,
+    'datePublished': `${date}T00:00:00+08:00`,
+    'image': [image],
+    'mainEntityOfPage': url,
+    url,
+    'author': site,
+    'publisher': site,
+  }
+}
+
+export function websiteJsonLd({ siteName, siteUrl }: SiteIdentity) {
+  return { '@context': 'https://schema.org', '@type': 'WebSite', 'name': siteName, 'url': siteUrl }
+}
+
+// script 標籤內容不做 HTML 跳脫，JSON 字串裡的 < 改寫成 \u003c，
+// 標題含 </script> 或 <!-- 也不會提前結束標籤，JSON.parse 讀回仍是原字。
+export function jsonLdScript(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}
