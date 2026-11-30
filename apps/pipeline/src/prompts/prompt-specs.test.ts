@@ -55,7 +55,7 @@ const GARNISH_TERMS = [
   '客戶流失率波動',
 ] as const
 
-// 預告價格轉折或後續路徑的詞（suanomics#157）。baguanomics 據此標出暗示價格走向的蒸餾框架，
+// 預告價格轉折或後續路徑的詞。baguanomics 據此標出暗示價格走向的蒸餾框架，
 // 判準權威留在本 repo；frame-style 是 none 的 agent 不產候選，不帶這一段。
 const PRICE_PATH_TERMS = ['見頂', '見底', '觸頂', '觸底', '築底', '落底', '修復', '更大跌幅', '補跌'] as const
 

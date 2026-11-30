@@ -34,7 +34,7 @@ baguanomics 的規格檔解析器只認下列結構：
 | `## 條件附加段` | 只在特定條件接到 prompt 後面的段落，baguanomics 不對它產候選 |
 | `## 輸出 schema` | 每個 schema 一個 JSON fence |
 | `### 禁用語`、`### 抽象評價贅詞` | `- ` 條列 |
-| `### 走向暗示詞` | `- ` 條列，預告價格轉折或後續路徑的詞（如見頂、修復、更大跌幅）；baguanomics 用來標出暗示價格走向的框架，只在 frame-style 不是 `none` 的規格檔出現 |
+| `### 走向暗示詞` | `- ` 條列，預告價格轉折或後續路徑的詞，只在 frame-style 不是 `none` 的規格檔出現；解析器改讀這段是 baguanomics#24 的範圍 |
 
 frame-style 決定 baguanomics 怎麼排研究素材：
 
