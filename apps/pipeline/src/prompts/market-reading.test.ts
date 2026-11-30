@@ -27,18 +27,37 @@ describe('市場判讀檢查（#150）', () => {
   })
 
   // 快照沒有個股法人買賣超與 ETF 溢折價，沒有退路時模型會自己補標的或數字。
-  it.each(PROMPTS)('1b. %s 缺哪種資料就略過對應的子檢查', (_, prompt) => {
-    expect(prompt).toContain('缺哪一種資料就略過對應的子檢查，不自行補寫標的、溢折價或申贖數字')
+  it.each(PROMPTS)('1b. %s 缺哪種資料就略過對應的檢查', (_, prompt) => {
+    expect(prompt).toContain('缺哪一種資料就略過對應的檢查，不自行補寫標的、溢折價或申贖數字')
   })
 
   // #154：舊寫法用「或」串三種資料當同一個前提，只有法人買賣超時也會要求檢查溢折價。
+  const clauseWith = (marker: string): string => {
+    const hits = MARKET_READING_SECTION.split(/[；。]/).filter(c => c.includes(marker))
+    expect(hits).toHaveLength(1)
+    return hits[0] ?? ''
+  }
+
   it('1c. 溢折價偏離的檢查只以溢折價資料為前提，不因只有法人買賣超資料而打開', () => {
-    const clauses = MARKET_READING_SECTION.split(/[；。]/)
-    const premiumCheck = clauses.filter(c => c.includes('溢折價是否明顯偏離'))
-    expect(premiumCheck).toHaveLength(1)
-    expect(premiumCheck[0]).toContain('素材有 ETF 溢折價資料時')
-    expect(premiumCheck[0]).not.toContain('法人買賣超')
-    expect(premiumCheck[0]).not.toContain('申贖')
+    const premiumCheck = clauseWith('溢折價是否明顯偏離')
+    expect(premiumCheck).toContain('素材有 ETF 溢折價資料時')
+    expect(premiumCheck).not.toContain('法人買賣超')
+    expect(premiumCheck).not.toContain('申贖')
+  })
+
+  it('1d. 集中標的的檢查只以個股或族群法人買賣超為前提', () => {
+    const concentration = clauseWith('賣超集中在哪些標的或族群')
+    expect(concentration).toContain('素材有個股或族群的法人買賣超時')
+    expect(concentration).not.toContain('溢折價')
+    expect(concentration).not.toContain('申贖')
+  })
+
+  // 套利但書適用任何法人買賣超，不限外資淨賣超；觸發條件是素材顯示有這類活動，不是只要有申贖數字。
+  it('1e. 套利資金的但書以素材顯示有套利活動為前提，不綁在外資淨賣超底下', () => {
+    const arbitrage = clauseWith('不代表法人對基本面的判斷')
+    expect(arbitrage).toContain('素材顯示有這類活動時')
+    expect(arbitrage).not.toContain('外資淨賣超')
+    expect(arbitrage).not.toContain('溢折價')
   })
 
   it.each(PROMPTS)('2. %s 把核心與總體通膨落差寫成政策利率下一步的定價，不寫成升息或降息的時點', (_, prompt) => {
