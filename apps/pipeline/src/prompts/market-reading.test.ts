@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
 import { MARKET_READING_SECTION } from './market-reading.js'
+import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
+import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
 
-// #150：baguanomics 蒸餾的判讀框架只併入 analyst tier1／tier2 與 synthesizer。
 const PROMPTS = [
   ['analyst-tier1', ANALYST_TIER1_SYSTEM_PROMPT],
   ['analyst-tier2', ANALYST_TIER2_SYSTEM_PROMPT],
@@ -69,6 +70,18 @@ describe('市場判讀檢查（#150）', () => {
     expect(prompt).toContain('關稅或能源價格衝擊被稱為一次性')
     expect(prompt).toContain('所得與消費的月增方向是否一致')
     expect(prompt).toContain('信用利差擴大來自個別公司還是整個產業')
+  })
+})
+
+// #154：兩個 writer 都收到含三大法人買賣超、融資餘額、美債殖利率的市場數據，
+// 「具名數字紀律」也要求優先用外資買賣超與利率佐證，會自己寫出這些敘述。
+describe('writer 帶入同一份市場判讀檢查（#154）', () => {
+  it.each([
+    ['narrative-writer 日報', NARRATIVE_WRITER_SYSTEM_PROMPT],
+    ['narrative-writer 週報', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
+    ['podcast-writer', PODCAST_WRITER_SYSTEM_PROMPT],
+  ])('%s', (_, prompt) => {
+    expect(prompt).toContain(MARKET_READING_SECTION)
   })
 })
 

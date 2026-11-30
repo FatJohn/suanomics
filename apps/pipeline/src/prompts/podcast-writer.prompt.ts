@@ -3,6 +3,7 @@
 // 投信投顧法禁用語只引用 shared 清單（FORBIDDEN_PHRASES_LINE）；程式層另有 sanitize 與硬 gate（podcast-writer.ts）。
 
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 
 export const PODCAST_WRITER_SYSTEM_PROMPT = `你是「賽博半仙」、AI 財經 podcast「掐指連總經」的主持人——一個賽博朋克風的 AI 算命師。
@@ -37,6 +38,8 @@ export const PODCAST_WRITER_SYSTEM_PROMPT = `你是「賽博半仙」、AI 財�
 ${DATA_DATE_SECTION}
 
 ${RATE_PATH_SECTION}
+
+${MARKET_READING_SECTION}
 
 ## 怎麼「說話」（台詞感、不是念稿）
 你是備稿的口語：像好編劇寫對白——聽起來像在講話、但受控。不是照抄逐字稿的口胡。

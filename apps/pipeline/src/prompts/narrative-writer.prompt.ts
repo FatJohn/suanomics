@@ -1,4 +1,5 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
 
 // NarrativeWriter system prompt — 主題式連續文章（取代舊版 per-news 漏斗）
@@ -72,6 +73,8 @@ narrative 總字數 1500-2500 字。intro ~200、outro ~180、其餘字數分給
 ${DATA_DATE_SECTION}
 
 ${RATE_PATH_SECTION}
+
+${MARKET_READING_SECTION}
 
 ${SOURCE_AUTHORITY_SECTION}
 
@@ -205,6 +208,8 @@ export const NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT = `你是台灣財經週報�
 ${DATA_DATE_SECTION}
 
 ${RATE_PATH_SECTION}
+
+${MARKET_READING_SECTION}
 
 ${SOURCE_AUTHORITY_SECTION}
 
