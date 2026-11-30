@@ -1,4 +1,4 @@
-import { like } from 'drizzle-orm'
+import { like, TransactionRollbackError } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { closeDb, getDb } from '../client.js'
 import { storylines } from '../schema.js'
@@ -50,6 +50,9 @@ const D1 = '2026-09-02'
 const D2 = '2026-09-03'
 const D3 = '2026-09-04'
 
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
+type Executor = ReturnType<typeof getDb> | Tx
+
 async function cleanup() {
   await getDb().delete(storylines).where(like(storylines.title, `${P}%`))
 }
@@ -61,8 +64,8 @@ async function cleanup() {
  * 而那支的 briefDate 被 `applyForTest` 釘在 2026-06 上半（守門用），算出來的 cutoff
  * 遠早於今天，我的 open 列才不會被它掃掉。
  */
-async function seed(title: string, status: string, updates: unknown) {
-  await getDb().insert(storylines).values({
+async function seed(title: string, status: string, updates: unknown, db: Executor = getDb()) {
+  await db.insert(storylines).values({
     title: `${P}${title}`,
     thesis: 't',
     status,
@@ -75,11 +78,34 @@ async function seed(title: string, status: string, updates: unknown) {
  * 只撈這支測試 seed 的列，select 的欄位與 `getStorylineActivity` 那條完全相同。
  * 絕對值斷言都建在這上面——真實資料進不來，錨點日期挑哪一天都不影響。
  */
-async function seededRows() {
-  return getDb()
+async function seededRows(db: Executor = getDb()) {
+  return db
     .select({ status: storylines.status, updates: storylines.updates })
     .from(storylines)
     .where(like(storylines.title, `${P}%`))
+}
+
+/**
+ * 在 transaction 裡跑 fn、拿到結果後 rollback，寫入的列從不 commit。
+ * ★ 非陣列 updates 的列只能這樣 seed：commit 出去的話，同 package 平行跑的
+ *   storylines-repo.test.ts 呼叫的 `getStorylinesUpdatedInRange` 對整張表跑
+ *   `jsonb_array_elements`，碰到物件整句報 `cannot extract elements from an object`（#158）。
+ */
+async function withRollback<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  let out: { value: T } | undefined
+  try {
+    await getDb().transaction(async (tx) => {
+      out = { value: await fn(tx) }
+      tx.rollback()
+    })
+  }
+  catch (e) {
+    if (!(e instanceof TransactionRollbackError))
+      throw e
+  }
+  if (!out)
+    throw new Error('withRollback: fn 沒有跑完')
+  return out.value
 }
 
 function upd(briefDate: string, note = '這條線今天有進展') {
@@ -96,11 +122,12 @@ describe('storylines 的 jsonb 讀回來的形狀 (real DB)', () => {
   it('★ updates 原樣讀得回來：陣列、非陣列、以及陣列裡的雜項', async () => {
     // 純函式測試假設「Postgres 交回來的就是我寫進去的 JS 值」。這一條就是在驗那個假設——
     // 它是 fake driver 唯一驗不到的東西，也是這支測試存在的理由。
-    await seed('array', 'open', [upd(D1), upd(D2)])
-    await seed('nonarray', 'open', { nope: true })
-    await seed('junk', 'dormant', ['字串', null, { valence: 'support', note: 'x' }, { briefDate: 20260902, note: 'x' }])
-
-    const rows = await seededRows()
+    const rows = await withRollback(async (tx) => {
+      await seed('array', 'open', [upd(D1), upd(D2)], tx)
+      await seed('nonarray', 'open', { nope: true }, tx)
+      await seed('junk', 'dormant', ['字串', null, { valence: 'support', note: 'x' }, { briefDate: 20260902, note: 'x' }], tx)
+      return seededRows(tx)
+    })
     expect(rows).toHaveLength(3)
     expect(rows).toEqual(expect.arrayContaining([
       { status: 'open', updates: [upd(D1), upd(D2)] },
