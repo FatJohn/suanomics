@@ -476,8 +476,8 @@ describe('storylines-repo db', () => {
     })
 
     it('updates 不是陣列的列略過、不讓整句失敗（#162）', async () => {
-      // 非陣列列只在 rollback 的 transaction 裡寫：commit 出去會讓同 package 平行跑、
-      // 對全表查詢的其他 db 測試撞上同一個錯誤（#158）。
+      // 非陣列列只在 rollback 的 transaction 裡寫：防禦若退化，commit 出去的列會讓同 package
+      // 平行跑、對全表查詢的其他 db 測試一起紅（#158），失敗就不只出現在這一條。
       const P = 'slrange-'
       const update = { briefDate: '2026-07-08', valence: 'support', note: 'mid-week' }
       let titles: string[] | undefined
