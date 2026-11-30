@@ -58,6 +58,8 @@ describe('市場判讀檢查（#150）', () => {
     expect(arbitrage).toContain('素材顯示有這類活動時')
     expect(arbitrage).not.toContain('外資淨賣超')
     expect(arbitrage).not.toContain('溢折價')
+    const sentence = MARKET_READING_SECTION.split('。').find(s => s.includes('不代表法人對基本面的判斷'))
+    expect(sentence).not.toContain('下列子檢查')
   })
 
   it.each(PROMPTS)('2. %s 把核心與總體通膨落差寫成政策利率下一步的定價，不寫成升息或降息的時點', (_, prompt) => {
