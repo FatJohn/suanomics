@@ -5,7 +5,7 @@ import { dailyBriefs } from '../schema.js'
 import { getDailyBriefByDate, saveDailyBrief } from './news-repo.js'
 import { savePodcastAudio, savePodcastJson } from './podcast-repo.js'
 
-// 2094-05 只給本檔用（其他 db 測試用 2093、2095–2099）。
+// 2094-05 只給本檔用（其他 db 測試用 2093、2095–2099、2199）。
 const DATE = '2094-05-01'
 // 帶小數、巢狀、null 與全形字：確認讀回的 brief_json 拿來比對仍相等
 const BRIEF = { headline: 'H', score: 0.30000000000000004, items: [{ pct: -1.5, note: '台積電「CoWoS」' }], empty: null }

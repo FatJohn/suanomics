@@ -40,7 +40,9 @@ describe('daily brief status', () => {
   it('最新一筆跳過 incomplete', async () => {
     await saveDailyBrief(DATE_A, [], 'ok', { headline: 'H' })
     await saveIncompleteDailyBrief(DATE_LATEST, [], {})
-    expect((await getLatestDailyBrief())?.briefDate).not.toBe(DATE_LATEST)
+    const latest = await getLatestDailyBrief()
+    expect(latest?.status).toBe('complete')
+    expect(latest?.briefDate).not.toBe(DATE_LATEST)
   })
 
   it('日期清單排除 incomplete', async () => {
