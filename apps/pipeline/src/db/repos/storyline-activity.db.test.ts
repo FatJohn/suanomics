@@ -50,6 +50,9 @@ const D1 = '2026-09-02'
 const D2 = '2026-09-03'
 const D3 = '2026-09-04'
 
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
+type Executor = ReturnType<typeof getDb> | Tx
+
 async function cleanup() {
   await getDb().delete(storylines).where(like(storylines.title, `${P}%`))
 }
@@ -61,8 +64,8 @@ async function cleanup() {
  * 而那支的 briefDate 被 `applyForTest` 釘在 2026-06 上半（守門用），算出來的 cutoff
  * 遠早於今天，我的 open 列才不會被它掃掉。
  */
-async function seed(title: string, status: string, updates: unknown) {
-  await getDb().insert(storylines).values({
+async function seed(title: string, status: string, updates: unknown, db: Executor = getDb()) {
+  await db.insert(storylines).values({
     title: `${P}${title}`,
     thesis: 't',
     status,
@@ -75,8 +78,8 @@ async function seed(title: string, status: string, updates: unknown) {
  * 只撈這支測試 seed 的列，select 的欄位與 `getStorylineActivity` 那條完全相同。
  * 絕對值斷言都建在這上面——真實資料進不來，錨點日期挑哪一天都不影響。
  */
-async function seededRows() {
-  return getDb()
+async function seededRows(db: Executor = getDb()) {
+  return db
     .select({ status: storylines.status, updates: storylines.updates })
     .from(storylines)
     .where(like(storylines.title, `${P}%`))
