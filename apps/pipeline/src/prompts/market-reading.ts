@@ -1,4 +1,4 @@
-// analyst tier1／tier2、synthesizer、narrative-writer、podcast-writer 共用的判讀檢查（#150、#154）：取自 baguanomics 從市場節目蒸餾的框架，
+// analyst tier1／tier2、synthesizer、narrative-writer、podcast-writer、viewpoints-debate 共用的判讀檢查（#150、#154）：取自 baguanomics 從市場節目蒸餾的框架，
 // 補 #113 的 G1、G2、G3、G5。只留檢查問題與用詞規則，不放暗示後續漲跌的結論句；
 // 利率方向的依據以 data-reading.ts 的 RATE_PATH_SECTION 為準，這裡不另立方向規則。
 

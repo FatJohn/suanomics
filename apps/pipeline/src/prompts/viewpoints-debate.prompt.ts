@@ -1,6 +1,7 @@
 import type { CascadeChain, EvidenceClaim } from '@suanomics/shared'
 import { formatClaimLedgerBlock } from '@suanomics/shared'
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 
 // 三個辯論 agent 的 system prompt（移植 bounded-debate spike、標籤對齊「支持論點/風險與反證/綜合淨讀」）。
@@ -13,7 +14,9 @@ const SECTION_RULE = `每點同時標出它依據的詳解段落：素材「# �
 
 const DATA_READING_RULES = `${DATA_DATE_SECTION}
 
-${RATE_PATH_SECTION}`
+${RATE_PATH_SECTION}
+
+${MARKET_READING_SECTION}`
 
 export const SUPPORT_PROMPT = `你是台灣總經財經日報的分析師。給你今日核心論點（thesis）與當日素材、請列出「支持這個核心論點成立」的最強論據（2-4 點、每點一句、有據、指到素材裡的實際事實或連動、每點 60 字內）。
 你的任務是強化今日這個論點本身、順著它的判斷方向找佐證——不論這個論點偏樂觀或偏保守、都要給支持它成立的證據；不要一律往正向 / 機會面倒。

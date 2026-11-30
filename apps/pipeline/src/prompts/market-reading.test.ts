@@ -6,6 +6,7 @@ import { MARKET_READING_SECTION } from './market-reading.js'
 import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
+import { NET_READ_PROMPT, RISK_PROMPT, SUPPORT_PROMPT } from './viewpoints-debate.prompt.js'
 
 const PROMPTS = [
   ['analyst-tier1', ANALYST_TIER1_SYSTEM_PROMPT],
@@ -94,13 +95,16 @@ describe('市場判讀檢查（#150）', () => {
   })
 })
 
-// #154：兩個 writer 都收到含三大法人買賣超、融資餘額、美債殖利率的市場數據，
-// 「具名數字紀律」也要求優先用外資買賣超與利率佐證，會自己寫出這些敘述。
-describe('writer 帶入同一份市場判讀檢查（#154）', () => {
+// #154：兩個 writer 與三個辯論 agent 都收到含三大法人買賣超、融資餘額、美債殖利率的市場數據，
+// writer 的「具名數字紀律」要求優先用外資買賣超與利率佐證，辯論 agent 會拿法人買賣超當論據，都會自己寫出這些敘述。
+describe('writer 與辯論 agent 帶入同一份市場判讀檢查（#154）', () => {
   it.each([
     ['narrative-writer 日報', NARRATIVE_WRITER_SYSTEM_PROMPT],
     ['narrative-writer 週報', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
     ['podcast-writer', PODCAST_WRITER_SYSTEM_PROMPT],
+    ['viewpoints 支持方', SUPPORT_PROMPT],
+    ['viewpoints 風險方', RISK_PROMPT],
+    ['viewpoints 綜合淨讀', NET_READ_PROMPT],
   ])('%s', (_, prompt) => {
     expect(prompt).toContain(MARKET_READING_SECTION)
   })
