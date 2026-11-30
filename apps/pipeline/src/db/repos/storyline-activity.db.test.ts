@@ -87,9 +87,9 @@ async function seededRows(db: Executor = getDb()) {
 
 /**
  * 在 transaction 裡跑 fn、拿到結果後 rollback，寫入的列從不 commit。
- * ★ 非陣列 updates 的列只能這樣 seed：commit 出去的話，同 package 平行跑的
- *   storylines-repo.test.ts 呼叫的 `getStorylinesUpdatedInRange` 對整張表跑
- *   `jsonb_array_elements`，碰到物件整句報 `cannot extract elements from an object`（#158）。
+ * ★ 非陣列 updates 的列只這樣 seed：commit 出去就會被同 package 平行跑、讀全表的測試看到。
+ *   `getStorylinesUpdatedInRange` 曾碰到這種列整句失敗（#158），#162 起改為略過；隔離留著，
+ *   讓查詢的防禦若退化只紅在 storylines-repo.test.ts 對應的那條，不波及別支。
  */
 async function withRollback<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   let out: { value: T } | undefined

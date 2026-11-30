@@ -1,5 +1,5 @@
 import type { StorylineUpdate } from './storylines-repo.js'
-import { eq, like, sql } from 'drizzle-orm'
+import { eq, like, sql, TransactionRollbackError } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeDb, getDb } from '../client.js'
 import { storylines } from '../schema.js'
@@ -473,6 +473,32 @@ describe('storylines-repo db', () => {
 
       const rows = await getStorylinesUpdatedInRange('2026-07-06', '2026-07-10')
       expect(rows.some(s => s.id === id)).toBe(false)
+    })
+
+    it('updates 不是陣列的列略過、不讓整句失敗（#162）', async () => {
+      // 非陣列列只在 rollback 的 transaction 裡寫：防禦若退化，commit 出去的列會讓同 package
+      // 平行跑、對全表查詢的其他 db 測試一起紅（#158），失敗就不只出現在這一條。
+      const P = 'slrange-'
+      const update = { briefDate: '2026-07-08', valence: 'support', note: 'mid-week' }
+      let titles: string[] | undefined
+      try {
+        await getDb().transaction(async (tx) => {
+          await tx.insert(storylines).values([
+            { title: `${P}array`, thesis: 't', entities: [], updates: [update] },
+            { title: `${P}out`, thesis: 't', entities: [], updates: [{ ...update, briefDate: '2026-06-01' }] },
+            { title: `${P}object`, thesis: 't', entities: [], updates: update as unknown as unknown[] },
+            { title: `${P}string`, thesis: 't', entities: [], updates: '2026-07-08' as unknown as unknown[] },
+          ])
+          const rows = await getStorylinesUpdatedInRange('2026-07-06', '2026-07-10', tx)
+          titles = rows.map(r => r.title).filter(t => t.startsWith(P))
+          tx.rollback()
+        })
+      }
+      catch (e) {
+        if (!(e instanceof TransactionRollbackError))
+          throw e
+      }
+      expect(titles).toEqual([`${P}array`])
     })
   })
 })
