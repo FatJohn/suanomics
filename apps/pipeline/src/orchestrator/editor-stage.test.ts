@@ -48,6 +48,20 @@ describe('selectNewsViaEditor', () => {
     expect(callEditor).not.toHaveBeenCalled()
   })
 
+  // #173：只有標題的新聞仍可選題，只是不進推論；選稿層不因它沒有內文而排除。
+  it('只有標題的新聞仍可被 editor 選中，往下傳時保留標題與連結', async () => {
+    const titleOnly = { ...selected[0], id: 2, title: '繼稀土後中國再祭出口管制！這次輪到出貨占全球97%的人形機器人產業', url: 'https://news.example.com/2', contentText: null }
+    vi.mocked(callEditor).mockResolvedValue({
+      selection: { mainThemes: ['出口管制'], dailyThesis: '出口管制從稀土延伸到機器人供應鏈，是今日主軸', selectedNewsIds: [2, 1] },
+      storyline: { storylineTouches: [], resolveStorylines: [] },
+      schemaDroppedEntries: 0,
+    } as never)
+    const out = await selectNewsViaEditor({ ...params, selected: [...selected, titleOnly] })
+    expect(vi.mocked(callEditor).mock.calls[0]?.[0].candidates.map(c => c.id)).toEqual([1, 2])
+    expect(out.selection?.ok).toBe(true)
+    expect(out.news[0]).toMatchObject({ id: 2, title: titleOnly.title, url: titleOnly.url, text: titleOnly.title })
+  })
+
   it('休市後第一個交易日把統整指示傳給 editor，一般交易日不傳', async () => {
     vi.mocked(callEditor).mockRejectedValue(new Error('bad'))
     await selectNewsViaEditor({ ...params, date: '2026-09-29' })
