@@ -347,7 +347,7 @@ export function formatUserContent(p: CallNarrativeWriterParams, withLedger: bool
       const label = relativeDayLabel(news.publishedAt, p.briefDate)
       if (label)
         lines.push(NARRATIVE_WRITER_USER_TEXT.publishedLabelLine(label))
-      lines.push(`Text excerpt: ${clampString(news.text, 500)}`)
+      lines.push(news.titleOnly === true ? NARRATIVE_WRITER_USER_TEXT.titleOnlyLine : `Text excerpt: ${clampString(news.text, 500)}`)
     }
     lines.push(`Primary impact: ${a.primaryImpact}`)
     lines.push(`Reasoning: ${a.reasoning}`)

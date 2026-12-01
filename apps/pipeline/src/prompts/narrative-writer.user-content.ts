@@ -13,6 +13,7 @@ export const NARRATIVE_WRITER_USER_TEXT = {
   mainThemesInstructionMissing: '（未提供）請自行從下列選稿歸納 1-4 個當日主軸、依主軸組織主題段落、不要逐則新聞各寫一段。',
   newsSectionHeading: (count: number): string => `## 2. 每則新聞 + analyst 結果（共 ${count} 則）`,
   publishedLabelLine: (label: string): string => `發布時間：${label}`,
+  titleOnlyLine: '（這則只有標題、沒有內文：標題只用來點出事件，事件細節與論據只能取自下方 analyst 結果與引用來源，兩者都沒有的細節不要寫，也不要寫成「未揭露」）',
   citationsHeading: (count: number): string => `## 3. 可用 citations（共 ${count} 條、citationUrls 必須是這個 subset）`,
   claimLedgerHeading: (count: number): string => `## 4. 本日已核對的證據（claim ledger、共 ${count} 條）`,
   calendarSectionHeading: '# 行事曆參考（前瞻素材；只可引用列出的事件與日期）',
