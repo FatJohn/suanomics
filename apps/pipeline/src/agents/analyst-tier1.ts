@@ -113,19 +113,19 @@ export async function callAnalystTier1(p: CallAnalystTier1Params): Promise<Analy
     )
     if (fabricated.length === 0) {
       flushLastRecord()
-      return parsed
+      return keepDocumentGrounded(parsed, p)
     }
     if (attempts >= maxRetries) {
       // 最終 retry 仍有幻覺 url — strip fabricated 而非 throw、讓 analyzer 走 graceful degradation
       console.warn('[analyst-tier1] %d fabricated citations after %d retries, stripping', fabricated.length, maxRetries)
       flushLastRecord({ fabricationStripped: fabricated.length })
-      return {
+      return keepDocumentGrounded({
         ...parsed,
         cascadeChains: parsed.cascadeChains.map(c => ({
           ...c,
           citations: c.citations.filter(cit => allowedUrls.has(cit.url)),
         })),
-      }
+      }, p)
     }
     feedback = ANALYST_TIER1_USER_TEXT.fabricationFeedback(fabricated, [...allowedUrls])
   }
@@ -142,6 +142,11 @@ function citesPrimaryNews(p: CallAnalystTier1Params): p is CallAnalystTier1Param
 function dropTitleGrounded(parsed: AnalystOutput, newsUrl: string): void {
   parsed.cascadeChains = parsed.cascadeChains.filter(c => !c.citations.some(cit => cit.url === newsUrl))
   parsed.claims = parsed.claims.filter(c => !c.evidenceRefs.some(r => r.kind === 'citation' && r.url === newsUrl))
+}
+
+// 只有標題時，引用全被剝光或本來就沒引用的鏈只剩標題能撐，一樣擋掉。走到這裡時 citations 都在 retrieved 裡。
+function keepDocumentGrounded(out: AnalystOutput, p: CallAnalystTier1Params): AnalystOutput {
+  return p.titleOnly === true ? { ...out, cascadeChains: out.cascadeChains.filter(c => c.citations.length > 0) } : out
 }
 
 function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): string {

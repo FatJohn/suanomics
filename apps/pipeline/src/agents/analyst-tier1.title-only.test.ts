@@ -60,6 +60,26 @@ describe('callAnalystTier1 只有標題的新聞', () => {
     expect(out.cascadeChains.flatMap(c => c.citations.map(cit => cit.url))).toEqual([DOC_URL])
   })
 
+  it('沒有任何引用的連動鏈被擋下：撐得起的只有所附文件', async () => {
+    vi.mocked(wrapper.callAgent).mockResolvedValue({
+      primaryImpact: 'x',
+      reasoning: 'r',
+      cascadeChains: [{ ...chain(DOC_URL, '無引用鏈'), citations: [] }, chain(DOC_URL, '文件鏈')],
+    })
+    const out = await callAnalystTier1(PARAMS)
+    expect(out.cascadeChains.map(c => c.industry)).toEqual(['文件鏈'])
+  })
+
+  it('引用主新聞網址的變形（剝掉幻覺引用後沒剩文件引用）時整條擋下', async () => {
+    vi.mocked(wrapper.callAgent).mockResolvedValue({
+      primaryImpact: 'x',
+      reasoning: 'r',
+      cascadeChains: [chain(`${NEWS_URL}/`, '變形網址鏈'), chain(DOC_URL, '文件鏈')],
+    })
+    const out = await callAnalystTier1({ ...PARAMS, maxFabricationRetries: 1 })
+    expect(out.cascadeChains.map(c => c.industry)).toEqual(['文件鏈'])
+  })
+
   it('claim 的引用指向主新聞網址時整條丟掉', async () => {
     process.env.ANALYST_CLAIMS_ENABLED = 'true'
     vi.mocked(wrapper.callAgent).mockResolvedValue({
