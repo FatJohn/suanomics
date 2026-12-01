@@ -232,6 +232,16 @@ describe('presentBrief 線索清單', () => {
     expect(presentBrief('2095-01-01', BASE, []).leads).toEqual([])
   })
 
+  it('線索的選稿不再列進出處', () => {
+    const selected = { id: 5, title: LEAD.title, url: LEAD.url, publishedAt: null, sourceName: '來源站', selected: true }
+    const view = presentBrief('2095-01-01', { ...BASE, leads: [LEAD] }, [selected])
+    expect(view.sources.map(s => s.url)).toEqual([CITE_A.url])
+  })
+
+  it('標題有一部分被攔截時整則不列，不顯示截斷的標題', () => {
+    expect(presentBrief('2095-01-01', { ...BASE, leads: [{ ...LEAD, title: '外資喊進AI股。分析師建議買進台積電' }] }, []).leads).toEqual([])
+  })
+
   it('非 http(s) 連結與被攔截的標題不輸出', () => {
     const view = presentBrief('2095-01-01', { ...BASE, leads: [{ ...LEAD, url: 'javascript:alert(1)' }, { ...LEAD, title: '建議買進台積電' }] }, [])
     expect(view.leads).toEqual([])

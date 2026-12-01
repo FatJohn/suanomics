@@ -146,7 +146,8 @@ function httpsUrl(url: string | null): string | null {
 
 // 引用依報告順序在前，沒被引用的選稿接在後面；同網址只列一次（#146 項目 4）。
 // 引用對不到新聞表時（非新聞資料源）來源名退回網域，沒有日期。
-function presentSources(citations: CitationLink[], news: readonly BriefNews[]): SourceView[] {
+// 線索的選稿未據以分析，已在線索段列出，不再列成出處。
+function presentSources(citations: CitationLink[], news: readonly BriefNews[], leadUrls: ReadonlySet<string>): SourceView[] {
   const byUrl = new Map<string, BriefNews>()
   for (const n of news) {
     if (!byUrl.get(n.url)?.selected)
@@ -158,7 +159,7 @@ function presentSources(citations: CitationLink[], news: readonly BriefNews[]): 
     const n = byUrl.get(c.url)
     return { title: c.title, url: c.url, ...(n ? fromNews(n) : { sourceName: new URL(c.url).hostname.replace(/^www\./, ''), date: null, newsId: null }) }
   })
-  const selectedOnly = news.filter(n => n.selected && !listed.has(n.url) && listed.add(n.url)).map(n => ({
+  const selectedOnly = news.filter(n => n.selected && !leadUrls.has(n.url) && !listed.has(n.url) && listed.add(n.url)).map(n => ({
     title: redactBlockedSentences(n.title) || WITHHELD_NEWS_TITLE,
     url: safeHttpUrl(n.url),
     ...fromNews(n),
@@ -168,9 +169,9 @@ function presentSources(citations: CitationLink[], news: readonly BriefNews[]): 
 
 function presentLeads(brief: MarketBrief): CitationLink[] {
   return (brief.leads ?? []).flatMap((l) => {
+    // 截掉一部分的標題看起來像原標題，被攔截任何一句就整則不列。
     const url = safeHttpUrl(l.url)
-    const title = redactBlockedSentences(l.title)
-    return url && title ? [{ title, url }] : []
+    return url && redactBlockedSentences(l.title) === l.title ? [{ title: l.title, url }] : []
   })
 }
 
@@ -184,7 +185,7 @@ export function presentBrief(date: string, brief: MarketBrief, news: readonly Br
     narrative: presentNarrative(brief, citations),
     viewpoints: presentViewpoints(brief),
     industries: presentIndustries(brief, citations),
-    sources: presentSources(citations, news),
+    sources: presentSources(citations, news, new Set((brief.leads ?? []).map(l => l.url))),
     leads: presentLeads(brief),
     audioUrl: httpsUrl(audioUrl),
   }
