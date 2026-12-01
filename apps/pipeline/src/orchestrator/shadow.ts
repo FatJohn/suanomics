@@ -14,7 +14,7 @@ export const TITLE_RULE_OFF_VARIANT = 'title-rule-off'
 export const TITLE_RULE_ON_VARIANT = 'title-rule-on'
 
 const VARIANT_PARAMS = {
-  // no-corpus 維持 #173 之前的行為：沒有 corpus 時套規則，只有標題的新聞會全部變線索。
+  // no-corpus 關掉規則：沒有 corpus 時套規則會讓只有標題的新聞全部變線索，就不再是 #34 原本的比較。
   [NO_CORPUS_VARIANT]: { retrieveCorpus: false, titleOnlyRule: false },
   [TITLE_RULE_OFF_VARIANT]: { retrieveCorpus: true, titleOnlyRule: false },
   [TITLE_RULE_ON_VARIANT]: { retrieveCorpus: true, titleOnlyRule: true },

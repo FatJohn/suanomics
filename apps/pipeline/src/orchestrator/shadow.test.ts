@@ -33,7 +33,7 @@ describe('runShadow', () => {
     expect(await runShadow({ date: DATE, force: false }, deps)).toEqual({ status: 'complete', date: DATE, shadowId: 9 })
     const p = vi.mocked(deps.generateBrief).mock.calls[0]?.[0]
     expect(p).toMatchObject({ date: DATE, news: NEWS, market: INPUTS.market, retrieveCorpus: false })
-    // #34 的 no-corpus 比較維持 #173 之前的行為：沒有 corpus 時套規則，只有標題的新聞會全部變線索。
+    // 沒有 corpus 時套規則會讓只有標題的新聞全部變線索，#34 的比較才關掉規則。
     expect(p?.titleOnlyRule).toBe(false)
     expect(p?.editor).toEqual({ ...INPUTS.editor, storyline: null })
     expect(deps.saveShadow).toHaveBeenCalledWith(DATE, NO_CORPUS_VARIANT, [1, 2], brief, runInputsHash(INPUTS))
