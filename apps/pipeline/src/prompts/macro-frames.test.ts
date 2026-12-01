@@ -54,6 +54,12 @@ describe('macro frames data integrity', () => {
     ])
   })
 
+  // #172：「外資動向」改用外資買賣超與外資台指期淨部位，frame 要指向同一批序列，不指向三大法人合計。
+  it('binds the usd-capital-flows frame to the 外資動向 members', () => {
+    const frame = MACRO_FRAMES.find(f => f.id === 'usd-capital-flows')
+    expect(frame?.snapshotRefs).toEqual(['usd-index', 'usd-twd', 'taiex-foreign-net', 'foreign-taifex-net'])
+  })
+
   it('has the real-rate decomposition frame bound to real/breakeven/nominal series', () => {
     const frame = MACRO_FRAMES.find(f => f.id === 'real-rate-decomposition')
     expect(frame, 'real-rate-decomposition frame exists').toBeTruthy()

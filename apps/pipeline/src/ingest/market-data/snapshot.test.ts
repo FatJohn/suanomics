@@ -650,18 +650,24 @@ describe('q3b 降級：假日表涵蓋窗外', () => {
 // 把已經算好的跨市場訊號一致性事實接進快照。
 // 缺口是「算得出來但沒有任何地方呼叫它」——現況仍是 prompt 叫 LLM 自己挑序列、自己判方向。
 describe('跨市場訊號一致性小節', () => {
-  // foreign-flow 組：台幣走貶（usd-twd 上升、極性 -1）＝資金流出側；
-  // 三大法人賣超與外資期貨淨空增加（flow 為負）同樣落在流出側 → 三項全數同向。
+  // foreign-flow 組：台幣走貶（usd-twd 上升、極性 -1）落在賣方或避險力道一極；
+  // 外資賣超與外資期貨淨空增加同樣落在這一極 → 三項全數同向。
   const FOREIGN_FLOW_ALIGNED: SeriesLatest[] = [
     { spec: spec('usd-twd'), points: [{ date: '2026-06-11', value: 32.5 }, { date: '2026-06-10', value: 32.1 }] },
-    { spec: spec('taiex-institutional-net'), points: [{ date: '2026-06-11', value: -120 }, { date: '2026-06-10', value: -80 }] },
+    { spec: spec('taiex-foreign-net'), points: [{ date: '2026-06-11', value: -120 }, { date: '2026-06-10', value: -80 }] },
     { spec: spec('foreign-taifex-net'), points: [{ date: '2026-06-11', value: -15000 }, { date: '2026-06-10', value: -12000 }] },
   ]
 
   it('有訊號時輸出小節與事實句', () => {
     const out = buildSnapshotBlock(FOREIGN_FLOW_ALIGNED, NOW, REPORT_DATE)
     expect(out).toContain('### 跨市場訊號一致性')
-    expect(out).toContain('外資動向：3 項訊號全數指向資金流出台股')
+    expect(out).toContain('- 外資動向：外資買賣超為賣超。外資台指期淨部位較前一筆淨空增加。美元兌台幣較前一筆上升（台幣走貶）。3 項訊號全數指向賣方或避險力道')
+  })
+
+  // #172：上表期貨列以正負描述（持續淨空），訊號句看與前一筆的增減，引導句不能宣稱兩者同一套。
+  it('引導句說明外資台指期淨部位比較的是與前一筆的增減', () => {
+    const out = buildSnapshotBlock(FOREIGN_FLOW_ALIGNED, NOW, REPORT_DATE) ?? ''
+    expect(out).toContain('外資台指期淨部位比較的是與前一筆的增減')
   })
 
   it('沒有訊號時整個小節不出現（不留空標題）', () => {

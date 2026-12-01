@@ -21,10 +21,17 @@ describe('市場判讀檢查（#150）', () => {
     expect(prompt).toContain('不拿三大法人合計當方向證據')
   })
 
-  // tier1 的 macro frame 要求直接引用「外資動向」，而該訊號組含三大法人合計；兩條規則要說清楚分工。
+  // tier1 的 macro frame 要求直接引用「外資動向」；兩條規則要說清楚分工。
   it.each(PROMPTS)('1a. %s 說明引用「外資動向」時照原句，不改寫成只靠合計的結論', (_, prompt) => {
-    expect(prompt).toContain('「外資動向」是匯率、法人買賣超與外資期貨淨部位三項的一致性判讀')
+    expect(prompt).toContain('「外資動向」逐項寫出外資買賣超、外資台指期淨部位與前一筆的增減、美元兌台幣的變化')
     expect(prompt).toContain('不改寫成只靠三大法人合計的結論')
+  })
+
+  // #172：期貨未平倉被寫成資金流向，淨空縮小也被歸到賣方。
+  it.each(PROMPTS)('1f. %s 說明期貨未平倉是部位、可能是避險，不寫成資金流入或流出', (_, prompt) => {
+    expect(prompt).toContain('也不改寫成資金流入或流出台股')
+    expect(prompt).toContain('外資台指期淨部位是未平倉部位，不是資金進出，可能是替現股部位避險')
+    expect(prompt).toContain('淨空減少不寫成賣壓增加')
   })
 
   // 快照沒有個股法人買賣超與 ETF 溢折價，沒有退路時模型會自己補標的或數字。
