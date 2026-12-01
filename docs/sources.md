@@ -59,6 +59,20 @@
 | 期交所臺股期貨契約規格與指數期貨最後結算價 | https://www.taifex.com.tw/cht/2/tX 、https://www.taifex.com.tw/cht/5/futIndxFSP | 官方網頁 | https://www.taifex.com.tw/cht/edu/userTerms | 結算日規則與歷史結算日。人工核對 `apps/pipeline/src/ingest/market-data/derivatives-expiry.ts` 的台指期結算日，pipeline 不抓取；查無機器可讀的結算日預告表 |
 | Cboe 美股選擇權休市表與年度到期日曆 | https://www.cboe.com/about/hours/us-options/ | 官方網頁 | https://www.cboe.com/terms | 四巫日與遇休市提前的實例（年度到期日曆 PDF，例如 2026-06 標在 06-18）。人工核對，pipeline 不抓取；查無公開 API |
 
+## 候選來源（未接）
+
+國際題材有正文的候選，2026-12-01 查核，還沒有加進 seed。每列的抓取結果、兩則鉅亨標題的對照與接不接的理由見 [Spike #178：有正文的國際新聞來源，與用標題對一手來源補正文](spikes/178-international-sources.md)。條款連結指向 17 U.S.C. §105 的列，是站方沒有著作權條款頁、以美國政府著作不受著作權保護為依據。
+
+| 名稱 | Feed URL | 類型 | 條款連結 | 建議用法或不接理由 |
+|---|---|---|---|---|
+| 美國貿易代表署新聞稿 | https://ustr.gov/rss.xml | 官方 RSS | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。feed 的 description 帶全文；第一筆是 2009 年的置頂舊稿，要依 pubDate 過濾；robots 不擋 feed |
+| Federal Register API（商務部產業安全局、財政部、貿易代表署的規則與公告） | https://www.federalregister.gov/api/v1/documents.json | 官方 API | https://www.federalregister.gov/reader-aids/developer-resources/rest-api | 可接，正文。不需 API key；`raw_text_url` 是全文、`effective_on` 是生效日；美國政府著作（§105）；robots 不擋 `/api/` 與全文路徑 |
+| 美國商務部產業安全局新聞稿 | https://www.bis.gov/news-updates | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。沒有 RSS（`/news-updates/rss.xml` 回 HTML 頁）；新聞稿正文內嵌在頁面的 `__NEXT_DATA__`；robots 全部允許；2026-08-14 到 11-16 只發 4 則 |
+| 美國財政部新聞稿 | https://home.treasury.gov/news/press-releases | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。沒有 RSS，訂閱只有 GovDelivery email；列表頁是伺服器端 HTML；robots 全部允許。`https://ofac.treasury.gov/rss.xml` 是制裁計畫清單，不是新聞 |
+| 美國證管會 8-K 申報 | https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&output=atom | 官方 Atom | https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data | 可接，標題連結加申報項目編號，只收關注公司的 CIK。User-Agent 要宣告名稱與聯絡 email，沒宣告回 403；每秒上限 10 次。申報文件由公司撰寫，不適用 §105，抓正文前要另查 |
+| OPEC 新聞稿 | https://www.opec.org/press-releases.html | 官方網頁 | https://www.opec.org/terms-and-conditions.html | 不接。條款第 6 條禁止未經書面授權散布、禁止存進共享資料庫，第 8 條著作權屬 OPEC；列表頁與條款頁對 curl 回 403（Cloudflare）；沒有 RSS |
+| 中國商務部政策發布 | https://www.mofcom.gov.cn/zcfb/index.html | 官方網頁 | https://www.mofcom.gov.cn/robots.txt | 不接。robots 對一般 user-agent 寫 `Disallow: /`；站上查無著作權或使用條款頁，頁尾只有主辦單位與備案號；沒有 RSS |
+
 ## 不接的來源
 
 | 名稱 | 條款連結 | 原因 |
