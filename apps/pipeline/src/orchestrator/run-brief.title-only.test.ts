@@ -95,6 +95,21 @@ describe('generateBrief 只有標題的新聞', () => {
     expect(brief.leads).toEqual([])
   })
 
+  it('檢索到文件時 tier2 也帶只有標題的標記', async () => {
+    vi.mocked(retrieveForDecomposed).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([DOC])
+    await generateBrief(params())
+    const news = vi.mocked(runTier2Fanout).mock.calls.map(c => c[0].news)
+    expect(news.find(n => n.id === '3')?.titleOnly).toBe(true)
+    expect(news.filter(n => n.id !== '3').every(n => !('titleOnly' in n))).toBe(true)
+  })
+
+  it('檢索結果只有主新聞自己的網址時不算有文件，列為線索', async () => {
+    vi.mocked(retrieveForDecomposed).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...DOC, url: ROBOT.url }])
+    const brief = await generateBrief(params())
+    expect(newsIdsSentToAnalyst()).toEqual(['1', '2'])
+    expect(brief.leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+  })
+
   it('有內文的新聞送 analyst 的參數不帶 titleOnly', async () => {
     await generateBrief(params())
     for (const c of vi.mocked(callAnalystTier1).mock.calls)

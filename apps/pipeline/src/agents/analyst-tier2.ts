@@ -11,6 +11,8 @@ import { AnalystOutputSchema } from './types.js'
 export interface CallAnalystTier2Params {
   newsTitle: string
   newsText: string
+  // 來源條款只允許收標題：newsText 只是標題，不當內文送出。
+  titleOnly?: boolean
   newsId?: string
   parentChain: {
     chainId: string
@@ -91,7 +93,7 @@ function formatTier2UserContent(p: CallAnalystTier2Params): string {
   const lines: string[] = []
   lines.push(ANALYST_TIER2_USER_TEXT.mainNewsHeading)
   lines.push(ANALYST_TIER2_USER_TEXT.newsTitleHeading(p.newsTitle))
-  lines.push(ANALYST_TIER2_USER_TEXT.newsBodyHeading(p.newsText))
+  lines.push(p.titleOnly === true ? ANALYST_TIER2_USER_TEXT.titleOnlyBodyHeading : ANALYST_TIER2_USER_TEXT.newsBodyHeading(p.newsText))
   lines.push('')
   lines.push(ANALYST_TIER2_USER_TEXT.tier1ChainHeading)
   lines.push(`- industry: ${p.parentChain.industry}`)

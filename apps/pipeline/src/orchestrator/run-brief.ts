@@ -46,13 +46,17 @@ function toNewsItem(n: BriefNews, titleOnlyRule: boolean): NewsItem {
 interface SplitLeads { analyzable: Decomposed[], retrieved: RetrievedArticle[][], leads: BriefLead[] }
 
 // 只有標題、又沒檢索到文件的新聞沒有任何可當論據的素材，只列成線索，不送分析。
+// 檢索到的若是這則新聞自己（corpus 也只存了標題），一樣不算文件，否則 analyst 拿到的可引用來源與擋下規則對不上。
 function splitLeads(survived: Decomposed[], retrieved: RetrievedArticle[][]): SplitLeads {
   const out: SplitLeads = { analyzable: [], retrieved: [], leads: [] }
   survived.forEach((s, i) => {
-    const docs = retrieved[i] ?? []
-    if (s.news.titleOnly === true && docs.length === 0) {
+    const titleOnly = s.news.titleOnly === true
+    const docs = (retrieved[i] ?? []).filter(d => !titleOnly || d.url !== s.news.url)
+    if (titleOnly && docs.length === 0) {
       if (isHttpUrl(s.news.url))
         out.leads.push({ title: s.news.title, url: s.news.url })
+      else
+        console.warn(`[brief] 只有標題的新聞 news=${s.news.id} 沒有文件、網址不是 http(s)，不分析也不列線索`)
       return
     }
     out.analyzable.push(s)
@@ -93,7 +97,13 @@ async function retrieveCorpusDocs(survived: Decomposed[], date: string, enabled:
   if (!enabled)
     return survived.map(() => [])
   const settled = await fanoutSettled(survived, FANOUT.retrieve, s => retrieveForDecomposed(s.decomposed, date))
-  return settled.map(r => (r.status === 'fulfilled' ? r.value : []))
+  return settled.map((r, i) => {
+    if (r.status === 'fulfilled')
+      return r.value
+    // 只有標題的新聞會因此改列線索，留 log 才分得出「corpus 沒有」與「檢索失敗」。
+    console.warn(`[brief] corpus 檢索失敗 news=${survived[i]?.news.id}：${reasonText(r.reason)}`)
+    return []
+  })
 }
 
 async function analyzeNews(
@@ -124,7 +134,7 @@ async function analyzeNews(
     const tier1Chains = stampTier1(tier1.cascadeChains)
     recordAnalyst(progress, { ...tier1, cascadeChains: tier1Chains, newsId: news.id })
     // tier2 的素材全靠 corpus 檢索，關掉 corpus 時整段不跑，否則對照組仍帶 corpus 產的鏈。
-    const tier2Chains = !retrieveCorpus ? [] : await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock })
+    const tier2Chains = !retrieveCorpus ? [] : await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id, ...(news.titleOnly === true ? { titleOnly: true } : {}) }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock })
     const output = { ...tier1, cascadeChains: [...tier1Chains, ...tier2Chains] }
     recordAnalyst(progress, { ...output, newsId: news.id })
     return output

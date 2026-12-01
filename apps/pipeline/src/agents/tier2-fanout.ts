@@ -25,7 +25,7 @@ export function stampTier1(rawChains: CascadeChain[]): CascadeChain[] {
 }
 
 export interface RunTier2FanoutParams {
-  news: { title: string, text: string, id?: string }
+  news: { title: string, text: string, id?: string, titleOnly?: boolean }
   tier1Chains: CascadeChain[]
   /** 報告日：二階檢索窗的上界錨點，與一階同一個值。 */
   reportDate: string
@@ -55,6 +55,7 @@ export async function runTier2Fanout(p: RunTier2FanoutParams): Promise<CascadeCh
     const output = await callAnalystTier2({
       newsTitle: p.news.title,
       newsText: p.news.text,
+      ...(p.news.titleOnly === true ? { titleOnly: true } : {}),
       ...(p.news.id !== undefined ? { newsId: p.news.id } : {}),
       parentChain: { chainId: parent.chainId, industry: parent.industry, mechanism: parent.mechanism, nextTierEntities: parent.nextTierEntities },
       retrieved,
