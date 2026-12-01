@@ -219,3 +219,21 @@ describe('safeHttpUrl', () => {
     expect(safeHttpUrl('不是網址')).toBeNull()
   })
 })
+
+// #173：只有標題、沒檢索到文件的新聞只列成線索，講義頁只顯示標題與連結。
+describe('presentBrief 線索清單', () => {
+  const LEAD = { title: '繼稀土後中國再祭出口管制！這次輪到出貨占全球97%的人形機器人產業', url: 'https://news.example/robot' }
+
+  it('帶出線索的標題與連結', () => {
+    expect(presentBrief('2095-01-01', { ...BASE, leads: [LEAD] }, []).leads).toEqual([LEAD])
+  })
+
+  it('舊報告沒有 leads 時為空陣列', () => {
+    expect(presentBrief('2095-01-01', BASE, []).leads).toEqual([])
+  })
+
+  it('非 http(s) 連結與被攔截的標題不輸出', () => {
+    const view = presentBrief('2095-01-01', { ...BASE, leads: [{ ...LEAD, url: 'javascript:alert(1)' }, { ...LEAD, title: '建議買進台積電' }] }, [])
+    expect(view.leads).toEqual([])
+  })
+})

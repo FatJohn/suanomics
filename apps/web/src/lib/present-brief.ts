@@ -27,6 +27,8 @@ export interface BriefView {
   viewpoints: { supportPoints: ViewpointView[], riskPoints: ViewpointView[], netRead: string } | null
   industries: IndustryView[]
   sources: SourceView[]
+  // 只有標題、沒檢索到文件的選稿：只列標題與連結，不附任何說明。
+  leads: CitationLink[]
   audioUrl: string | null
 }
 
@@ -164,6 +166,14 @@ function presentSources(citations: CitationLink[], news: readonly BriefNews[]): 
   return [...cited, ...selectedOnly]
 }
 
+function presentLeads(brief: MarketBrief): CitationLink[] {
+  return (brief.leads ?? []).flatMap((l) => {
+    const url = safeHttpUrl(l.url)
+    const title = redactBlockedSentences(l.title)
+    return url && title ? [{ title, url }] : []
+  })
+}
+
 export function presentBrief(date: string, brief: MarketBrief, news: readonly BriefNews[], audioUrl: string | null = null): BriefView {
   const citations = citationLinks(brief)
   return {
@@ -175,6 +185,7 @@ export function presentBrief(date: string, brief: MarketBrief, news: readonly Br
     viewpoints: presentViewpoints(brief),
     industries: presentIndustries(brief, citations),
     sources: presentSources(citations, news),
+    leads: presentLeads(brief),
     audioUrl: httpsUrl(audioUrl),
   }
 }

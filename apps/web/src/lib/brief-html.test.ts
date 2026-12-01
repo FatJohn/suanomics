@@ -17,6 +17,7 @@ function brief(overrides: Partial<BriefView> = {}): BriefView {
     viewpoints: null,
     industries: [],
     sources: [],
+    leads: [],
     audioUrl: null,
     ...overrides,
   }
