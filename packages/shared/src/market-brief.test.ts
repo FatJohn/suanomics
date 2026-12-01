@@ -447,3 +447,24 @@ describe('marketBriefSchema · viewpoints', () => {
     })
   })
 })
+
+// 只有標題、也沒檢索到文件的新聞只列成線索：標題加連結，不帶任何其他文字。
+describe('marketBriefSchema leads（線索清單）', () => {
+  const lead = { title: '繼稀土後中國再祭出口管制！這次輪到出貨占全球97%的人形機器人產業', url: 'https://news.example.com/1' }
+
+  it('接受只有標題與連結的線索', () => {
+    expect(MarketBriefSchema.parse({ ...VALID, leads: [lead] }).leads).toEqual([lead])
+  })
+
+  it('舊 brief 沒有 leads 也通過', () => {
+    expect(MarketBriefSchema.parse(VALID).leads).toBeUndefined()
+  })
+
+  it('拒絕線索帶標題以外的文字', () => {
+    expect(() => MarketBriefSchema.parse({ ...VALID, leads: [{ ...lead, reasoning: '影響機器人供應鏈' }] })).toThrow()
+  })
+
+  it('拒絕非網址的連結', () => {
+    expect(() => MarketBriefSchema.parse({ ...VALID, leads: [{ ...lead, url: 'n1' }] })).toThrow()
+  })
+})
