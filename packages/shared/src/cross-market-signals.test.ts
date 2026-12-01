@@ -10,23 +10,23 @@ import {
 type Points = Record<string, SeriesPoint[]>
 type Dir = 'up' | 'down' | 'flat'
 
-const KIND_BY_ID = new Map(
-  CROSS_MARKET_SIGNAL_GROUPS.flatMap(g => g.members.map(m => [m.seriesId, m.kind] as const)),
+const BASIS_BY_ID = new Map(
+  CROSS_MARKET_SIGNAL_GROUPS.flatMap(g => g.members.map(m =>
+    [m.seriesId, m.directionBasis ?? (m.kind === 'flow' ? 'sign' : 'change')] as const)),
 )
 
 /**
  * 造出「會被算成指定方向」的點位。
  *
- * 刻意不直接餵 direction：這一層要驗的正是 buildCrossMarketSignals 有沒有走
- * computeSeriesDirection——flow 看值的正負、level 看與前值的差，兩者對同一組數字
- * 可能得到相反結論。
+ * 刻意不直接餵 direction：這一層要驗的正是 buildCrossMarketSignals 有沒有照成員的方向依據
+ * 判——sign 看值的正負、change 看與前值的差，兩者對同一組數字可能得到相反結論。
  */
 function pts(seriesId: string, direction: Dir, asOf = '2026-07-31'): Points {
-  const kind = KIND_BY_ID.get(seriesId)
-  if (kind === undefined)
+  const basis = BASIS_BY_ID.get(seriesId)
+  if (basis === undefined)
     throw new Error(`測試引用了不在任何組別裡的序列：${seriesId}`)
   const prev = { date: '2026-07-30', value: 100 }
-  if (kind === 'flow') {
+  if (basis === 'sign') {
     const value = direction === 'up' ? 873 : direction === 'down' ? -495 : 0
     return { [seriesId]: [{ date: asOf, value }, prev] }
   }
@@ -39,7 +39,7 @@ function merge(...parts: Points[]): Points {
 }
 
 const TW_FLOW = merge(
-  pts('taiex-institutional-net', 'up'),
+  pts('taiex-foreign-net', 'up'),
   pts('foreign-taifex-net', 'up'),
 )
 
@@ -72,6 +72,7 @@ describe('cROSS_MARKET_SIGNAL_GROUPS', () => {
       'usd-twd',
       'taiex-close',
       'taiex-institutional-net',
+      'taiex-foreign-net',
       'taiex-margin-balance',
       'foreign-taifex-net',
       'taiex-sbl-balance',
@@ -97,7 +98,7 @@ describe('cROSS_MARKET_SIGNAL_GROUPS', () => {
       expect(g.members.length).toBeGreaterThanOrEqual(2)
   })
 
-  // 美元兌台幣上升＝台幣走貶＝資金流出，與買超／淨多部位上升的意義相反
+  // 美元兌台幣上升＝台幣走貶，與買超、淨部位增加落在軸線的不同極
   it('usd-twd 在外資動向組是反向極性', () => {
     const fx = CROSS_MARKET_SIGNAL_GROUPS
       .find(g => g.id === 'foreign-flow')
@@ -107,17 +108,17 @@ describe('cROSS_MARKET_SIGNAL_GROUPS', () => {
   })
 })
 
-describe('buildCrossMarketSignals — 方向來自 computeSeriesDirection', () => {
+describe('buildCrossMarketSignals — 方向來自成員的方向依據', () => {
   // 買賣超是 flow：值為負就是賣超（down），即使比前值高
   it('flow 序列看值的正負，不看與前值的差', () => {
     const r = groupById(buildCrossMarketSignals(merge(
-      { 'taiex-institutional-net': [{ date: '2026-07-31', value: -100 }, { date: '2026-07-30', value: -495 }] },
+      { 'taiex-foreign-net': [{ date: '2026-07-31', value: -100 }, { date: '2026-07-30', value: -495 }] },
       pts('foreign-taifex-net', 'up'),
       pts('usd-twd', 'down'),
     )), 'foreign-flow')
-    // 賣超（down）× polarity 1 → 流出；台幣升值與期貨淨多 → 流入。故為分歧
+    // 賣超落在賣方一極；台幣升值與期貨淨部位增加落在買方一極。故為分歧
     expect(r?.status).toBe('mixed')
-    expect(r?.statement).toContain('三大法人買賣超下降')
+    expect(r?.statement).toContain('外資買賣超為賣超')
   })
 
   // 同一組數字若被當成 level 會判成 up，這條就是防它回歸
@@ -255,6 +256,7 @@ describe('buildCrossMarketSignals — 合規（驗收條件 5）', () => {
         }))
         for (const r of buildCrossMarketSignals(input)) {
           expect(containsForbiddenPhrase(r.statement).hit, `禁用詞出現在：${r.statement}`).toBe(false)
+          expect(r.statement, `資金流向措辭出現在：${r.statement}`).not.toMatch(/資金流入台股|資金流出台股/)
           checked++
         }
       }
@@ -297,5 +299,60 @@ describe('極名不得自帶「同步」', () => {
     expect(result?.statement).toBe(
       '美債殖利率拆解：3 項訊號中 2 項指向上行（美債 10 年期殖利率上升、美債 10 年期實質利率上升），1 項指向下行（10 年期通膨預期下降）。',
     )
+  })
+})
+
+// #172：外資台指期淨部位是未平倉存量，方向看與前一筆的差；只看正負時，淨空一律被判成「下降」，
+// 外資回補空單也會被寫到賣方那一邊。
+describe('外資動向（#172）', () => {
+  const FX_UP = { 'usd-twd': [{ date: '2026-11-30', value: 32.5 }, { date: '2026-11-27', value: 32.1 }] }
+  const SPOT_SELL = { 'taiex-foreign-net': [{ date: '2026-11-30', value: -120 }, { date: '2026-11-27', value: 80 }] }
+  const futures = (latest: number, previous: number): Points => ({
+    'foreign-taifex-net': [{ date: '2026-11-30', value: latest }, { date: '2026-11-27', value: previous }],
+  })
+  const statementOf = (input: Points) => groupById(buildCrossMarketSignals(input), 'foreign-flow')?.statement ?? ''
+
+  it('成員用外資買賣超，不用三大法人合計', () => {
+    const ids = CROSS_MARKET_SIGNAL_GROUPS.find(g => g.id === 'foreign-flow')?.members.map(m => m.seriesId)
+    expect(ids).toEqual(['taiex-foreign-net', 'foreign-taifex-net', 'usd-twd'])
+  })
+
+  it('淨空由 -107,503 口縮小到 -60,000 口時，期貨不歸到賣方或避險力道那一邊', () => {
+    expect(statementOf(merge(FX_UP, SPOT_SELL, futures(-60000, -107503)))).toBe(
+      '外資動向：外資買賣超為賣超。外資台指期淨部位較前一筆淨空減少。美元兌台幣較前一筆上升（台幣走貶）。'
+      + '3 項訊號中 2 項指向賣方或避險力道（外資買賣超、美元兌台幣），1 項指向買方力道（外資台指期淨部位）。',
+    )
+  })
+
+  it('淨空擴大時期貨歸到賣方或避險力道那一邊', () => {
+    expect(statementOf(merge(FX_UP, SPOT_SELL, futures(-109983, -107503)))).toBe(
+      '外資動向：外資買賣超為賣超。外資台指期淨部位較前一筆淨空增加。美元兌台幣較前一筆上升（台幣走貶）。'
+      + '3 項訊號全數指向賣方或避險力道（外資買賣超、外資台指期淨部位、美元兌台幣）。',
+    )
+  })
+
+  it.each([
+    [15000, 12000, '淨多增加'],
+    [12000, 15000, '淨多減少'],
+    [5000, -3000, '由淨空轉為淨多'],
+    [-3000, 5000, '由淨多轉為淨空'],
+    [0, -3000, '由淨空回到零'],
+    [0, 3000, '由淨多回到零'],
+    [3000, 0, '由零轉為淨多'],
+    [-3000, 0, '由零轉為淨空'],
+  ])('期貨淨部位 %i（前一筆 %i）寫成「%s」', (latest, previous, phrase) => {
+    expect(statementOf(merge(SPOT_SELL, futures(latest, previous)))).toContain(`外資台指期淨部位較前一筆${phrase}。`)
+  })
+
+  it('期貨淨部位與前一筆相同時不參與比較', () => {
+    expect(statementOf(merge(FX_UP, SPOT_SELL, futures(-50000, -50000)))).not.toContain('外資台指期淨部位')
+  })
+
+  it('台幣走升與外資買超寫成事實句', () => {
+    const s = statementOf(merge(
+      { 'usd-twd': [{ date: '2026-11-30', value: 32.1 }, { date: '2026-11-27', value: 32.5 }] },
+      { 'taiex-foreign-net': [{ date: '2026-11-30', value: 120 }, { date: '2026-11-27', value: -80 }] },
+    ))
+    expect(s).toBe('外資動向：外資買賣超為買超。美元兌台幣較前一筆下降（台幣走升）。2 項訊號全數指向買方力道（外資買賣超、美元兌台幣）。')
   })
 })

@@ -7,8 +7,8 @@
 //
 // 邊界（compliance）：只輸出可證偽的事實陳述，不輸出方向結論、不預測開盤、不碰個股。
 
-import type { SeriesDirection, SeriesKind, SeriesPoint } from './series-direction.js'
-import { computeSeriesDirection } from './series-direction.js'
+import type { DirectionBasis, SeriesDirection, SeriesKind, SeriesPoint } from './series-direction.js'
+import { computeDirectionByBasis } from './series-direction.js'
 
 export interface SignalMemberSpec {
   seriesId: string
@@ -16,8 +16,12 @@ export interface SignalMemberSpec {
   label: string
   /** 方向語意（level／flow）。同樣刻意複製自 worker，同一份守衛測試擋漂移。 */
   kind: SeriesKind
+  /** 判方向的依據；省略時由 `kind` 決定（flow 看正負、level 看差）。 */
+  directionBasis?: DirectionBasis
   /** 這條序列的 raw 方向對應到組別軸線的哪一極：1 ＝ 同向、-1 ＝ 反向 */
   polarity: 1 | -1
+  /** 接在 label 後面的事實述語；省略時用「上升」「下降」。 */
+  describe?: (direction: Exclude<SeriesDirection, 'flat'>, latest: SeriesPoint, previous: SeriesPoint | null) => string
 }
 
 export interface SignalGroupSpec {
@@ -26,6 +30,8 @@ export interface SignalGroupSpec {
   /** 軸線兩極的白話說法，用於組出事實句 */
   poles: { positive: string, negative: string }
   members: SignalMemberSpec[]
+  /** true 時先逐項寫成事實句，再列各極的成員名，不把事實塞進括號 */
+  itemizeFacts?: boolean
 }
 
 export interface ExcludedMember {
@@ -51,16 +57,35 @@ export interface SignalGroupResult {
  */
 export const MAX_SPAN_DAYS = 3
 
+function netPositionSide(value: number): string {
+  return value > 0 ? '淨多' : value < 0 ? '淨空' : '零'
+}
+
+/** 未平倉淨部位與前一筆比較的白話說法；方向依據是 change，previous 必定存在才會走到這裡。 */
+function describeNetPositionChange(_direction: Exclude<SeriesDirection, 'flat'>, latest: SeriesPoint, previous: SeriesPoint | null): string {
+  const prev = previous?.value ?? 0
+  const before = netPositionSide(prev)
+  const after = netPositionSide(latest.value)
+  if (before === after)
+    return `較前一筆${after}${Math.abs(latest.value) > Math.abs(prev) ? '增加' : '減少'}`
+  if (after === '零')
+    return `較前一筆由${before}回到零`
+  return `較前一筆由${before}轉為${after}`
+}
+
 export const CROSS_MARKET_SIGNAL_GROUPS: readonly SignalGroupSpec[] = Object.freeze([
   {
     id: 'foreign-flow',
     label: '外資動向',
-    poles: { positive: '資金流入台股', negative: '資金流出台股' },
+    // 不寫「資金流入／流出台股」（#172）：期貨未平倉是部位存量、可能是替現股避險，匯率也不等於跨境資金。
+    poles: { positive: '買方力道', negative: '賣方或避險力道' },
+    itemizeFacts: true,
     members: [
-      // 美元兌台幣上升＝台幣走貶，與買超、淨多部位增加的意義相反，故極性為 -1
-      { seriesId: 'usd-twd', label: '美元兌台幣', kind: 'level', polarity: -1 },
-      { seriesId: 'taiex-institutional-net', label: '三大法人買賣超', kind: 'flow', polarity: 1 },
-      { seriesId: 'foreign-taifex-net', label: '外資台指期淨部位', kind: 'flow', polarity: 1 },
+      { seriesId: 'taiex-foreign-net', label: '外資買賣超', kind: 'flow', polarity: 1, describe: d => (d === 'up' ? '為買超' : '為賣超') },
+      // 未平倉是存量：增減看與前一筆的差。只看正負會讓淨空一律被判成下降，回補空單也落到賣方（#172）
+      { seriesId: 'foreign-taifex-net', label: '外資台指期淨部位', kind: 'flow', directionBasis: 'change', polarity: 1, describe: describeNetPositionChange },
+      // 美元兌台幣上升＝台幣走貶，與買超、淨部位增加落在軸線的不同極，故極性為 -1
+      { seriesId: 'usd-twd', label: '美元兌台幣', kind: 'level', polarity: -1, describe: d => (d === 'up' ? '較前一筆上升（台幣走貶）' : '較前一筆下降（台幣走升）') },
     ],
   },
   {
@@ -108,25 +133,28 @@ const DIRECTION_WORD: Record<Exclude<SeriesDirection, 'flat'>, string> = {
 interface Resolved {
   label: string
   seriesId: string
-  raw: Exclude<SeriesDirection, 'flat'>
+  /** label 加述語的事實片語 */
+  fact: string
   /** raw 套上極性之後、在這條軸線上的位置 */
   pole: 'positive' | 'negative'
 }
 
-function describe(members: Resolved[]): string {
-  return members.map(m => `${m.label}${DIRECTION_WORD[m.raw]}`).join('、')
-}
-
-function buildStatement(spec: SignalGroupSpec, positive: Resolved[], negative: Resolved[], excluded: ExcludedMember[]): string {
-  const total = positive.length + negative.length
+function buildStatement(spec: SignalGroupSpec, resolved: Resolved[], excluded: ExcludedMember[]): string {
+  const positive = resolved.filter(r => r.pole === 'positive')
+  const negative = resolved.filter(r => r.pole === 'negative')
+  const total = resolved.length
   const [major, minor] = positive.length >= negative.length ? [positive, negative] : [negative, positive]
   const majorPole = major === positive ? spec.poles.positive : spec.poles.negative
   const minorPole = major === positive ? spec.poles.negative : spec.poles.positive
+  const describe = (members: Resolved[]) =>
+    members.map(m => (spec.itemizeFacts ? m.label : m.fact)).join('、')
 
-  const head = minor.length === 0
-    ? `${spec.label}：${total} 項訊號全數指向${majorPole}（${describe(major)}）。`
-    : `${spec.label}：${total} 項訊號中 ${major.length} 項指向${majorPole}（${describe(major)}），`
+  const facts = spec.itemizeFacts ? resolved.map(r => `${r.fact}。`).join('') : ''
+  const tally = minor.length === 0
+    ? `${total} 項訊號全數指向${majorPole}（${describe(major)}）。`
+    : `${total} 項訊號中 ${major.length} 項指向${majorPole}（${describe(major)}），`
       + `${minor.length} 項指向${minorPole}（${describe(minor)}）。`
+  const head = `${spec.label}：${facts}${tally}`
 
   if (excluded.length === 0)
     return head
@@ -149,19 +177,22 @@ export function buildCrossMarketSignals(
   const out: SignalGroupResult[] = []
 
   for (const spec of CROSS_MARKET_SIGNAL_GROUPS) {
-    const present: Array<{ spec: SignalMemberSpec, obs: { seriesId: string, label: string, direction: SeriesDirection, asOf: string } }> = []
+    const present: Array<{ spec: SignalMemberSpec, latest: SeriesPoint, previous: SeriesPoint | null, obs: { seriesId: string, label: string, direction: SeriesDirection, asOf: string } }> = []
     for (const member of spec.members) {
       const points = pointsBySeriesId[member.seriesId]
       const latest = points?.[0]
       if (!latest)
         continue
+      const previous = points[1] ?? null
       present.push({
         spec: member,
+        latest,
+        previous,
         obs: {
           seriesId: member.seriesId,
           label: member.label,
-          // 方向不自己判，走 series-direction 的單一真相：flow 看值的正負、level 看與前值的差
-          direction: computeSeriesDirection(member.kind, latest, points[1] ?? null),
+          // 方向不自己判，走 series-direction 的單一真相：預設 flow 看值的正負、level 看與前值的差
+          direction: computeDirectionByBasis(member.directionBasis ?? (member.kind === 'flow' ? 'sign' : 'change'), latest, previous),
           asOf: latest.date,
         },
       })
@@ -191,18 +222,17 @@ export function buildCrossMarketSignals(
       .map((p) => {
         const raw = p.obs.direction as Exclude<SeriesDirection, 'flat'>
         const aligned = p.spec.polarity === 1 ? raw === 'up' : raw === 'down'
-        return { label: p.obs.label, seriesId: p.obs.seriesId, raw, pole: aligned ? 'positive' as const : 'negative' as const }
+        const predicate = p.spec.describe ? p.spec.describe(raw, p.latest, p.previous) : DIRECTION_WORD[raw]
+        return { label: p.obs.label, seriesId: p.obs.seriesId, fact: `${p.obs.label}${predicate}`, pole: aligned ? 'positive' as const : 'negative' as const }
       })
     if (resolved.length < 2)
       continue
 
-    const positive = resolved.filter(r => r.pole === 'positive')
-    const negative = resolved.filter(r => r.pole === 'negative')
     out.push({
       groupId: spec.id,
       label: spec.label,
-      status: positive.length === 0 || negative.length === 0 ? 'aligned' : 'mixed',
-      statement: buildStatement(spec, positive, negative, excluded),
+      status: new Set(resolved.map(r => r.pole)).size === 1 ? 'aligned' : 'mixed',
+      statement: buildStatement(spec, resolved, excluded),
       excluded,
     })
   }
