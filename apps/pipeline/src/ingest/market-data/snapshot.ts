@@ -391,7 +391,7 @@ function renderCrossMarketSection(latest: SeriesLatest[], deps: SnapshotDeps): s
       '',
       // 引導句刻意只描述「這是算好的事實」：方向結論（偏多／偏空／可信度）是本 issue 明訂的
       // compliance 邊界，不能由這裡的措辭把模型推過去。
-      '下列為由上表數據直接算出的方向一致性事實（方向定義與上表同一套）。這是事實陳述、不是方向判斷：',
+      '下列為由上表數據直接算出的方向一致性事實（方向定義與上表同一套，唯外資台指期淨部位比較的是與前一筆的增減）。這是事實陳述、不是方向判斷：',
       '',
       ...signals.map(s => `- ${s.statement}`),
     ].join('\n')

@@ -90,7 +90,7 @@ export const MACRO_FRAMES: MacroFrame[] = [
       '美元台幣走勢對台灣出口競爭力與外資進出台股的意涵？**外資買賣超、外資台指期淨部位與前一筆的增減、美元兌台幣的變化已在快照的「跨市場訊號一致性」逐項算好（「外資動向」那條），直接引用、不要自己重判方向**；該小節不存在時才自行判讀。外資台指期淨部位是未平倉部位、可能是替現股部位避險，不寫成資金進出。要回答的是背離的那一項可能的解釋為何？',
       '是美元自身因素（Fed 政策）還是相對因素（他國更弱）驅動？',
     ],
-    snapshotRefs: ['usd-index', 'usd-twd', 'taiex-institutional-net'],
+    snapshotRefs: ['usd-index', 'usd-twd', 'taiex-foreign-net', 'foreign-taifex-net'],
   },
   {
     id: 'liquidity-monetary',

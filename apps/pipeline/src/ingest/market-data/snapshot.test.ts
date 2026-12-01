@@ -664,6 +664,12 @@ describe('跨市場訊號一致性小節', () => {
     expect(out).toContain('- 外資動向：外資買賣超為賣超。外資台指期淨部位較前一筆淨空增加。美元兌台幣較前一筆上升（台幣走貶）。3 項訊號全數指向賣方或避險力道')
   })
 
+  // #172：上表期貨列以正負描述（持續淨空），訊號句看與前一筆的增減，引導句不能宣稱兩者同一套。
+  it('引導句說明外資台指期淨部位比較的是與前一筆的增減', () => {
+    const out = buildSnapshotBlock(FOREIGN_FLOW_ALIGNED, NOW, REPORT_DATE) ?? ''
+    expect(out).toContain('外資台指期淨部位比較的是與前一筆的增減')
+  })
+
   it('沒有訊號時整個小節不出現（不留空標題）', () => {
     const out = buildSnapshotBlock([
       { spec: spec('taiex-close'), points: [{ date: '2026-06-11', value: 23150 }] },
