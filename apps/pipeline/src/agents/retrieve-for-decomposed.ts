@@ -40,7 +40,11 @@ export async function retrieveForDecomposed(
         reportDate,
         ...(expandedEntities !== undefined ? { entities: expandedEntities } : {}),
         ...(expandedTopics !== undefined ? { topics: expandedTopics } : {}),
-      }).catch(() => [] as RetrievedArticle[])
+      }).catch((err: unknown) => {
+        // 只有標題的新聞會因此改列線索，留 log 才分得出「corpus 沒有」與「檢索失敗」。
+        console.warn(`[retrieve] corpus 檢索失敗：${err instanceof Error ? err.message : String(err)}`)
+        return [] as RetrievedArticle[]
+      })
     }),
   )
   const seen = new Set<string>()

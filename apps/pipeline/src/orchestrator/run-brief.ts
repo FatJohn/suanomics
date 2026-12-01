@@ -97,13 +97,7 @@ async function retrieveCorpusDocs(survived: Decomposed[], date: string, enabled:
   if (!enabled)
     return survived.map(() => [])
   const settled = await fanoutSettled(survived, FANOUT.retrieve, s => retrieveForDecomposed(s.decomposed, date))
-  return settled.map((r, i) => {
-    if (r.status === 'fulfilled')
-      return r.value
-    // 只有標題的新聞會因此改列線索，留 log 才分得出「corpus 沒有」與「檢索失敗」。
-    console.warn(`[brief] corpus 檢索失敗 news=${survived[i]?.news.id}：${reasonText(r.reason)}`)
-    return []
-  })
+  return settled.map(r => (r.status === 'fulfilled' ? r.value : []))
 }
 
 async function analyzeNews(

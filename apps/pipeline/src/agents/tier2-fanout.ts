@@ -74,7 +74,9 @@ export async function runTier2Fanout(p: RunTier2FanoutParams): Promise<CascadeCh
     const parent = parents[i]
     if (result.status === 'rejected' || parent === undefined)
       return []
-    return result.value.map(c => ({
+    // 只有標題時沒有引用的鏈只剩標題能撐，不降成推測、直接擋（與 tier1 同一條規則）。
+    const chains = p.news.titleOnly === true ? result.value.filter(c => c.citations.length > 0) : result.value
+    return chains.map(c => ({
       ...c,
       chainId: `t2-${t2Idx++}`,
       tier: 2 as const,

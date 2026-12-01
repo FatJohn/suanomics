@@ -69,3 +69,14 @@ describe('retrieveForDecomposed 的 topic 展開', () => {
     expect(arg && 'topics' in arg).toBe(false)
   })
 })
+
+// #173：檢索失敗時只有標題的新聞會改列線索，要留 log 才分得出「corpus 沒有」與「檢索失敗」。
+describe('retrieveForDecomposed 檢索失敗', () => {
+  it('單一 hypothesis 檢索失敗時回空並留 log', async () => {
+    vi.mocked(retrieverMod.retrieveArticles).mockRejectedValue(new Error('ECONNREFUSED'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(await retrieveForDecomposed(decomposed(['x']), REPORT_DATE, EMPTY_ALIASES, buildTopicAliasMap([]))).toEqual([])
+    expect(warn.mock.calls.map(c => String(c[0])).join('\n')).toContain('ECONNREFUSED')
+    warn.mockRestore()
+  })
+})
