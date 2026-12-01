@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`callAnalystTier1 只有標題的新聞 > user content 標明只有標題、論據只能來自所附文件，主新聞網址不列為可引用來源 1`] = `
+"# 主新聞
+## 標題: 繼稀土後中國再祭出口管制！這次輪到出貨占全球97%的人形機器人產業
+## 發布時間: 昨日
+## 內文:
+（這則新聞只有標題、沒有內文。標題只用來點出事件；論據、數字與 citations 只能來自下方「可引用來源」所附的文件。標題與所附文件都沒有的事件細節（日期、品項、對象、數字）不要寫，也不要寫成「未揭露」；所附文件撐不起的 chain 不要產。）
+
+# Decomposer 結果
+primaryEntity: {"name":"中國商務部","kind":"government"}
+topicTags: 出口管制
+cascadeHypotheses:
+  - industry: 機器人
+    mechanism: 出口管制限縮供給
+
+# 可引用來源（citations 只能用以下 url、quote ≤200 字、無法佐證的 chain 留空陣列、不要編造）
+- url: https://doc.example.com/export-control-notice
+  title: 出口管制公告
+  summary: 自 12 月 29 日起管制部分足式機器人、零組件與軟體出口"
+`;

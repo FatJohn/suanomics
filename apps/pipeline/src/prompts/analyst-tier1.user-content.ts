@@ -5,6 +5,7 @@ export const ANALYST_TIER1_USER_TEXT = {
   newsTitleHeading: (title: string) => `## 標題: ${title}`,
   publishedAtHeading: (label: string) => `## 發布時間: ${label}`,
   newsBodyHeading: (text: string) => `## 內文:\n${text}`,
+  titleOnlyBodyHeading: '## 內文:\n（這則新聞只有標題、沒有內文。標題只用來點出事件；論據、數字與 citations 只能來自下方「可引用來源」所附的文件。標題與所附文件都沒有的事件細節（日期、品項、對象、數字）不要寫，也不要寫成「未揭露」；所附文件撐不起的 chain 不要產。）',
   decomposerResultHeading: '# Decomposer 結果',
   primaryNewsCitableSummary: '主新聞本身（分析直接源於此則新聞的論點請引用這條）',
   noCitableSourcesHeading: '# 可引用來源',
