@@ -14,7 +14,8 @@ export const TITLE_RULE_OFF_VARIANT = 'title-rule-off'
 export const TITLE_RULE_ON_VARIANT = 'title-rule-on'
 
 const VARIANT_PARAMS = {
-  [NO_CORPUS_VARIANT]: { retrieveCorpus: false },
+  // no-corpus 維持 #173 之前的行為：沒有 corpus 時套規則，只有標題的新聞會全部變線索。
+  [NO_CORPUS_VARIANT]: { retrieveCorpus: false, titleOnlyRule: false },
   [TITLE_RULE_OFF_VARIANT]: { retrieveCorpus: true, titleOnlyRule: false },
   [TITLE_RULE_ON_VARIANT]: { retrieveCorpus: true, titleOnlyRule: true },
 } as const satisfies Record<string, Pick<GenerateBriefParams, 'retrieveCorpus' | 'titleOnlyRule'>>
