@@ -63,6 +63,13 @@ async function decomposeNews(news: NewsItem[], progress: DailyProgress): Promise
   return survived
 }
 
+async function retrieveCorpusDocs(survived: Decomposed[], date: string, enabled: boolean): Promise<Awaited<ReturnType<typeof retrieveForDecomposed>>[]> {
+  if (!enabled)
+    return survived.map(() => [])
+  const settled = await fanoutSettled(survived, FANOUT.retrieve, s => retrieveForDecomposed(s.decomposed, date))
+  return settled.map(r => (r.status === 'fulfilled' ? r.value : []))
+}
+
 async function analyzeNews(
   items: Decomposed[],
   retrieved: Awaited<ReturnType<typeof retrieveForDecomposed>>[],
@@ -136,12 +143,7 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
   const news: NewsItem[] = p.news.map(n => ({ ...n, id: String(n.id) }))
 
   const survived = await stage('decompose', () => decomposeNews(news, progress))
-  const retrieved = await stage('retrieve', async () => {
-    if (p.retrieveCorpus === false)
-      return survived.map(() => [])
-    const settled = await fanoutSettled(survived, FANOUT.retrieve, s => retrieveForDecomposed(s.decomposed, date))
-    return settled.map(r => (r.status === 'fulfilled' ? r.value : []))
-  })
+  const retrieved = await stage('retrieve', () => retrieveCorpusDocs(survived, date, p.retrieveCorpus !== false))
   const analystOutputs = await stage('analyst', () => analyzeNews(survived, retrieved, date, market, marketCloseFraming, progress, p.retrieveCorpus !== false))
   progress.analystOutputs = analystOutputs
 
