@@ -69,7 +69,11 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
       const picked = sel.selectedNewsIds
         .map(id => p.selected.find(c => c.id === id))
         .filter((c): c is RelevanceCandidate => c !== undefined)
-      const news = capTitleOnlyNews(picked, p.selected).map(toBriefNews)
+      const capped = capTitleOnlyNews(picked, p.selected)
+      const dropped = picked.filter(c => !capped.includes(c)).map(c => c.id)
+      if (dropped.length > 0)
+        console.warn(JSON.stringify({ event: 'title_only_quota', date: p.date, dropped, added: capped.filter(c => !picked.includes(c)).map(c => c.id) }))
+      const news = capped.map(toBriefNews)
       return { news, selection: sel, storyline, storylineBlock: buildStorylineBlock(entries), continuityHint: continuityHintFromEntries(entries) }
     }
     console.warn('[editor] 選稿不可用，退回 recency selection')
