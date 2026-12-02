@@ -1,10 +1,10 @@
-import type { MarketBrief, Viewpoints } from '@suanomics/shared'
-import type { AnalystOutput, DecomposerOutput, NewsItem } from '../agents/types.js'
+import type { BriefLead, MarketBrief, Viewpoints } from '@suanomics/shared'
+import type { AnalystOutput, DecomposerOutput, NewsItem, RetrievedArticle } from '../agents/types.js'
 import type { RunViewpointsDebateParams } from '../agents/viewpoints-debate.js'
 import type { MarketContext } from '../ingest/market-data/context.js'
 import type { DailyProgress, RunStage } from './daily.js'
 import type { BriefNews, EditorStageResult } from './editor-stage.js'
-import { buildClaimLedger } from '@suanomics/shared'
+import { buildClaimLedger, hasBodyBeyondTitle } from '@suanomics/shared'
 import { callAnalystTier1 } from '../agents/analyst.js'
 import { tagChainForceGroups } from '../agents/chain-grouper.js'
 import { renumberChainsAcrossNews } from '../agents/chain-ids.js'
@@ -17,7 +17,7 @@ import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
 import { runTier2Fanout, stampTier1 } from '../agents/tier2-fanout.js'
 import { runViewpointsDebate } from '../agents/viewpoints-debate.js'
-import { assembleDailyBrief } from '../brief/assemble.js'
+import { assembleDailyBrief, isHttpUrl } from '../brief/assemble.js'
 import { FANOUT, fanoutSettled } from './fanout.js'
 
 const MIN_NEWS_FOR_BRIEF = 2
@@ -31,9 +31,39 @@ export interface GenerateBriefParams {
   progress: DailyProgress
   // A/B 的對照組（影子報告）關掉 corpus 檢索；預設開。
   retrieveCorpus?: boolean
+  // 只有標題的新聞不當推論依據（#173）；預設開，影子報告的對照組關掉。
+  titleOnlyRule?: boolean
 }
 
 interface Decomposed { news: NewsItem, decomposed: DecomposerOutput }
+
+function toNewsItem(n: BriefNews, titleOnlyRule: boolean): NewsItem {
+  // 判準與 corpus enrich、來源健康檢查同一支：text 沒有超出標題的資訊就是只有標題。
+  const titleOnly = titleOnlyRule && !hasBodyBeyondTitle(n.title, n.text)
+  return { ...n, id: String(n.id), ...(titleOnly ? { titleOnly: true } : {}) }
+}
+
+interface SplitLeads { analyzable: Decomposed[], retrieved: RetrievedArticle[][], leads: BriefLead[] }
+
+// 只有標題、又沒檢索到文件的新聞沒有任何可當論據的素材，只列成線索，不送分析。
+// 檢索到的若是這則新聞自己（corpus 也只存了標題），一樣不算文件，否則 analyst 拿到的可引用來源與擋下規則對不上。
+function splitLeads(survived: Decomposed[], retrieved: RetrievedArticle[][]): SplitLeads {
+  const out: SplitLeads = { analyzable: [], retrieved: [], leads: [] }
+  survived.forEach((s, i) => {
+    const titleOnly = s.news.titleOnly === true
+    const docs = (retrieved[i] ?? []).filter(d => !titleOnly || d.url !== s.news.url)
+    if (titleOnly && docs.length === 0) {
+      if (isHttpUrl(s.news.url))
+        out.leads.push({ title: s.news.title, url: s.news.url })
+      else
+        console.warn(`[brief] 只有標題的新聞 news=${s.news.id} 沒有文件、網址不是 http(s)，不分析也不列線索`)
+      return
+    }
+    out.analyzable.push(s)
+    out.retrieved.push(docs)
+  })
+  return out
+}
 
 function reasonText(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason)
@@ -63,6 +93,13 @@ async function decomposeNews(news: NewsItem[], progress: DailyProgress): Promise
   return survived
 }
 
+async function retrieveCorpusDocs(survived: Decomposed[], date: string, enabled: boolean): Promise<Awaited<ReturnType<typeof retrieveForDecomposed>>[]> {
+  if (!enabled)
+    return survived.map(() => [])
+  const settled = await fanoutSettled(survived, FANOUT.retrieve, s => retrieveForDecomposed(s.decomposed, date))
+  return settled.map(r => (r.status === 'fulfilled' ? r.value : []))
+}
+
 async function analyzeNews(
   items: Decomposed[],
   retrieved: Awaited<ReturnType<typeof retrieveForDecomposed>>[],
@@ -78,6 +115,7 @@ async function analyzeNews(
       newsText: news.text,
       newsId: news.id,
       newsUrl: news.url,
+      ...(news.titleOnly === true ? { titleOnly: true } : {}),
       publishedAt: news.publishedAt,
       briefDate: date,
       decomposed,
@@ -90,7 +128,7 @@ async function analyzeNews(
     const tier1Chains = stampTier1(tier1.cascadeChains)
     recordAnalyst(progress, { ...tier1, cascadeChains: tier1Chains, newsId: news.id })
     // tier2 的素材全靠 corpus 檢索，關掉 corpus 時整段不跑，否則對照組仍帶 corpus 產的鏈。
-    const tier2Chains = !retrieveCorpus ? [] : await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock })
+    const tier2Chains = !retrieveCorpus ? [] : await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id, ...(news.titleOnly === true ? { titleOnly: true } : {}) }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock })
     const output = { ...tier1, cascadeChains: [...tier1Chains, ...tier2Chains] }
     recordAnalyst(progress, { ...output, newsId: news.id })
     return output
@@ -133,16 +171,12 @@ function debateAfterNarrative(
 export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief> {
   const { date, market, editor, stage, progress } = p
   const marketCloseFraming = buildMarketCloseFraming(market.taiexCloseDate, date)
-  const news: NewsItem[] = p.news.map(n => ({ ...n, id: String(n.id) }))
+  const titleOnlyRule = p.titleOnlyRule !== false
+  const news: NewsItem[] = p.news.map(n => toNewsItem(n, titleOnlyRule))
 
   const survived = await stage('decompose', () => decomposeNews(news, progress))
-  const retrieved = await stage('retrieve', async () => {
-    if (p.retrieveCorpus === false)
-      return survived.map(() => [])
-    const settled = await fanoutSettled(survived, FANOUT.retrieve, s => retrieveForDecomposed(s.decomposed, date))
-    return settled.map(r => (r.status === 'fulfilled' ? r.value : []))
-  })
-  const analystOutputs = await stage('analyst', () => analyzeNews(survived, retrieved, date, market, marketCloseFraming, progress, p.retrieveCorpus !== false))
+  const { analyzable, retrieved, leads } = splitLeads(survived, await stage('retrieve', () => retrieveCorpusDocs(survived, date, p.retrieveCorpus !== false)))
+  const analystOutputs = await stage('analyst', () => analyzeNews(analyzable, retrieved, date, market, marketCloseFraming, progress, p.retrieveCorpus !== false))
   progress.analystOutputs = analystOutputs
 
   const synth = await stage('synthesize', () => callSynthesizer({
@@ -158,7 +192,7 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
   const assembled = assembleDailyBrief({
     synth,
     analystOutputs,
-    selectedNewsById: new Map(survived.map(s => [s.news.id, { title: s.news.title, url: s.news.url }] as const)),
+    selectedNewsById: new Map(analyzable.map(s => [s.news.id, { title: s.news.title, url: s.news.url }] as const)),
     cascadeChains: mergedChains,
     ...(editor.selection?.dailyThesis ? { dailyThesis: editor.selection.dailyThesis } : {}),
   })
@@ -171,7 +205,7 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
     const narrativeCall = callNarrativeWriter({
       brief: assembled,
       analystOutputs,
-      news: survived.map(s => s.news),
+      news: analyzable.map(s => s.news),
       citations: assembled.citations,
       calendarBlock: market.calendarBlock,
       officialBlock: market.officialBlock,
@@ -208,10 +242,11 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
     cascadeChains: groupedChains,
     narrative: narrative.narrative ?? null,
     viewpoints,
-    newsTitlesById: Object.fromEntries(survived.map(s => [s.news.id, s.news.title])),
+    newsTitlesById: Object.fromEntries(analyzable.map(s => [s.news.id, s.news.title])),
     dataFreshness: market.dataFreshness,
     calendarEvents: market.calendarEvents,
     calendarCoverage: market.calendarCoverage,
     claimLedger: claimLedger.claims,
+    ...(titleOnlyRule ? { leads } : {}),
   }
 }

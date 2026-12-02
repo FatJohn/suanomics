@@ -137,6 +137,13 @@ export const ViewpointsSchema = z.object({
 })
 export type Viewpoints = z.infer<typeof ViewpointsSchema>
 
+// 選中但只有標題、也沒檢索到文件的新聞：標題不能當推論依據，只列標題與連結。strict 擋掉任何附加文字。
+export const BriefLeadSchema = z.object({
+  title: z.string().min(1),
+  url: z.string().url(),
+}).strict()
+export type BriefLead = z.infer<typeof BriefLeadSchema>
+
 export const MarketBriefSchema = z.object({
   headline: z.string().min(1).max(80),
   // Editor 的本日核心論點；undefined = editor fallback／舊 brief／安全處理後降級不顯示。
@@ -181,6 +188,8 @@ export const MarketBriefSchema = z.object({
   // 只存 claims 本身；sourceCount／droppedDuplicates 是量測中間值，落地只會放大 payload。
   // undefined = 舊版 brief 沒有這個欄位；空陣列 = 當日真的沒有 claim（例如 claim 產出旗標關閉）。
   claimLedger: z.array(EvidenceClaimSchema).optional(),
+  // undefined = 舊版 brief 或規則未套用；空陣列 = 當日沒有線索。
+  leads: z.array(BriefLeadSchema).optional(),
 }).superRefine((data, ctx) => {
   const sectionCount = data.narrative?.sections.length ?? 0
   for (const key of ['supportRefs', 'riskRefs'] as const) {

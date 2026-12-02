@@ -29,6 +29,8 @@ export interface CallAnalystTier1Params {
   newsId?: string
   // 主新聞真 url：當作可引用來源（daily-brief 路徑帶入、single-news 路徑可不帶）
   newsUrl?: string
+  // 來源條款只允許收標題：標題只點出事件，論據與引用來源只能來自 retrieved，主新聞網址不可引用。
+  titleOnly?: boolean
   // 時間框架：主新聞發布時間（UTC ISO）+ 報告日 D（'YYYY-MM-DD'）。供標注相對時間。
   publishedAt?: string | null
   // 報告日（台北曆日）必填：它會流進 EvidenceClaim 的 asOf，
@@ -52,7 +54,7 @@ export interface CallAnalystTier1Params {
 
 export async function callAnalystTier1(p: CallAnalystTier1Params): Promise<AnalystOutput> {
   const allowedUrls = new Set(p.retrieved.map(r => r.url))
-  if (p.newsUrl !== undefined && isHttpUrl(p.newsUrl))
+  if (citesPrimaryNews(p))
     allowedUrls.add(p.newsUrl)
   const maxRetries = p.maxFabricationRetries ?? 3
 
@@ -103,30 +105,48 @@ export async function callAnalystTier1(p: CallAnalystTier1Params): Promise<Analy
     })
     if (parsed.newsId === undefined && p.newsId !== undefined)
       parsed.newsId = p.newsId
+    if (p.titleOnly === true && p.newsUrl !== undefined)
+      dropTitleGrounded(parsed, p.newsUrl)
 
     const fabricated = parsed.cascadeChains.flatMap(c =>
       c.citations.filter(cit => !allowedUrls.has(cit.url)).map(cit => cit.url),
     )
     if (fabricated.length === 0) {
       flushLastRecord()
-      return parsed
+      return keepDocumentGrounded(parsed, p)
     }
     if (attempts >= maxRetries) {
       // 最終 retry 仍有幻覺 url — strip fabricated 而非 throw、讓 analyzer 走 graceful degradation
       console.warn('[analyst-tier1] %d fabricated citations after %d retries, stripping', fabricated.length, maxRetries)
       flushLastRecord({ fabricationStripped: fabricated.length })
-      return {
+      return keepDocumentGrounded({
         ...parsed,
         cascadeChains: parsed.cascadeChains.map(c => ({
           ...c,
           citations: c.citations.filter(cit => allowedUrls.has(cit.url)),
         })),
-      }
+      }, p)
     }
     feedback = ANALYST_TIER1_USER_TEXT.fabricationFeedback(fabricated, [...allowedUrls])
   }
   // unreachable but for ts
   throw new Error(`analyst-tier1: unreachable`)
+}
+
+function citesPrimaryNews(p: CallAnalystTier1Params): p is CallAnalystTier1Params & { newsUrl: string } {
+  return p.newsUrl !== undefined && isHttpUrl(p.newsUrl) && p.titleOnly !== true
+}
+
+// 以標題為依據的鏈與 claim 整條擋掉，不只剝 citation：剝掉後鏈仍以標題推論的內容進報告。
+// 在幻覺檢查前做，不為此花重試。
+function dropTitleGrounded(parsed: AnalystOutput, newsUrl: string): void {
+  parsed.cascadeChains = parsed.cascadeChains.filter(c => !c.citations.some(cit => cit.url === newsUrl))
+  parsed.claims = parsed.claims.filter(c => !c.evidenceRefs.some(r => r.kind === 'citation' && r.url === newsUrl))
+}
+
+// 只有標題時，引用全被剝光或本來就沒引用的鏈只剩標題能撐，一樣擋掉。走到這裡時 citations 都在 retrieved 裡。
+function keepDocumentGrounded(out: AnalystOutput, p: CallAnalystTier1Params): AnalystOutput {
+  return p.titleOnly === true ? { ...out, cascadeChains: out.cascadeChains.filter(c => c.citations.length > 0) } : out
 }
 
 function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): string {
@@ -136,7 +156,7 @@ function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): stri
   const label = relativeDayLabel(p.publishedAt, p.briefDate)
   if (label)
     lines.push(ANALYST_TIER1_USER_TEXT.publishedAtHeading(label))
-  lines.push(ANALYST_TIER1_USER_TEXT.newsBodyHeading(p.newsText))
+  lines.push(p.titleOnly === true ? ANALYST_TIER1_USER_TEXT.titleOnlyBodyHeading : ANALYST_TIER1_USER_TEXT.newsBodyHeading(p.newsText))
   lines.push('')
   lines.push(ANALYST_TIER1_USER_TEXT.decomposerResultHeading)
   lines.push(`primaryEntity: ${JSON.stringify(p.decomposed.primaryEntity)}`)
@@ -148,7 +168,7 @@ function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): stri
   }
   lines.push('')
   const citable: { url: string, title: string, summary?: string | null }[] = []
-  if (p.newsUrl !== undefined && isHttpUrl(p.newsUrl))
+  if (citesPrimaryNews(p))
     citable.push({ url: p.newsUrl, title: p.newsTitle, summary: ANALYST_TIER1_USER_TEXT.primaryNewsCitableSummary })
   for (const r of p.retrieved)
     citable.push({ url: r.url, title: r.title, summary: r.contentSummary })

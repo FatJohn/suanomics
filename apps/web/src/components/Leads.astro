@@ -1,0 +1,36 @@
+---
+import type { CitationLink } from '../lib/present-brief'
+import BackToKey from './BackToKey.astro'
+
+// 只有標題、沒檢索到文件的選稿：標題不當推論依據，每項只放標題連結，不加任何說明。
+interface Props { leads: CitationLink[] }
+const { leads } = Astro.props
+---
+
+<section id="leads" aria-labelledby="leads-title">
+  <h2 id="leads-title">線索</h2>
+  <p class="note">以下新聞只有標題，本講義未據以分析。</p>
+  <ul>
+    {leads.map(l => <li><a href={l.url} rel="noopener">{l.title}</a></li>)}
+  </ul>
+  <BackToKey />
+</section>
+
+<style>
+  .note {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    padding: 6px 0;
+    border-top: 1px dashed var(--rule);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+</style>

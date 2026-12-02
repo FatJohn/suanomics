@@ -4,10 +4,38 @@ import type { BriefRunInputs, DailyDeps, DailyProgress } from './daily.js'
 import type { GenerateBriefParams } from './run-brief.js'
 import { CostGateError } from '../agents/cost-gate.js'
 import { runInputsHash } from '../db/repos/shadow-briefs-repo.js'
+import { parseDailyArgs } from './daily.cli-args.js'
 import { createStageRunner } from './daily.js'
 
 // A/B 對照組：同一份輸入關掉 corpus 檢索。
 export const NO_CORPUS_VARIANT = 'no-corpus'
+// #173：同一版程式比「只有標題的新聞不進推論」規則開與關，corpus 都照正式報告開著。
+export const TITLE_RULE_OFF_VARIANT = 'title-rule-off'
+export const TITLE_RULE_ON_VARIANT = 'title-rule-on'
+
+const VARIANT_PARAMS = {
+  // no-corpus 關掉規則：沒有 corpus 時套規則會讓只有標題的新聞全部變線索，就不再是 #34 原本的比較。
+  [NO_CORPUS_VARIANT]: { retrieveCorpus: false, titleOnlyRule: false },
+  [TITLE_RULE_OFF_VARIANT]: { retrieveCorpus: true, titleOnlyRule: false },
+  [TITLE_RULE_ON_VARIANT]: { retrieveCorpus: true, titleOnlyRule: true },
+} as const satisfies Record<string, Pick<GenerateBriefParams, 'retrieveCorpus' | 'titleOnlyRule'>>
+
+export type ShadowVariant = keyof typeof VARIANT_PARAMS
+
+function isShadowVariant(value: string | undefined): value is ShadowVariant {
+  return value !== undefined && Object.hasOwn(VARIANT_PARAMS, value)
+}
+
+export interface ShadowOptions { date: string, force: boolean, variant?: ShadowVariant }
+
+export function parseShadowArgs(argv: readonly string[]): Required<ShadowOptions> {
+  const i = argv.indexOf('--variant')
+  const variant = i === -1 ? NO_CORPUS_VARIANT : argv[i + 1]
+  if (!isShadowVariant(variant))
+    throw new Error(`--variant 必須是 ${Object.keys(VARIANT_PARAMS).join('、')}，收到 ${variant ?? '（未提供）'}`)
+  const rest = i === -1 ? argv : [...argv.slice(0, i), ...argv.slice(i + 2)]
+  return { ...parseDailyArgs(rest), variant }
+}
 
 export interface ShadowDeps extends Pick<DailyDeps, 'gate' | 'log'> {
   getSource: (date: string) => Promise<ShadowSource | null>
@@ -57,15 +85,15 @@ function parseRunInputs(date: string, raw: unknown): BriefRunInputs {
   return raw as unknown as BriefRunInputs
 }
 
-export async function runShadow(options: { date: string, force: boolean }, deps: ShadowDeps): Promise<ShadowResult> {
-  const { date, force } = options
+export async function runShadow(options: ShadowOptions, deps: ShadowDeps): Promise<ShadowResult> {
+  const { date, force, variant = NO_CORPUS_VARIANT } = options
   const source = await deps.getSource(date)
   if (source === null)
     throw new Error(`${date} 沒有 complete 的正式報告`)
   const inputs = parseRunInputs(date, source.runInputs)
   const inputsHash = runInputsHash(source.runInputs)
   // 舊影子是另一份輸入產的（正式報告後來 --force 重跑過）就不算已存在。
-  if (!force && (await deps.getExisting(date, NO_CORPUS_VARIANT))?.inputsHash === inputsHash)
+  if (!force && (await deps.getExisting(date, variant))?.inputsHash === inputsHash)
     return { status: 'skipped', reason: 'already-exists', date }
 
   deps.gate.setReportDate(date)
@@ -78,8 +106,8 @@ export async function runShadow(options: { date: string, force: boolean }, deps:
     editor: { ...inputs.editor, storyline: null },
     stage: createStageRunner(deps, progress),
     progress,
-    retrieveCorpus: false,
+    ...VARIANT_PARAMS[variant],
   })
-  const shadowId = await deps.saveShadow(date, NO_CORPUS_VARIANT, inputs.editor.news.map(n => n.id), brief, inputsHash)
+  const shadowId = await deps.saveShadow(date, variant, inputs.editor.news.map(n => n.id), brief, inputsHash)
   return { status: 'complete', date, shadowId }
 }

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CostGateError, DailyCostGate } from '../agents/cost-gate.js'
 import { runInputsHash } from '../db/repos/shadow-briefs-repo.js'
 import { EMPTY_MARKET_CONTEXT } from '../ingest/market-data/context.js'
-import { NO_CORPUS_VARIANT, requireDailyFeatureFlags, runShadow, shadowCostLimit } from './shadow.js'
+import { NO_CORPUS_VARIANT, parseShadowArgs, requireDailyFeatureFlags, runShadow, shadowCostLimit, TITLE_RULE_OFF_VARIANT, TITLE_RULE_ON_VARIANT } from './shadow.js'
 
 const DATE = '2026-11-19'
 const NEWS = [1, 2].map(id => ({ id, title: `t${id}`, url: `u${id}`, text: 'x', publishedAt: null }))
@@ -33,6 +33,8 @@ describe('runShadow', () => {
     expect(await runShadow({ date: DATE, force: false }, deps)).toEqual({ status: 'complete', date: DATE, shadowId: 9 })
     const p = vi.mocked(deps.generateBrief).mock.calls[0]?.[0]
     expect(p).toMatchObject({ date: DATE, news: NEWS, market: INPUTS.market, retrieveCorpus: false })
+    // 沒有 corpus 時套規則會讓只有標題的新聞全部變線索，#34 的比較才關掉規則。
+    expect(p?.titleOnlyRule).toBe(false)
     expect(p?.editor).toEqual({ ...INPUTS.editor, storyline: null })
     expect(deps.saveShadow).toHaveBeenCalledWith(DATE, NO_CORPUS_VARIANT, [1, 2], brief, runInputsHash(INPUTS))
   })
@@ -81,6 +83,48 @@ describe('runShadow', () => {
     const deps = fakeDeps({ generateBrief: vi.fn(async () => Promise.reject(new Error('boom'))) })
     await expect(runShadow({ date: DATE, force: false }, deps)).rejects.toThrow('boom')
     expect(deps.saveShadow).not.toHaveBeenCalled()
+  })
+})
+
+// #173：同一版程式比「只有標題的新聞不進推論」規則開與關，corpus 都照正式報告開著。
+describe('runShadow 只有標題規則的兩個 variant', () => {
+  it.each([
+    [TITLE_RULE_OFF_VARIANT, false],
+    [TITLE_RULE_ON_VARIANT, true],
+  ] as const)('%s：corpus 開著、titleOnlyRule=%s，存在自己的 variant', async (variant, titleOnlyRule) => {
+    const deps = fakeDeps()
+    await runShadow({ date: DATE, force: false, variant }, deps)
+    expect(vi.mocked(deps.generateBrief).mock.calls[0]?.[0]).toMatchObject({ retrieveCorpus: true, titleOnlyRule })
+    expect(deps.getExisting).toHaveBeenCalledWith(DATE, variant)
+    expect(deps.saveShadow).toHaveBeenCalledWith(DATE, variant, [1, 2], brief, runInputsHash(INPUTS))
+  })
+
+  it('跑新 variant 不讀也不寫同一天的 no-corpus 影子', async () => {
+    const deps = fakeDeps()
+    await runShadow({ date: DATE, force: false, variant: TITLE_RULE_ON_VARIANT }, deps)
+    await runShadow({ date: DATE, force: false, variant: TITLE_RULE_OFF_VARIANT }, deps)
+    const touched = [...vi.mocked(deps.getExisting).mock.calls, ...vi.mocked(deps.saveShadow).mock.calls].map(c => c[1])
+    expect(touched).not.toContain(NO_CORPUS_VARIANT)
+  })
+
+  it('同一天已有 no-corpus 影子時，新 variant 不被判成已存在', async () => {
+    const getExisting = vi.fn(async (_d: string, v: string) => (v === NO_CORPUS_VARIANT ? { id: 3, inputsHash: runInputsHash(INPUTS) } : null))
+    const deps = fakeDeps({ getExisting })
+    expect((await runShadow({ date: DATE, force: false, variant: TITLE_RULE_ON_VARIANT }, deps)).status).toBe('complete')
+  })
+})
+
+describe('parseShadowArgs', () => {
+  it('不帶 --variant 時是 no-corpus', () => {
+    expect(parseShadowArgs(['--date', DATE])).toEqual({ date: DATE, force: false, variant: NO_CORPUS_VARIANT })
+  })
+
+  it('讀 --variant 與 --force', () => {
+    expect(parseShadowArgs(['--date', DATE, '--variant', TITLE_RULE_ON_VARIANT, '--force'])).toEqual({ date: DATE, force: true, variant: TITLE_RULE_ON_VARIANT })
+  })
+
+  it('未知 variant 在呼叫 LLM 前就失敗', () => {
+    expect(() => parseShadowArgs(['--date', DATE, '--variant', 'rule-on'])).toThrow(/variant/)
   })
 })
 

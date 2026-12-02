@@ -5,6 +5,7 @@ export const ANALYST_TIER2_USER_TEXT = {
   mainNewsHeading: '# 主新聞',
   newsTitleHeading: (title: string) => `## 標題: ${title}`,
   newsBodyHeading: (text: string) => `## 內文:\n${text}`,
+  titleOnlyBodyHeading: '## 內文:\n（這則新聞只有標題、沒有內文。標題只用來點出事件；tier 2 chain 的論據、數字與 citations 只能來自下方 Retriever 結果，標題與 Retriever 結果都沒有的細節不要寫。）',
   tier1ChainHeading: '# Tier 1 Cascade Chain（context、不要當 citation 來源）',
   nominatedPartnersLine: (joinedEntities: string) => `- 已提名 tier 2 partner: ${joinedEntities}`,
   emptyRetrieverHeading: '# Retriever 結果',

@@ -14,6 +14,8 @@ export interface NewsItem {
   text: string
   // 時間框架：原始新聞發布時間（UTC ISO）、供 relativeDayLabel 算今日/昨日。缺則 null。
   publishedAt: string | null
+  // 來源條款只允許收標題、text 只是標題：標題只點出事件，不當論據。
+  titleOnly?: boolean
 }
 
 // CascadeHypothesis: Decomposer 輸出每條連動鏈的假設

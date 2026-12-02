@@ -25,7 +25,7 @@ export function stampTier1(rawChains: CascadeChain[]): CascadeChain[] {
 }
 
 export interface RunTier2FanoutParams {
-  news: { title: string, text: string, id?: string }
+  news: { title: string, text: string, id?: string, titleOnly?: boolean }
   tier1Chains: CascadeChain[]
   /** 報告日：二階檢索窗的上界錨點，與一階同一個值。 */
   reportDate: string
@@ -55,6 +55,7 @@ export async function runTier2Fanout(p: RunTier2FanoutParams): Promise<CascadeCh
     const output = await callAnalystTier2({
       newsTitle: p.news.title,
       newsText: p.news.text,
+      ...(p.news.titleOnly === true ? { titleOnly: true } : {}),
       ...(p.news.id !== undefined ? { newsId: p.news.id } : {}),
       parentChain: { chainId: parent.chainId, industry: parent.industry, mechanism: parent.mechanism, nextTierEntities: parent.nextTierEntities },
       retrieved,
@@ -73,7 +74,9 @@ export async function runTier2Fanout(p: RunTier2FanoutParams): Promise<CascadeCh
     const parent = parents[i]
     if (result.status === 'rejected' || parent === undefined)
       return []
-    return result.value.map(c => ({
+    // 只有標題時沒有引用的鏈只剩標題能撐，不降成推測、直接擋（與 tier1 同一條規則）。
+    const chains = p.news.titleOnly === true ? result.value.filter(c => c.citations.length > 0) : result.value
+    return chains.map(c => ({
       ...c,
       chainId: `t2-${t2Idx++}`,
       tier: 2 as const,

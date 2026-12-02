@@ -42,6 +42,15 @@ describe('shadow briefs repo', () => {
     expect(await getShadowBrief(DATE_B, 'no-corpus')).toBeNull()
   })
 
+  it('同一天不同 variant 各存一列，後存的不覆蓋 no-corpus', async () => {
+    await saveShadowBrief(DATE_A, 'no-corpus', [1], { headline: 'nc' }, 'h1')
+    await saveShadowBrief(DATE_A, 'title-rule-off', [1], { headline: 'off' }, 'h1')
+    await saveShadowBrief(DATE_A, 'title-rule-on', [1], { headline: 'on' }, 'h1')
+    expect((await getShadowBrief(DATE_A, 'no-corpus'))?.briefJson).toEqual({ headline: 'nc' })
+    expect((await getShadowBrief(DATE_A, 'title-rule-off'))?.briefJson).toEqual({ headline: 'off' })
+    expect((await getShadowBrief(DATE_A, 'title-rule-on'))?.briefJson).toEqual({ headline: 'on' })
+  })
+
   it('影子報告不碰 daily_briefs', async () => {
     await saveShadowBrief(DATE_A, 'no-corpus', [1], { headline: 'v1' }, 'h1')
     expect(await getDb().select().from(dailyBriefs).where(inArray(dailyBriefs.briefDate, [DATE_A]))).toEqual([])

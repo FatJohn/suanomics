@@ -6,6 +6,7 @@ import { readingMinutes } from '../lib/handout'
 import BackToKey from './BackToKey.astro'
 import Headline from './Headline.astro'
 import KeyPoints from './KeyPoints.astro'
+import Leads from './Leads.astro'
 import PodcastPlayer from './PodcastPlayer.astro'
 import SourceLinks from './SourceLinks.astro'
 import Viewpoints from './Viewpoints.astro'
@@ -27,6 +28,7 @@ const toc = [
   ...(narrative ? [{ id: 'intro', label: '導讀' }] : []),
   ...sections.map((s, i) => ({ id: `sec-${i + 1}`, label: `詳解 ${i + 1}：${s.heading}` })),
   ...(brief.viewpoints ? [{ id: 'views', label: '正反觀點' }] : []),
+  ...(brief.leads.length > 0 ? [{ id: 'leads', label: '線索' }] : []),
   { id: 'sources', label: '出處' },
 ]
 ---
@@ -71,6 +73,8 @@ const toc = [
       : summaryHtml && <p set:html={summaryHtml} />}
 
     {viewpoints && <Viewpoints viewpoints={viewpoints} />}
+
+    {brief.leads.length > 0 && <Leads leads={brief.leads} />}
 
     <section id="sources" aria-labelledby="sources-title">
       <h2 id="sources-title">出處</h2>
