@@ -45,7 +45,7 @@ describe('capTitleOnlyNews', () => {
     expect(ids(capTitleOnlyNews(picked, [...picked, B(6)]))).toEqual([1, 2, 3, 4, 5])
   })
 
-  it('只有標題的判定與 #173 相同：內文只是重述標題也算只有標題', () => {
+  it('只有標題的判定與分析階段相同：內文只是重述標題也算只有標題', () => {
     const restated = (id: number) => ({ id, title: `第 ${id} 則標題`, contentText: `第 ${id} 則標題` })
     const picked = [restated(1), restated(2), restated(3), restated(4)]
     expect(ids(capTitleOnlyNews(picked, [...picked, B(5)]))).toEqual([1, 2, 3, 5])

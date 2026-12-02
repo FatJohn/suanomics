@@ -5,7 +5,7 @@ export const MAX_TITLE_ONLY_NEWS = 3
 interface QuotaNews { id: number, title: string, contentText: string | null }
 
 /**
- * 只有標題的新聞（判定與 #173 同一支 `hasBodyBeyondTitle`）在選稿裡最多 `max` 則。
+ * 只有標題的新聞（判定用 `hasBodyBeyondTitle`，與分析階段相同）在選稿裡最多 `max` 則。
  * 超出的從 editor 排序的後面換掉，改補候選裡還沒選的有內文新聞，總則數不變；
  * 有內文的候選不夠換時，留著只有標題的新聞補位。
  */

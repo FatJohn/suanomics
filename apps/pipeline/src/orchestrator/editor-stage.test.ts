@@ -62,7 +62,6 @@ describe('selectNewsViaEditor', () => {
     expect(out.news[0]).toMatchObject({ id: 2, title: titleOnly.title, url: titleOnly.url, text: titleOnly.title })
   })
 
-  // #188：editor 選了 5 則只有標題的新聞，有內文的候選夠換，最後只留 3 則只有標題的。
   it('editor 選太多只有標題的新聞時，超出上限的換成有內文的候選，總則數不變', async () => {
     const make = (id: number, contentText: string | null) => ({ id, category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [], title: `標題 ${id}`, url: `u${id}`, contentText })
     const pool = [1, 2, 3, 4, 5].map(id => make(id, null)).concat([6, 7, 8].map(id => make(id, `標題 ${id}。內文交代事件經過。`)))
