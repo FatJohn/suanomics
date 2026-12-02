@@ -72,6 +72,9 @@ describe('selectNewsViaEditor', () => {
     } as never)
     const out = await selectNewsViaEditor({ ...params, selected: pool })
     expect(out.news.map(n => n.id)).toEqual([1, 2, 3, 6, 7, 8])
+    const sent = vi.mocked(callEditor).mock.calls[0]?.[0].candidates ?? []
+    expect(sent.filter(c => c.titleOnly === true).map(c => c.id)).toEqual([1, 2, 3, 4, 5])
+    expect(sent.filter(c => c.id > 5).every(c => !('titleOnly' in c))).toBe(true)
   })
 
   it('休市後第一個交易日把統整指示傳給 editor，一般交易日不傳', async () => {

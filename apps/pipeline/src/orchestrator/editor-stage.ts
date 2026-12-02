@@ -9,7 +9,7 @@ import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { buildStorylineBlock, continuityHintFromEntries, entriesFromEditorResult } from '../agents/storyline-block.js'
 import { getRecentBriefSummaries, selectNewsForBrief } from '../db/repos/news-repo.js'
 import { getOpenStorylines } from '../db/repos/storylines-repo.js'
-import { capTitleOnlyNews } from './title-only-quota.js'
+import { capTitleOnlyNews, isTitleOnlyNews } from './title-only-quota.js'
 
 export interface BriefNews { id: number, title: string, url: string, text: string, publishedAt: string | null }
 
@@ -50,7 +50,7 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
     ])
     console.warn(JSON.stringify({ event: 'editor_input', date: p.date, candidates: p.selected.length, storylineIds: openLines.map(l => l.id), recentBriefDates: recentBriefs.map(b => b.briefDate) }))
     const parsed = await callEditor({
-      candidates: p.selected.map(c => ({ id: c.id, title: c.title, excerpt: (c.contentText ?? '').slice(0, EXCERPT_CHARS), category: c.category })),
+      candidates: p.selected.map(c => ({ id: c.id, title: c.title, excerpt: (c.contentText ?? '').slice(0, EXCERPT_CHARS), category: c.category, ...(isTitleOnlyNews(c) ? { titleOnly: true } : {}) })),
       storylines: openLines,
       recentBriefs,
       marketSnapshot: p.market.snapshotBlock,

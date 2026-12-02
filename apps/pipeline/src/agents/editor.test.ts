@@ -210,3 +210,18 @@ describe('callEditor', () => {
     expect(content).toContain('（2026-09-02/support）u-0902；（2026-09-03/challenge）u-0903；（2026-09-05/extend）u-0905')
   })
 })
+
+describe('formatUserContent 只有標題的候選', () => {
+  it('只有標題的候選標成沒有內文，有內文的照常附摘要', () => {
+    const content = formatUserContent({
+      candidates: [
+        { id: 1, title: '歐盟傳將認定雲端守門人', excerpt: '', category: 'geopolitics', titleOnly: true },
+        { id: 2, title: '美股開高', excerpt: 'AI 股續揚帶動主要指數走高', category: 'macro' },
+      ],
+      storylines: [],
+      recentBriefs: [],
+    })
+    expect(content).toContain('[1][地緣] 歐盟傳將認定雲端守門人 — （只有標題、沒有內文）')
+    expect(content).toContain('[2][總經] 美股開高 — AI 股續揚帶動主要指數走高')
+  })
+})
