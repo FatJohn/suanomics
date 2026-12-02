@@ -62,6 +62,19 @@ describe('selectNewsViaEditor', () => {
     expect(out.news[0]).toMatchObject({ id: 2, title: titleOnly.title, url: titleOnly.url, text: titleOnly.title })
   })
 
+  // #188：editor 選了 5 則只有標題的新聞，有內文的候選夠換，最後只留 3 則只有標題的。
+  it('editor 選太多只有標題的新聞時，超出上限的換成有內文的候選，總則數不變', async () => {
+    const make = (id: number, contentText: string | null) => ({ id, category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [], title: `標題 ${id}`, url: `u${id}`, contentText })
+    const pool = [1, 2, 3, 4, 5].map(id => make(id, null)).concat([6, 7, 8].map(id => make(id, `標題 ${id}。內文交代事件經過。`)))
+    vi.mocked(callEditor).mockResolvedValue({
+      selection: { mainThemes: ['m'], dailyThesis: '今日主軸是只有標題新聞的名額', selectedNewsIds: [1, 2, 3, 4, 5, 6] },
+      storyline: { storylineTouches: [], resolveStorylines: [] },
+      schemaDroppedEntries: 0,
+    } as never)
+    const out = await selectNewsViaEditor({ ...params, selected: pool })
+    expect(out.news.map(n => n.id)).toEqual([1, 2, 3, 6, 7, 8])
+  })
+
   it('休市後第一個交易日把統整指示傳給 editor，一般交易日不傳', async () => {
     vi.mocked(callEditor).mockRejectedValue(new Error('bad'))
     await selectNewsViaEditor({ ...params, date: '2026-09-29' })
