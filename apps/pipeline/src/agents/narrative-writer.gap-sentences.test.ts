@@ -60,18 +60,18 @@ describe('callNarrativeWriter 缺口句', () => {
     warn.mockRestore()
   })
 
-  it('刪句後段落短於 schema 下限時走既有的重試，不讓殘段進報告', async () => {
-    const short = {
+  it('刪句會讓段落短於 schema 下限時保留原段、不重試，narrative 不因此消失', async () => {
+    const shortBody = `${'乙'.repeat(200)}。${'素材沒有涵蓋'.repeat(10)}。`
+    vi.mocked(callAgent).mockResolvedValueOnce({
       intro: `${'甲'.repeat(150)}。`,
-      sections: [{ heading: '關稅', body: `${'乙'.repeat(200)}。${'素材沒有涵蓋'.repeat(10)}。`, relatedNewsIds: ['n1'], citationUrls: [URL_A] }],
+      sections: [{ heading: '關稅', body: shortBody, relatedNewsIds: ['n1'], citationUrls: [URL_A] }],
       outro: `${'丁'.repeat(150)}。`,
-    }
-    vi.mocked(callAgent).mockResolvedValueOnce(short).mockResolvedValueOnce(short)
+    })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const result = await callNarrativeWriter(PARAMS)
-    expect(callAgent).toHaveBeenCalledTimes(2)
-    expect(result.narrative).toBeNull()
-    expect(result.audit.retryReason).toBe('zod-parse')
+    expect(callAgent).toHaveBeenCalledTimes(1)
+    expect(result.narrative?.sections[0]?.body).toBe(shortBody)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('gap sentences kept (field would fall under schema min)=1'))
     warn.mockRestore()
   })
 })

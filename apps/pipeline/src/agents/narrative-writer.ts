@@ -16,7 +16,7 @@ import { callAgent } from './call-agent.js'
 import { CostGateError } from './cost-gate.js'
 import { READER_SNAPSHOT_HEADING } from './market-snapshot-section.js'
 import { checkNarrativeClaimBinding, warnClaimBindingIssues } from './narrative-claim-binding.js'
-import { stripNarrativeGapSentences } from './narrative-gap-sentences.js'
+import { stripNarrativeGapSentences, warnGapSentences } from './narrative-gap-sentences.js'
 import {
   clampString,
   classifyError,
@@ -175,19 +175,19 @@ export async function callNarrativeWriter(
       // sanitize in-place（recursive cover intro / sections[].body / outro）
       // sanitize 改寫 forbidden 詞可能拉長字串、clamp 一次
       const { sanitized, count } = sanitizeNarrativeForbidden(narrative)
-      const { narrative: clamped, removed: gapSentences } = stripNarrativeGapSentences(clampNarrativeStringFields(sanitized))
-      if (gapSentences.length > 0)
-        console.warn(`[narrative-writer] gap sentences removed=${gapSentences.length}: ${gapSentences.join(' | ')}`)
-      // sanity re-parse（sanitize+clamp 後仍然合 schema）
+      const gap = stripNarrativeGapSentences(clampNarrativeStringFields(sanitized))
+      warnGapSentences(gap)
+      const clamped = gap.narrative
+      // sanity re-parse（sanitize+clamp+刪缺口句後仍然合 schema）
       const reCandidate = { ...p.brief, narrative: clamped }
       const reParsed = MarketBriefSchema.parse(reCandidate)
 
-      // 硬 gate：掃 sanitize+clamp 後的 narrative prose、violation → throw → 走既有 catch→retry→degrade
+      // 硬 gate：掃 sanitize+clamp+刪缺口句後的 narrative prose、violation → throw → 走既有 catch→retry→degrade
       const violation = checkCompliance(narrativeProseText(clamped))
       if (violation)
         throw new Error(`narrative compliance violation: ${violation.matched}`)
 
-      // 軟警告，不擋 pipeline。掃的是 sanitize+clamp 之後的最終文字——讀者看到的就是
+      // 軟警告，不擋 pipeline。掃的是 sanitize+clamp+刪缺口句之後的最終文字——讀者看到的就是
       // 這一版，在 clamp 之前掃會漏掉被截掉的句子。
       const binding = checkNarrativeClaimBinding(clamped, p.claimLedger ?? [])
       warnClaimBindingIssues(binding, claimIdsTruncated)
