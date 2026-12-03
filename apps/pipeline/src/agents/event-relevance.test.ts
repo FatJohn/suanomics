@@ -5,11 +5,18 @@ import { filterRelevantToEvent } from './event-relevance.js'
 import { buildTopicAliasMap } from './topic-aliases.js'
 
 const ALIASES = buildAliasMap([{ canonical: 'fed', aliases: ['Fed', 'FOMC', '聯準會'] }])
-const TOPICS = buildTopicAliasMap([{ canonical: 'export-controls', aliases: ['出口管制'] }, { canonical: 'robotics', aliases: ['機器人'] }])
+const TOPICS = buildTopicAliasMap([
+  { canonical: 'export-controls', aliases: ['出口管制'] },
+  { canonical: 'robotics', aliases: ['機器人'] },
+  { canonical: 'trade', aliases: ['貿易'] },
+  { canonical: 'supply-chain', aliases: ['供應鏈韌性'] },
+  { canonical: 'geopolitics', aliases: ['地緣政治'] },
+  { canonical: 'us-china', aliases: ['美中關係'] },
+])
 
-function decomposed(name: string, topicTags: string[]): DecomposerOutput {
+function decomposed(name: string, topicTags: string[], kind = 'org'): DecomposerOutput {
   // 檢索用的 hypothesis 刻意放和事件無關的 entity／topic：相關度只看事件本身，不看下游假設。
-  return { primaryEntity: { name, kind: 'org' }, topicTags, cascadeHypotheses: [{ industry: 'i', mechanism: 'm', retrieveQuery: { entities: ['台積電'], topics: ['semiconductor'], days: 7 } }] }
+  return { primaryEntity: { name, kind }, topicTags, cascadeHypotheses: [{ industry: 'i', mechanism: 'm', retrieveQuery: { entities: ['台積電'], topics: ['semiconductor'], days: 7 } }] }
 }
 
 function doc(url: string, entities: unknown[], topicTags: string[]): RetrievedArticle {
@@ -57,5 +64,47 @@ describe('filterRelevantToEvent', () => {
   it('保留相關文件的原順序，只濾掉不相關的', () => {
     const docs = [doc('a', [{ name: 'Fed' }], []), doc('b', [], []), doc('c', [{ name: '聯準會' }], [])]
     expect(relevantUrls(decomposed('FOMC', []), docs)).toEqual(['a', 'c'])
+  })
+
+  describe('泛稱主體', () => {
+    it('主體是國家或地區泛稱（例如「中國」）時，文件只因帶有同一個 entity 不算相關', () => {
+      expect(relevantUrls(decomposed('中國', [], 'country'), [doc('a', [{ name: '中國' }], [])])).toEqual([])
+      expect(relevantUrls(decomposed('歐盟', [], 'org'), [doc('a', [{ name: '歐盟' }], [])])).toEqual([])
+    })
+
+    it('名稱在泛稱清單時不看 decomposer 給的 kind', () => {
+      expect(relevantUrls(decomposed(' China ', [], 'government'), [doc('a', [{ name: 'China' }], [])])).toEqual([])
+    })
+
+    it('kind 是國家或地區時，不在泛稱清單的名稱也算泛稱', () => {
+      expect(relevantUrls(decomposed('沙烏地阿拉伯', [], 'Country'), [doc('a', [{ name: '沙烏地阿拉伯' }], [])])).toEqual([])
+      expect(relevantUrls(decomposed('東南亞', [], 'region'), [doc('a', [{ name: '東南亞' }], [])])).toEqual([])
+    })
+
+    it('泛稱主體的事件仍可經兩個非泛用 topic 判為相關', () => {
+      expect(relevantUrls(decomposed('中國', ['出口管制', '機器人'], 'country'), [doc('a', [{ name: '中國' }], ['export-controls', 'robotics'])])).toEqual(['a'])
+    })
+
+    it('主體不是泛稱時 entity 路徑照舊', () => {
+      expect(relevantUrls(decomposed('中國商務部', [], 'org'), [doc('a', [{ name: '中國商務部' }], [])])).toEqual(['a'])
+    })
+  })
+
+  describe('泛用 topic', () => {
+    it('文件和事件只在泛用 topic tag 上重疊時不算相關', () => {
+      expect(relevantUrls(decomposed('X', ['trade', 'supply-chain', 'geopolitics', 'us-china']), [doc('a', [], ['trade', 'supply-chain', 'geopolitics', 'us-china'])])).toEqual([])
+    })
+
+    it('泛用 topic 經 alias 對照也算泛用（中文同義詞）', () => {
+      expect(relevantUrls(decomposed('X', ['貿易', '供應鏈韌性']), [doc('a', [], ['trade', 'supply-chain'])])).toEqual([])
+    })
+
+    it('泛用 topic 不計入門檻：一個泛用加一個具體重疊仍不相關', () => {
+      expect(relevantUrls(decomposed('X', ['機器人', 'trade']), [doc('a', [], ['robotics', 'trade'])])).toEqual([])
+    })
+
+    it('兩個非泛用 topic 重疊時，另有泛用 topic 重疊不影響判定', () => {
+      expect(relevantUrls(decomposed('X', ['機器人', '出口管制', 'trade']), [doc('a', [], ['robotics', 'export-controls', 'trade'])])).toEqual(['a'])
+    })
   })
 })
