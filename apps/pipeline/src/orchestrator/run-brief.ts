@@ -53,7 +53,10 @@ function splitLeads(survived: Decomposed[], retrieved: RetrievedArticle[][]): Sp
   survived.forEach((s, i) => {
     const titleOnly = s.news.titleOnly === true
     const all = retrieved[i] ?? []
-    const docs = titleOnly ? filterRelevantToEvent(s.decomposed, all.filter(d => d.url !== s.news.url)) : all
+    const candidates = titleOnly ? all.filter(d => d.url !== s.news.url) : all
+    const docs = titleOnly ? filterRelevantToEvent(s.decomposed, candidates) : all
+    if (docs.length < candidates.length)
+      console.warn(`[brief] 只有標題的新聞 news=${s.news.id} 檢索 ${candidates.length} 份，與事件相關 ${docs.length} 份`)
     if (titleOnly && docs.length === 0) {
       if (isHttpUrl(s.news.url))
         out.leads.push({ title: s.news.title, url: s.news.url })

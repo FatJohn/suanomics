@@ -45,6 +45,11 @@ describe('filterRelevantToEvent', () => {
     expect(relevantUrls(decomposed('中國商務部', ['出口管制']), [doc('a', [], ['export-controls', '出口管制'])])).toEqual([])
   })
 
+  it('事件這一側同一個 alias group 的 topic（中英各一、或重複）只算一個', () => {
+    expect(relevantUrls(decomposed('中國商務部', ['出口管制', 'export-controls']), [doc('a', [], ['export-controls'])])).toEqual([])
+    expect(relevantUrls(decomposed('中國商務部', ['機器人', '機器人']), [doc('b', [], ['robotics'])])).toEqual([])
+  })
+
   it('entity 格式不符（不是帶 name 字串的物件）時略過該 entity，不丟例外', () => {
     expect(relevantUrls(decomposed('聯準會', []), [doc('a', ['聯準會', null, { name: 3 }], [])])).toEqual([])
   })

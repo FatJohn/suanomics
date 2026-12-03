@@ -21,8 +21,11 @@ function isRelevant(decomposed: DecomposerOutput, doc: RetrievedArticle, aliases
   if (subject !== '' && entityNames(doc.entities).some(n => canonicalizeEntity(n, aliases) === subject))
     return true
   const docTags = new Set(doc.topicTags.map(normalizeTopicForm))
-  const shared = decomposed.topicTags.filter(t => expandTopic(t, topics).some(f => docTags.has(normalizeTopicForm(f))))
-  return shared.length >= MIN_SHARED_TOPICS
+  // 以 alias group 為單位計數：decomposer 可能同一概念中英各給一個，不能因此湊滿門檻。
+  const shared = new Set(decomposed.topicTags
+    .filter(t => expandTopic(t, topics).some(f => docTags.has(normalizeTopicForm(f))))
+    .map(t => normalizeTopicForm(topics.formToGroup.get(normalizeTopicForm(t))?.[0] ?? t)))
+  return shared.size >= MIN_SHARED_TOPICS
 }
 
 export function filterRelevantToEvent(
