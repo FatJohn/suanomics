@@ -24,7 +24,9 @@ vi.mock('../agents/tier2-fanout.js', () => ({ stampTier1: (c: unknown) => c, run
 // 來源條款只允許收標題的新聞：沒檢索到文件的只列線索，不送 analyst；檢索到的以文件為依據。
 const ROBOT = { id: 3, title: '繼稀土後中國再祭出口管制！這次輪到出貨占全球97%的人形機器人產業', url: 'https://news.example.com/3', text: '繼稀土後中國再祭出口管制！這次輪到出貨占全球97%的人形機器人產業', publishedAt: null }
 const FULL = [1, 2].map(id => ({ id, title: `官方新聞稿 ${id}`, url: `https://gov.example.com/${id}`, text: `新聞稿 ${id} 的內文，說明政策細節。`, publishedAt: null }))
-const DOC = { id: 'd', url: 'https://doc.example.com/notice', title: '公告', contentSummary: '12 月 29 日起管制', entities: [], topicTags: [], fetchedAt: '2026-11-30' }
+const DOC = { id: 'd', url: 'https://doc.example.com/notice', title: '公告', contentSummary: '12 月 29 日起管制', entities: [{ name: '中國商務部', kind: 'org' }], topicTags: [], fetchedAt: '2026-11-30' }
+// 只和檢索 hypothesis 的下游 entity／topic 重疊、與事件本身無關的文件。
+const UNRELATED = { id: 'u', url: 'https://doc.example.com/unrelated', title: '晶圓代工月營收', contentSummary: '月營收創高', entities: [{ name: '台積電', kind: 'company' }], topicTags: ['semiconductor'], fetchedAt: '2026-11-30' }
 const SYNTH = { headline: 'h', summary: 's', relatedNews: [], affectedIndustries: [], relatedETFs: [], reasoningChain: ['r1', 'r2'] }
 
 function params(news = [...FULL, ROBOT]): GenerateBriefParams {
@@ -47,7 +49,7 @@ function newsIdsSentToAnalyst(): string[] {
 describe('generateBrief 只有標題的新聞', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.mocked(callDecomposer).mockResolvedValue({ primaryEntity: { name: 'a', kind: 'b' }, topicTags: [], cascadeHypotheses: [] })
+    vi.mocked(callDecomposer).mockResolvedValue({ primaryEntity: { name: '中國商務部', kind: 'org' }, topicTags: ['export-controls'], cascadeHypotheses: [] })
     vi.mocked(retrieveForDecomposed).mockResolvedValue([])
     // 每則 analyst 都產一條引用自己新聞網址的鏈：線索那則若被送進分析，網址就會流進 citations。
     vi.mocked(callAnalystTier1).mockImplementation(async p => ({
@@ -108,6 +110,30 @@ describe('generateBrief 只有標題的新聞', () => {
     const brief = await generateBrief(params())
     expect(newsIdsSentToAnalyst()).toEqual(['1', '2'])
     expect(brief.leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+  })
+
+  describe('檢索到的文件和事件不相關', () => {
+    it('全部不相關時不送 analyst，列為線索', async () => {
+      vi.mocked(retrieveForDecomposed).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([UNRELATED])
+      const brief = await generateBrief(params())
+      expect(newsIdsSentToAnalyst()).toEqual(['1', '2'])
+      expect(brief.leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+    })
+
+    it('至少一份相關時送 analyst，只附相關的那些', async () => {
+      vi.mocked(retrieveForDecomposed).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([UNRELATED, DOC])
+      const brief = await generateBrief(params())
+      const call = vi.mocked(callAnalystTier1).mock.calls.find(c => c[0].newsId === '3')?.[0]
+      expect(call?.retrieved).toEqual([DOC])
+      expect(brief.leads).toEqual([])
+    })
+
+    it('有內文的新聞照舊附上全部檢索結果', async () => {
+      vi.mocked(retrieveForDecomposed).mockResolvedValueOnce([UNRELATED]).mockResolvedValueOnce([UNRELATED, DOC]).mockResolvedValueOnce([])
+      await generateBrief(params())
+      const retrievedById = Object.fromEntries(vi.mocked(callAnalystTier1).mock.calls.map(c => [c[0].newsId, c[0].retrieved]))
+      expect(retrievedById).toEqual({ 1: [UNRELATED], 2: [UNRELATED, DOC] })
+    })
   })
 
   it('有內文的新聞送 analyst 的參數不帶 titleOnly', async () => {
