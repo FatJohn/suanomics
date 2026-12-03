@@ -21,6 +21,11 @@ const GENERIC_SUBJECT_NAMES = new Set([
   'us',
   'usa',
   'united states',
+  'u.s.',
+  'u.s.a.',
+  'america',
+  'prc',
+  'mainland china',
   '歐盟',
   'eu',
   'european union',
@@ -33,6 +38,20 @@ const GENERIC_SUBJECT_NAMES = new Set([
   '韓國',
   '南韓',
   'south korea',
+  'korea',
+  '英國',
+  'uk',
+  'united kingdom',
+  '德國',
+  'germany',
+  '法國',
+  'france',
+  '越南',
+  'vietnam',
+  '香港',
+  'hong kong',
+  '新加坡',
+  'singapore',
   '俄羅斯',
   'russia',
   '印度',
@@ -44,9 +63,10 @@ const GENERIC_SUBJECT_NAMES = new Set([
   '全球',
   'global',
 ])
-const GENERIC_SUBJECT_KINDS = new Set(['country', 'nation', 'region', '國家', '地區'])
+const GENERIC_SUBJECT_KINDS = new Set(['country', 'nation', 'region', 'territory', 'location', 'gpe', 'economy', '國家', '地區', '經濟體'])
 
-// 以 topic alias group 的 canonical 比對。這些 tag 太寬，單靠它們重疊湊不出和事件的關聯
+// 以 topic alias group 的 canonical 比對（不在對照表的 tag 以正規化後的原字串比對）。
+// 整組排除，所以泛用 group 裡的具體 alias（台海屬 china、出口管制屬 trade）也不計入；只會讓更多新聞列線索。這些 tag 太寬，單靠它們重疊湊不出和事件的關聯
 // （#196：「出口管制」屬 trade、「供應鏈韌性」屬 supply-chain，湊滿門檻命中直航復航新聞），不計入門檻。
 const GENERIC_TOPICS = new Set([
   'trade',
@@ -64,6 +84,13 @@ const GENERIC_TOPICS = new Set([
   'russia',
   'hong-kong',
   'middle-east',
+  'taiwan',
+  'united-states',
+  'trade-policy',
+  'international-trade',
+  'us-china-relations',
+  'geopolitical-risk',
+  'global-economy',
 ])
 
 function isGenericSubject(decomposed: DecomposerOutput): boolean {
