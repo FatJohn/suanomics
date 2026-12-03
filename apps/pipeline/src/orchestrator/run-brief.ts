@@ -10,6 +10,7 @@ import { tagChainForceGroups } from '../agents/chain-grouper.js'
 import { renumberChainsAcrossNews } from '../agents/chain-ids.js'
 import { DailyCostLimitExceededError, LlmAccountError } from '../agents/cost-gate.js'
 import { callDecomposer } from '../agents/decomposer.js'
+import { filterRelevantToEvent } from '../agents/event-relevance.js'
 import { buildMarketCloseFraming } from '../agents/market-close-framing.js'
 import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { callNarrativeWriter } from '../agents/narrative-writer.js'
@@ -45,13 +46,17 @@ function toNewsItem(n: BriefNews, titleOnlyRule: boolean): NewsItem {
 
 interface SplitLeads { analyzable: Decomposed[], retrieved: RetrievedArticle[][], leads: BriefLead[] }
 
-// 只有標題、又沒檢索到文件的新聞沒有任何可當論據的素材，只列成線索，不送分析。
+// 只有標題、又沒檢索到相關文件的新聞沒有任何可當論據的素材，只列成線索，不送分析。
 // 檢索到的若是這則新聞自己（corpus 也只存了標題），一樣不算文件，否則 analyst 拿到的可引用來源與擋下規則對不上。
 function splitLeads(survived: Decomposed[], retrieved: RetrievedArticle[][]): SplitLeads {
   const out: SplitLeads = { analyzable: [], retrieved: [], leads: [] }
   survived.forEach((s, i) => {
     const titleOnly = s.news.titleOnly === true
-    const docs = (retrieved[i] ?? []).filter(d => !titleOnly || d.url !== s.news.url)
+    const all = retrieved[i] ?? []
+    const candidates = titleOnly ? all.filter(d => d.url !== s.news.url) : all
+    const docs = titleOnly ? filterRelevantToEvent(s.decomposed, candidates) : all
+    if (docs.length < candidates.length)
+      console.warn(`[brief] 只有標題的新聞 news=${s.news.id} 檢索 ${candidates.length} 份，與事件相關 ${docs.length} 份`)
     if (titleOnly && docs.length === 0) {
       if (isHttpUrl(s.news.url))
         out.leads.push({ title: s.news.title, url: s.news.url })
