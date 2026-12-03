@@ -112,7 +112,7 @@ judge 用不同家族的 model 可避免同家族評自己的輸出，但 judge 
 | 發行商自有 feed | 鉅亨網、中央社的公開 RSS；條款禁止或 robots 封鎖本用途的媒體不接，逐項理由見 `docs/sources.md`；v1 沒有需要 RSSHub 的來源，日後需要時在 Actions job 內自架 | 標題、連結；前言依該站條款 |
 | 結構化資料 | TWSE OpenAPI（新聞列表、MI_INDEX、外資持股、融資融券）、公開資訊觀測站重大訊息（TWSE／TPEx OpenAPI）、FRED、EIA、台美經濟日曆 | 數字與事件 |
 
-正文抽取在 pipeline 內用 Readability 類函式庫完成；抽不到的頁面才落到 Firecrawl 免費層。新聞進來先由 `news-categorizer` 分成六類——總經、地緣、產業、能源、天災公衛、其他——選稿時每類有保底名額，避免財經版獨佔。
+正文抽取在 pipeline 內用 Readability 類函式庫完成；抽不到的頁面才落到 Firecrawl 免費層。新聞進來先由 `news-categorizer` 分成六類——總經、地緣、產業、能源、天災公衛、其他——選稿時每類有保底名額，避免財經版獨佔。editor 選出的新聞裡，只有標題、沒有標題以外內文的新聞最多 3 則：editor 的候選清單標出哪些只有標題，prompt 寫明這個名額；editor 仍超出時，由程式從 editor 排序的後段換成候選裡還沒選的有內文新聞，有內文的候選不夠時仍用只有標題的補位，總則數不變，避免講義內容大多只能靠檢索文件撐。
 
 ## 安全
 

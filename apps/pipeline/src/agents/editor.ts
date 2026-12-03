@@ -10,7 +10,7 @@ import { parseEditorOutput } from './editor-output.js'
 import { clampString } from './narrative-shared.js'
 import { EditorResponse } from './response-schemas.js'
 
-export interface EditorCandidate { id: number, title: string, excerpt: string, category: ItemCategory }
+export interface EditorCandidate { id: number, title: string, excerpt: string, category: ItemCategory, titleOnly?: boolean }
 export interface CallEditorParams {
   candidates: EditorCandidate[]
   storylines: Storyline[]
@@ -39,7 +39,7 @@ export function formatUserContent(p: CallEditorParams): string {
   if (p.closureBlock)
     lines.push(p.closureBlock, '')
   lines.push(EDITOR_USER_TEXT.candidatesHeading(p.candidates.length))
-  for (const c of p.candidates) lines.push(`[${c.id}][${ITEM_CATEGORY_LABEL[c.category]}] ${clampString(c.title, 120)} — ${clampString(c.excerpt, 150)}`)
+  for (const c of p.candidates) lines.push(`[${c.id}][${ITEM_CATEGORY_LABEL[c.category]}] ${clampString(c.title, 120)} — ${c.titleOnly === true ? EDITOR_USER_TEXT.titleOnlyExcerpt : clampString(c.excerpt, 150)}`)
   lines.push('')
   lines.push(EDITOR_USER_TEXT.storylinesHeading(p.storylines.length))
   if (p.storylines.length === 0)

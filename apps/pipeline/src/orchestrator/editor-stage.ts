@@ -9,6 +9,7 @@ import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { buildStorylineBlock, continuityHintFromEntries, entriesFromEditorResult } from '../agents/storyline-block.js'
 import { getRecentBriefSummaries, selectNewsForBrief } from '../db/repos/news-repo.js'
 import { getOpenStorylines } from '../db/repos/storylines-repo.js'
+import { capTitleOnlyNews, isTitleOnlyNews } from './title-only-quota.js'
 
 export interface BriefNews { id: number, title: string, url: string, text: string, publishedAt: string | null }
 
@@ -49,7 +50,7 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
     ])
     console.warn(JSON.stringify({ event: 'editor_input', date: p.date, candidates: p.selected.length, storylineIds: openLines.map(l => l.id), recentBriefDates: recentBriefs.map(b => b.briefDate) }))
     const parsed = await callEditor({
-      candidates: p.selected.map(c => ({ id: c.id, title: c.title, excerpt: (c.contentText ?? '').slice(0, EXCERPT_CHARS), category: c.category })),
+      candidates: p.selected.map(c => ({ id: c.id, title: c.title, excerpt: (c.contentText ?? '').slice(0, EXCERPT_CHARS), category: c.category, ...(isTitleOnlyNews(c) ? { titleOnly: true } : {}) })),
       storylines: openLines,
       recentBriefs,
       marketSnapshot: p.market.snapshotBlock,
@@ -65,10 +66,14 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
     if (sel?.ok) {
       const entries = entriesFromEditorResult(storyline.storylineTouches, storyline.resolveStorylines, openLines, p.date)
       // 要照 editor 的順序：主軸新聞排前，下游鋪排依賴這個順序。
-      const news = sel.selectedNewsIds
+      const picked = sel.selectedNewsIds
         .map(id => p.selected.find(c => c.id === id))
         .filter((c): c is RelevanceCandidate => c !== undefined)
-        .map(toBriefNews)
+      const capped = capTitleOnlyNews(picked, p.selected)
+      const dropped = picked.filter(c => !capped.includes(c)).map(c => c.id)
+      if (dropped.length > 0)
+        console.warn(JSON.stringify({ event: 'title_only_quota', date: p.date, dropped, added: capped.filter(c => !picked.includes(c)).map(c => c.id) }))
+      const news = capped.map(toBriefNews)
       return { news, selection: sel, storyline, storylineBlock: buildStorylineBlock(entries), continuityHint: continuityHintFromEntries(entries) }
     }
     console.warn('[editor] 選稿不可用，退回 recency selection')
