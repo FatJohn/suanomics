@@ -124,6 +124,13 @@ async function fetchAndStoreBody(item: { id: number, url: string }, slug: string
     console.warn(`[runNewsRefresh] ${slug} scrape empty: ${target.url}`)
 }
 
+async function fetchArticleBodies(items: readonly { id: number, url: string }[], concurrency: number, slug: string, tally: SourceTally): Promise<void> {
+  await pMap(items, concurrency, item => fetchAndStoreBody(item, slug, tally))
+  // 分母是**真的試過**的篇數：feed 層跳過的那些從來沒有嘗試抓取，算進去會讓
+  // 「N/M 篇失敗」的 M 憑空變大。
+  logTally(slug, items.length, tally)
+}
+
 function httpStatusOf(err: unknown): number | null {
   const status = (err as { status?: unknown } | null)?.status
   return typeof status === 'number' ? status : null
@@ -204,10 +211,7 @@ export async function runNewsRefresh(): Promise<RunNewsRefreshResult> {
       const attempted = feedDenied ? [] : toScrape
       // 計數直接累加進 entry（它是 SourceTally 的超集），隨 perSource 回傳給呼叫端。
       // v0 由 job runner 寫進 background_jobs.metadata；v1 沒有那張表，落地處由 #25 決定。
-      await pMap(attempted, concurrency, item => fetchAndStoreBody(item, src.slug, current))
-      // 分母是**真的試過**的篇數：feed 層跳過的那些從來沒有嘗試抓取，算進去會讓
-      // 「N/M 篇失敗」的 M 憑空變大。
-      logTally(src.slug, attempted.length, current)
+      await fetchArticleBodies(attempted, concurrency, src.slug, current)
 
       // 批次分類新進 items（非阻擋；categorizer 失敗則 category 留 null、selection 退來源層）
       try {
