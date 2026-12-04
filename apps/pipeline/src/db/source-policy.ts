@@ -23,6 +23,7 @@ export const OFFICIAL_SOURCE_DOMAINS: readonly string[] = [
   'president.gov.tw',
   'state.gov',
   'home.treasury.gov',
+  'ustr.gov',
   'whitehouse.gov',
 ]
 
