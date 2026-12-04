@@ -61,6 +61,13 @@ describe('具名數字紀律節', () => {
   })
 })
 
+describe('缺基期註記與落後標注分流', () => {
+  it('缺基期原因可以寫進文章，落後標注仍是內部提示', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('無法計算年增率」這類缺基期註記是給讀者的事實、可以寫進文章')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('「落後 N 個交易日」這串標注**只是給你的內部提示、不要寫進文章**')
+  })
+})
+
 describe('週末 prompt', () => {
   it('含本週回顧 + 下週前瞻結構關鍵字', () => {
     expect(NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT).toContain('本週回顧')
