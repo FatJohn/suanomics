@@ -26,6 +26,7 @@
 | 聯準會新聞稿 | `fed-press` | https://www.federalreserve.gov/feeds/press_all.xml | 官方 RSS | https://www.federalreserve.gov/disclaimer.htm | 正文。公共領域，請註明出處 |
 | 白宮新聞 | `whitehouse-news` | https://www.whitehouse.gov/news/feed/ | 官方 RSS | https://www.whitehouse.gov/copyright/ | 正文。政府製作內容不受著作權保護 |
 | 美國財政部新聞稿 | `treasury-press` | https://home.treasury.gov/news/press-releases | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 正文。美國政府著作不受著作權保護（17 U.S.C. §105），站方沒有著作權條款頁；robots 全部允許。沒有 RSS（訂閱只有 GovDelivery email），從伺服器端產生的列表頁取新稿再抓文章頁；只讀第一頁（10 則），連續多天抓取失敗時，超出第一頁的稿不會補進來。`https://ofac.treasury.gov/rss.xml` 是制裁計畫清單，不是新聞，不接 |
+| 美國貿易代表署新聞稿 | `ustr-press` | https://ustr.gov/rss.xml | 官方 RSS | https://www.copyright.gov/title17/92chap1.html#105 | 正文。美國政府著作（17 U.S.C. §105）；robots 不擋 feed 與文章頁；2009 年置頂舊稿由 14 天抓取窗濾掉 |
 | 美國國務院新聞稿 | `state-press` | https://www.state.gov/rss-feed/press-releases/feed/ | 官方 RSS | https://www.state.gov/copyright-information/ | 前言。公共領域；robots 的 crawl-delay 5 秒，不併發抓文章頁 |
 | GDACS 全球災害警報 | `gdacs` | https://www.gdacs.org/xml/rss.xml | 國際機構 RSS | https://www.gdacs.org/About/termofuse.aspx | 前言。feed 標示 public domain；robots 限 1 分鐘 1 次，不抓文章頁 |
 | 美國聯邦公報（產業安全局、財政部、貿易代表署） | `federal-register` | https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=industry-and-security-bureau&conditions[agencies][]=treasury-department&conditions[agencies][]=trade-representative-office-of-united-states | 官方 API | https://www.federalregister.gov/reader-aids/developer-resources/rest-api | 正文。不需 API key；只收網址所列三個機關的規則與公告，正文抓 `raw_text_url` 的全文，生效日取 `effective_on` 寫進 `news_items.effective_on`；美國政府著作（17 U.S.C. §105）；robots 不擋 `/api/` 與全文路徑 |
@@ -67,7 +68,6 @@
 
 | 名稱 | Feed URL | 類型 | 條款連結 | 建議用法或不接理由 |
 |---|---|---|---|---|
-| 美國貿易代表署新聞稿 | https://ustr.gov/rss.xml | 官方 RSS | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。feed 的 description 帶全文；第一筆是 2009 年的置頂舊稿，要依 pubDate 過濾；robots 不擋 feed |
 | 美國商務部產業安全局新聞稿 | https://www.bis.gov/news-updates | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。沒有 RSS（`/news-updates/rss.xml` 回 HTML 頁）；新聞稿正文內嵌在頁面的 `__NEXT_DATA__`；robots 全部允許；2026-08-14 到 11-16 只發 4 則 |
 | 美國證管會 8-K 申報 | https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&output=atom | 官方 Atom | https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data | 可接，標題連結加申報項目編號，只收關注公司的 CIK。User-Agent 要宣告名稱與聯絡 email，沒宣告回 403；每秒上限 10 次。申報文件由公司撰寫，不適用 §105，抓正文前要另查 |
 | OPEC 新聞稿 | https://www.opec.org/press-releases.html | 官方網頁 | https://www.opec.org/terms-and-conditions.html | 不接。條款第 6 條禁止未經書面授權散布、禁止存進共享資料庫，第 8 條著作權屬 OPEC；列表頁與條款頁對 curl 回 403（Cloudflare）；沒有 RSS |

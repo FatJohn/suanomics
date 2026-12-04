@@ -40,6 +40,7 @@ export const SEED: readonly SeedEntry[] = [
   { slug: 'fed-press', displayName: '聯準會新聞稿', rssUrl: 'https://www.federalreserve.gov/feeds/press_all.xml', isActive: true, category: 'macro', content: 'full' },
   { slug: 'whitehouse-news', displayName: '白宮新聞', rssUrl: 'https://www.whitehouse.gov/news/feed/', isActive: true, category: 'macro', content: 'full' },
   { slug: 'treasury-press', displayName: '美國財政部新聞稿', rssUrl: 'https://home.treasury.gov/news/press-releases', isActive: true, category: 'macro', content: 'full', feedFormat: 'treasury-press-list' },
+  { slug: 'ustr-press', displayName: '美國貿易代表署新聞稿', rssUrl: 'https://ustr.gov/rss.xml', isActive: true, category: 'macro', content: 'full' },
   // robots 宣告 crawl-delay 5 秒，併發抓文章頁會違反，所以只用 feed。
   { slug: 'state-press', displayName: '美國國務院新聞稿', rssUrl: 'https://www.state.gov/rss-feed/press-releases/feed/', isActive: true, category: 'macro', content: 'feed-excerpt' },
   // robots 宣告 Request-rate 1/60，同上。
