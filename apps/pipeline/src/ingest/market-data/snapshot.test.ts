@@ -185,7 +185,7 @@ describe('buildSnapshotBlock', () => {
       { spec: spec('us-fed-funds'), points: [{ date: '2026-05-01', value: 4.32 }] },
       { spec: spec('us-10y-yield'), points: [{ date: '2026-06-11', value: 3.10 }] },
     ], NOW, REPORT_DATE)
-    expect(out).toContain('- Fed funds 利率：4.32%')
+    expect(out).toContain('- 有效聯邦資金利率（月平均）：4.32%')
     expect(out).toContain('- 美債 10 年期殖利率：3.1%')
   })
 
@@ -197,7 +197,20 @@ describe('buildSnapshotBlock', () => {
     ], NOW, REPORT_DATE)
     expect(out).not.toBeNull()
     const text = out ?? ''
-    expect(text.indexOf('Fed funds 利率')).toBeLessThan(text.indexOf('美債 10 年期殖利率'))
+    expect(text.indexOf('有效聯邦資金利率（月平均）')).toBeLessThan(text.indexOf('美債 10 年期殖利率'))
+  })
+
+  // #174：目標區間上下限各一行，接在有效利率之後，利率判讀才有區間可比。
+  it('renders the federal funds target range rows after the effective rate', () => {
+    const text = buildSnapshotBlock([
+      { spec: spec('us-fed-target-lower'), points: [{ date: '2026-06-11', value: 3.75 }] },
+      { spec: spec('us-fed-target-upper'), points: [{ date: '2026-06-11', value: 4 }] },
+      { spec: spec('us-fed-funds'), points: [{ date: '2026-05-01', value: 3.88 }] },
+    ], NOW, REPORT_DATE) ?? ''
+    expect(text).toContain('- 聯邦資金利率目標區間上限：4%')
+    expect(text).toContain('- 聯邦資金利率目標區間下限：3.75%')
+    expect(text.indexOf('有效聯邦資金利率（月平均）')).toBeLessThan(text.indexOf('聯邦資金利率目標區間上限'))
+    expect(text.indexOf('聯邦資金利率目標區間上限')).toBeLessThan(text.indexOf('聯邦資金利率目標區間下限'))
   })
 
   // 4 條 CPI 成分序列在美國總經區 render 出 % 格式 + yoy 前月 delta

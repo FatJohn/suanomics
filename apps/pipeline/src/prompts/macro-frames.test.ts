@@ -60,6 +60,12 @@ describe('macro frames data integrity', () => {
     expect(frame?.snapshotRefs).toEqual(['usd-index', 'usd-twd', 'taiex-foreign-net', 'foreign-taifex-net'])
   })
 
+  // #174：政策利率 frame 要指向目標區間，不只指向月平均的有效利率。
+  it('binds the policy-rate frame to the fed funds target range', () => {
+    const frame = MACRO_FRAMES.find(f => f.id === 'central-bank-housing-transmission')
+    expect(frame?.snapshotRefs).toEqual(['us-fed-target-upper', 'us-fed-target-lower', 'us-fed-funds', 'us-10y-yield'])
+  })
+
   it('has the real-rate decomposition frame bound to real/breakeven/nominal series', () => {
     const frame = MACRO_FRAMES.find(f => f.id === 'real-rate-decomposition')
     expect(frame, 'real-rate-decomposition frame exists').toBeTruthy()
