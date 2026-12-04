@@ -7,6 +7,7 @@ vi.mock('./market-data/refresh.js')
 vi.mock('../db/repos/news-repo.js')
 vi.mock('../db/repos/source-fetch-repo.js')
 vi.mock('./news/source-failure-summary.js')
+vi.mock('./sec/ingest-8k.js')
 
 const SATURDAY = new Date('2026-11-07T00:00:00Z')
 const MONDAY = new Date('2026-11-08T21:00:00Z') // 台北 11-09 週一 05:00
@@ -113,5 +114,15 @@ describe('runIngest', () => {
     vi.mocked(structured.ingestEconCalendar).mockRejectedValue(new Error('boom'))
     const result = await runIngest({ now: MONDAY })
     expect(result).toMatchObject({ status: 'done', failures: ['econ-calendar'] })
+  })
+
+  it('證管會 8-K 失敗列在 failures，不中斷其他步驟', async () => {
+    const { structured } = await mocks()
+    const sec = await import('./sec/ingest-8k.js')
+    vi.mocked(sec.ingestSec8k).mockRejectedValue(new Error('HTTP 403'))
+    const result = await runIngest({ now: MONDAY })
+    expect(sec.ingestSec8k).toHaveBeenCalledWith(MONDAY)
+    expect(structured.ingestEconCalendar).toHaveBeenCalled()
+    expect(result).toMatchObject({ status: 'done', failures: ['sec-8k'] })
   })
 })

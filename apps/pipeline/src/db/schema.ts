@@ -184,6 +184,23 @@ export const materialAnnouncements = pgTable('material_announcements', {
   announcedAtIdx: index('idx_material_announcements_announced_at').on(t.announcedAt.desc()),
 }))
 
+// 證管會 8-K 申報，只收 `ingest/sec/watchlist.ts` 的 CIK；只存標題、連結與申報項目，不抓正文。
+export const secFilings = pgTable('sec_filings', {
+  id: serial('id').primaryKey(),
+  cik: text('cik').notNull(),
+  companyName: text('company_name').notNull(),
+  accessionNumber: text('accession_number').notNull().unique(),
+  form: text('form').notNull(),
+  items: jsonb('items').$type<string[]>().notNull(),
+  filingDate: date('filing_date').notNull(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull(),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => ({
+  acceptedAtIdx: index('idx_sec_filings_accepted_at').on(t.acceptedAt.desc()),
+}))
+
 export const econCalendarEvents = pgTable('econ_calendar_events', {
   id: serial('id').primaryKey(),
   date: date('date').notNull(),

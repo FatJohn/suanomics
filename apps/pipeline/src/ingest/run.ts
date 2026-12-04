@@ -11,6 +11,7 @@ import { runNewsRefresh } from './news/refresh.js'
 import { DEFAULT_SELECTION_TOTAL, parseCategoryFloors } from './news/selection.js'
 import { CONSECUTIVE_FAILURE_THRESHOLD, findConsecutiveFailures, formatSourceAlert } from './news/source-failure-alert.js'
 import { appendSourceFailureSummary } from './news/source-failure-summary.js'
+import { ingestSec8k } from './sec/ingest-8k.js'
 import { ingestEconCalendar, ingestMaterialAnnouncements, refreshTwseOpenapi } from './structured.js'
 
 export type IngestResult
@@ -71,6 +72,7 @@ export async function runIngest(options: { now?: Date, date?: string, force?: bo
     if (announcements)
       console.warn(`[ingest] material announcements fetched=${announcements.fetched} kept=${announcements.kept} inserted=${announcements.inserted}`)
   }
+  await attempt('sec-8k', () => ingestSec8k(now))
   const calendar = await attempt('econ-calendar', () => ingestEconCalendar(now))
   if (calendar)
     console.warn(`[ingest] econ calendar manual=${calendar.manual} fed=${calendar.fed} upserted=${calendar.upserted}`)
