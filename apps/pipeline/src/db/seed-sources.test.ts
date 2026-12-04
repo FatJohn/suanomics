@@ -34,7 +34,7 @@ describe('docs/sources.md', () => {
   })
 
   it('不接清單裡的網域不得出現在 seed', () => {
-    const banned = ['bbc.co', 'aljazeera', 'nhk.or.jp', 'technews.tw', 'yahoo.com', 'eia.gov', 'ltn.com.tw', 'oilprice', 'cnbc', 'nextapple', 'udn.com', 'ctee', 'news.google.com', 'rsshub']
+    const banned = ['bbc.co', 'aljazeera', 'nhk.or.jp', 'technews.tw', 'yahoo.com', 'eia.gov', 'ltn.com.tw', 'oilprice', 'cnbc', 'nextapple', 'udn.com', 'ctee', 'news.google.com', 'rsshub', 'opec.org', 'mofcom.gov.cn', 'who.int', 'cwa.gov.tw']
     const urls = [...SEED.map(s => s.rssUrl), ...EXTERNAL_SOURCES_SEED.flatMap(s => collectHttpUrls(s.config))]
     for (const url of urls) {
       for (const domain of banned)
