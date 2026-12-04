@@ -122,7 +122,7 @@ describe('官方 slug 窮舉（防清單腐爛）', () => {
       .filter(s => s.isActive && effectiveEnabled([s.rssUrl], s.isActive, false))
       .map(s => s.slug)
       .sort()
-    expect(official).toEqual(['cbc-press', 'cdc-press', 'ey-press', 'fed-press', 'fsc-press', 'gdacs', 'mofa-press', 'president-news', 'state-press', 'whitehouse-news'])
+    expect(official).toEqual(['cbc-press', 'cdc-press', 'ey-press', 'fed-press', 'federal-register', 'fsc-press', 'gdacs', 'mofa-press', 'president-news', 'state-press', 'whitehouse-news'])
   })
 
   it('seed-external-sources.ts：導出的官方 slug 集合等於預期清單', () => {
@@ -158,11 +158,11 @@ describe('第三方來源 gate 的實際套用結果（RESOLVED_SEED_GATE / RESO
       .filter(g => g.resolvedEnabled)
       .map(g => g.entry.slug)
       .sort()
-    expect(enabledSlugs).toEqual(['cbc-press', 'cdc-press', 'ey-press', 'fed-press', 'fsc-press', 'gdacs', 'mofa-press', 'president-news', 'state-press', 'whitehouse-news'])
+    expect(enabledSlugs).toEqual(['cbc-press', 'cdc-press', 'ey-press', 'fed-press', 'federal-register', 'fsc-press', 'gdacs', 'mofa-press', 'president-news', 'state-press', 'whitehouse-news'])
   })
 
-  it('news_sources：13 筆全宣告 active，其中 3 筆發行商被 withhold', () => {
-    expect(SEED.length).toBe(13)
+  it('news_sources：14 筆全宣告 active，其中 3 筆發行商被 withhold', () => {
+    expect(SEED.length).toBe(14)
     expect([...RESOLVED_SEED_GATE.withheldSlugs].sort()).toEqual(['cna', 'cnyes-world', 'google-news-cnyes'])
   })
 
@@ -188,9 +188,9 @@ describe('第三方來源 gate 的實際套用結果（RESOLVED_SEED_GATE / RESO
 
   // optIn=true 不是 module 頂層的常態（頂層的 RESOLVED_*_GATE 讀的是實際 env），
   // 這裡直接呼叫 applySeedGate 驗證「開了 optIn 之後」的最終筆數。
-  it('news_sources：optIn=true → 13 筆全數啟用', () => {
+  it('news_sources：optIn=true → 14 筆全數啟用', () => {
     const { gated } = applySeedGate(SEED, true, s => ({ slug: s.slug, urls: [s.rssUrl], declared: s.isActive }))
-    expect(gated.filter(g => g.resolvedEnabled)).toHaveLength(13)
+    expect(gated.filter(g => g.resolvedEnabled)).toHaveLength(14)
   })
 
   it('external_sources：optIn=true → 8 筆全數啟用', () => {

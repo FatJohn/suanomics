@@ -7,6 +7,7 @@ export interface ParsedEntry {
   url: string
   publishedAt: Date | null
   excerpt: string
+  effectiveOn?: string | null
 }
 
 export interface UpsertRow {
@@ -17,6 +18,7 @@ export interface UpsertRow {
   publishedAt: Date | null
   contentText: string | null
   contentSource: 'rss-excerpt' | 'scrape' | 'user-paste'
+  effectiveOn: string | null
 }
 
 export function buildUpsertRows(entries: readonly ParsedEntry[], sourceId: number): UpsertRow[] {
@@ -28,5 +30,6 @@ export function buildUpsertRows(entries: readonly ParsedEntry[], sourceId: numbe
     publishedAt: e.publishedAt,
     contentText: e.excerpt || null,
     contentSource: 'rss-excerpt' as const,
+    effectiveOn: e.effectiveOn ?? null,
   }))
 }

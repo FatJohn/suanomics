@@ -6,8 +6,13 @@ vi.mock('../../db/repos/news-repo.js')
 vi.mock('../external/rss-fetcher.js')
 vi.mock('../external/scraper.js')
 vi.mock('../external/firecrawl.js')
+vi.mock('../external/federal-register.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../external/federal-register.js')>(),
+  fetchFederalRegisterEntries: vi.fn(),
+}))
 vi.mock('./categorize.js')
 vi.mock('./tag.js')
+vi.mock('./federal-register-bodies.js')
 
 describe('runNewsRefresh', () => {
   beforeEach(() => {
@@ -380,5 +385,75 @@ describe('runNewsRefresh 的 ingest 政策', () => {
     vi.mocked(rss.fetchRss).mockRejectedValue(Object.assign(new Error('RSS HTTP 403'), { status: 403 }))
     const result = await runNewsRefresh()
     expect(result.perSource[0]).toMatchObject({ failed: true, httpStatus: 403 })
+  })
+})
+
+describe('runNewsRefresh 對 Federal Register API 來源', () => {
+  const rssUrl = 'https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=industry-and-security-bureau'
+  const rawA = 'https://www.federalregister.gov/documents/full_text/text/2026/11/25/2026-1.txt'
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  async function setup() {
+    const repo = await import('../../db/repos/news-repo.js')
+    const rss = await import('../external/rss-fetcher.js')
+    const scraper = await import('../external/scraper.js')
+    const firecrawl = await import('../external/firecrawl.js')
+    const fr = await import('../external/federal-register.js')
+    const bodies = await import('./federal-register-bodies.js')
+    vi.mocked(repo.getActiveSources).mockResolvedValue([{ id: 7, slug: 'federal-register', rssUrl }] as never)
+    vi.mocked(fr.fetchFederalRegisterEntries).mockResolvedValue([
+      { externalId: '2026-1', title: 'Additions to the Entity List', url: 'https://www.federalregister.gov/documents/2026/11/25/2026-1/x', publishedAt: null, excerpt: '摘要', effectiveOn: '2026-11-23', rawTextUrl: rawA },
+      { externalId: '2026-2', title: 'Notice', url: 'https://www.federalregister.gov/documents/2026/11/25/2026-2/y', publishedAt: null, excerpt: '', effectiveOn: null, rawTextUrl: null },
+    ])
+    vi.mocked(repo.getExistingExternalIds).mockResolvedValue(new Set())
+    vi.mocked(repo.buildUpsertRows).mockReturnValue([] as never)
+    vi.mocked(repo.insertNewsItems).mockResolvedValue([11, 12])
+    vi.mocked(repo.getNewsItemsByIds).mockResolvedValue([])
+    vi.mocked(repo.getNewsItemsWithoutBody).mockResolvedValue([{ id: 11, externalId: '2026-1' }, { id: 12, externalId: '2026-2' }])
+    vi.mocked(bodies.fetchFederalRegisterBodies).mockResolvedValue({ stored: 1, failed: 0, empty: 1, deferred: 0 })
+    return { repo, rss, scraper, firecrawl, fr, bodies }
+  }
+
+  it('走 API 而不是 RSS，生效日隨列寫入', async () => {
+    const { repo, rss, fr } = await setup()
+    await runNewsRefresh()
+    expect(rss.fetchRss).not.toHaveBeenCalled()
+    expect(vi.mocked(fr.fetchFederalRegisterEntries).mock.calls[0]?.[0]).toBe(rssUrl)
+    const entries = vi.mocked(repo.buildUpsertRows).mock.calls[0]?.[0]
+    expect(entries?.map(e => e.effectiveOn)).toEqual(['2026-11-23', null])
+  })
+
+  it('窗內還沒有正文的列都交給循序抓全文，不走一般抓正文與 Firecrawl', async () => {
+    const { repo, scraper, firecrawl, fr, bodies } = await setup()
+    const result = await runNewsRefresh()
+    expect(vi.mocked(repo.getNewsItemsWithoutBody).mock.calls).toEqual([[7, ['2026-1', '2026-2']]])
+    const [targets, deps] = vi.mocked(bodies.fetchFederalRegisterBodies).mock.calls[0] ?? []
+    expect(targets).toEqual([{ id: 11, rawTextUrl: rawA }, { id: 12, rawTextUrl: null }])
+    expect(deps?.fetchText).toBe(fr.fetchRawText)
+    expect(deps?.store).toBe(repo.updateScrapedContent)
+    expect(deps?.sleep).toBe(bodies.sleep)
+    expect(vi.mocked(bodies.fetchFederalRegisterBodies).mock.calls[0]?.[2]).toBeUndefined()
+    expect(scraper.scrapeArticle).not.toHaveBeenCalled()
+    expect(firecrawl.scrapeWithFirecrawl).not.toHaveBeenCalled()
+    expect(result.perSource[0]).toMatchObject({ inserted: 2, failed: false, scrapeFailed: 0, scrapeEmpty: 1 })
+  })
+
+  it('上一輪被限流、已入庫但沒正文的列，這一輪會重抓', async () => {
+    const { repo, bodies } = await setup()
+    vi.mocked(repo.getExistingExternalIds).mockResolvedValue(new Set(['2026-1', '2026-2']))
+    vi.mocked(repo.insertNewsItems).mockResolvedValue([])
+    vi.mocked(repo.getNewsItemsWithoutBody).mockResolvedValue([{ id: 11, externalId: '2026-1' }])
+    await runNewsRefresh()
+    expect(vi.mocked(bodies.fetchFederalRegisterBodies).mock.calls[0]?.[0]).toEqual([{ id: 11, rawTextUrl: rawA }])
+  })
+
+  it('限流停手時，失敗與延後的都算進 scrapeFailed，來源本身不算失敗', async () => {
+    const { bodies } = await setup()
+    vi.mocked(bodies.fetchFederalRegisterBodies).mockResolvedValue({ stored: 0, failed: 1, empty: 0, deferred: 1 })
+    const result = await runNewsRefresh()
+    expect(result.perSource[0]).toMatchObject({ failed: false, scrapeFailed: 2 })
   })
 })

@@ -23,6 +23,7 @@ export const newsItems = pgTable('news_items', {
   category: text('category'), // ItemCategory | null（ingestion LLM 打標、null=未標、selection 退來源層）
   topicTags: jsonb('topic_tags').notNull().default(sql`'[]'::jsonb`), // per-item LLM 故事標籤、dedup 聚類鍵
   taggedAt: timestamp('tagged_at', { withTimezone: true }), // null=尚未標、backfill/refresh idempotent 依此
+  effectiveOn: date('effective_on'), // Federal Register 規則與公告的生效日；其他來源沒有，留 null
 }, t => ({
   sourceExternalUnique: unique().on(t.sourceId, t.externalId),
   publishedIdx: index('idx_news_items_published').on(t.publishedAt),

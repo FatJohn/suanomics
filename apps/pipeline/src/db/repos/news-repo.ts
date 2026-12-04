@@ -1,7 +1,7 @@
 import type { MarketBrief } from '@suanomics/shared'
 import type { ItemCategory } from '../news-categories.js'
 import type { UpsertRow } from './news-rows.js'
-import { and, count, desc, eq, gte, inArray, isNull, lt, lte } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../client.js'
 import { partitionByCategory, resolveItemCategory } from '../news-categories.js'
@@ -19,6 +19,16 @@ export async function getExistingExternalIds(sourceId: number): Promise<Set<stri
   const db = getDb()
   const rows = await db.select({ id: newsItems.externalId }).from(newsItems).where(eq(newsItems.sourceId, sourceId))
   return new Set(rows.map(r => r.id))
+}
+
+// 窗內還沒抓到正文的列：Federal Register 全文被限流時留到下一輪重抓。
+export async function getNewsItemsWithoutBody(sourceId: number, externalIds: readonly string[]): Promise<{ id: number, externalId: string }[]> {
+  if (externalIds.length === 0)
+    return []
+  return getDb()
+    .select({ id: newsItems.id, externalId: newsItems.externalId })
+    .from(newsItems)
+    .where(and(eq(newsItems.sourceId, sourceId), inArray(newsItems.externalId, [...externalIds]), ne(newsItems.contentSource, 'scrape')))
 }
 
 export async function insertNewsItems(rows: readonly UpsertRow[]): Promise<number[]> {
