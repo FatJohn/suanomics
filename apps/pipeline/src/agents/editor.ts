@@ -67,10 +67,6 @@ export function formatUserContent(p: CallEditorParams): string {
     lines.push(EDITOR_USER_TEXT.calendarHeading)
     lines.push(p.calendarBlock)
   }
-  if (p.marketCloseFraming) {
-    lines.push('')
-    lines.push(p.marketCloseFraming)
-  }
   if (p.marketSnapshot) {
     lines.push('')
     lines.push(EDITOR_USER_TEXT.marketSnapshotHeading)
@@ -81,6 +77,11 @@ export function formatUserContent(p: CallEditorParams): string {
     lines.push(EDITOR_USER_TEXT.officialHeading)
     lines.push(EDITOR_USER_TEXT.officialNote)
     lines.push(p.officialBlock)
+  }
+  // 放最後：它的標題是一級標題，放中間會讓後面的二級段落看起來像它的子段。
+  if (p.marketCloseFraming) {
+    lines.push('')
+    lines.push(p.marketCloseFraming)
   }
   return lines.join('\n')
 }

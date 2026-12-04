@@ -25,6 +25,7 @@ function missingPreviousClose(taiexCloseDate: string, briefDate: string): string
 export function buildMarketCloseFraming(
   taiexCloseDate: string | null,
   briefDate: string,
+  otherMarketsNote: string = MARKET_CLOSE_FRAMING_USER_TEXT.otherMarketsNote,
 ): string {
   if (!taiexCloseDate)
     return ''
@@ -38,6 +39,6 @@ export function buildMarketCloseFraming(
     MARKET_CLOSE_FRAMING_USER_TEXT.heading,
     MARKET_CLOSE_FRAMING_USER_TEXT.taiexCloseLine(label, md),
     ...(missing ? [MARKET_CLOSE_FRAMING_USER_TEXT.previousCloseMissingLine(monthDay(missing), md)] : []),
-    MARKET_CLOSE_FRAMING_USER_TEXT.otherMarketsNote,
+    otherMarketsNote,
   ].join('\n')
 }
