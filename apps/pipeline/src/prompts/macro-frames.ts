@@ -57,7 +57,7 @@ export const MACRO_FRAMES: MacroFrame[] = [
       '政策利率 → 房貸利率 → 房市量價 → 財富效應 → 消費/通膨 的傳導鏈、目前走到哪一段、有無阻塞？',
       '利率對利率敏感產業（房市、營建、耐久財）的領先影響為何？',
     ],
-    snapshotRefs: ['us-fed-funds', 'us-10y-yield'],
+    snapshotRefs: ['us-fed-target-upper', 'us-fed-target-lower', 'us-fed-funds', 'us-10y-yield'],
   },
   {
     id: 'yield-curve-shape',

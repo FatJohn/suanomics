@@ -55,6 +55,17 @@ describe('利率路徑方向（#113 G3、#174）', () => {
     expect(prompt).toContain('素材沒有目標區間時，才拿有效聯邦資金利率比')
   })
 
+  // 上下限分開抓、分開判新鮮度，可能只有一邊；只有一邊時不算有目標區間。
+  it.each(PROMPTS)('%s 要上下限兩行都在才算有目標區間', (_, prompt) => {
+    expect(prompt).toContain('上限與下限兩行都在才算有目標區間')
+  })
+
+  // FRED 的目標區間在決議隔天才換值（2026-09-16 決議、09-17 起 4.00），台北起跑時拿到的是決議前的區間。
+  it.each(PROMPTS)('%s 在目標區間資料日當天或之後有利率決議時不用快照的區間', (_, prompt) => {
+    expect(prompt).toContain('素材顯示該日期當天或之後有利率決議時，快照的區間是決議前的水準')
+    expect(prompt).toContain('新聞沒寫決議後的水準時，不用利差判讀方向')
+  })
+
   it.each(PROMPTS)('%s 引用利差時交代兩者期限與資料日不同', (_, prompt) => {
     expect(prompt).toContain('寫出兩個數字與各自的資料日')
     expect(prompt).toContain('交代兩者期限不同')
