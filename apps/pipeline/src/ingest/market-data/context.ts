@@ -172,7 +172,7 @@ async function loadSnapshot(
           const override = seriesAsOf[spec.seriesId]
           if (override === null)
             return { spec, points: [] }
-          return withGaps(spec, await getLatest(spec.seriesId, 2, override), override, getGaps)
+          return withGaps(spec, await getLatest(spec.seriesId, 2, override), reportDate, getGaps)
         }
         // 沒有覆寫：上界錨在 reportDate，理由與官方公告那條窗相同——補跑歷史日期時，
         // 報告日之後的點不該進得了快照（`getLatestPoints` 的 docblock 有案例）。
@@ -200,19 +200,21 @@ async function loadSnapshot(
 }
 
 // 缺基期註記是加值資訊：查不到（例如 migration 還沒套）只少註記，不拖垮整個快照。
+// 上界一律用 reportDate、不用 seriesAsOf 覆寫值：覆寫值是當時的最新點日期，拿它當上界查不到任何比它新的月份；
+// 不晚於當時期望資料日的過濾由 snapshot 的 gapNote 做。
 async function withGaps(
   spec: SeriesSpec,
   points: { date: string, value: number }[],
-  upTo: string | undefined,
+  upTo: string,
   getGaps: NonNullable<LoadDeps['getGaps']>,
 ): Promise<SeriesLatest> {
-  if (spec.transform !== 'yoy' || upTo === undefined)
+  if (spec.transform !== 'yoy')
     return { spec, points }
   try {
     return { spec, points, gaps: await getGaps(spec.seriesId, points[0]?.date ?? null, upTo) }
   }
   catch (err) {
-    console.warn(`[market-context] ${spec.seriesId} 缺基期紀錄讀取失敗、略過註記：`, err)
+    console.warn(`[market-context] ${spec.seriesId} 缺基期紀錄讀取失敗、略過註記：`, err instanceof Error ? err.message : String(err))
     return { spec, points }
   }
 }

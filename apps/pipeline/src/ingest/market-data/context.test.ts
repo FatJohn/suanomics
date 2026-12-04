@@ -514,6 +514,16 @@ describe('loadMarketContext 缺基期註記', () => {
     expect(queried).toEqual(SERIES_SPECS.filter(s => s.transform === 'yoy').map(s => s.seriesId))
   })
 
+  it('seriesAsOf 覆寫時查詢上界仍是報告日，重跑看得到同一則註記', async () => {
+    const getGaps = vi.fn(async (seriesId: string, _after: string | null, upTo: string) =>
+      seriesId === 'us-cpi-yoy' && upTo >= '2026-10-01'
+        ? [{ date: '2026-10-01', baseMonth: '2025-10', reason: 'missing-base' as const }]
+        : [])
+    const ctx = await loadMarketContext({ ...base, getGaps, seriesAsOf: { 'us-cpi-yoy': '2026-09-01' } })
+    expect(getGaps).toHaveBeenCalledWith('us-cpi-yoy', '2026-09-01', '2026-12-01')
+    expect(ctx.snapshotBlock).toContain('；2026-10 因 2025-10 無資料、無法計算年增率')
+  })
+
   it('查缺基期失敗時快照照常產出、只是沒有註記', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const ctx = await loadMarketContext({ ...base, getGaps: vi.fn(async () => {
