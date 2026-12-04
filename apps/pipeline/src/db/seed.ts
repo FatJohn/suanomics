@@ -12,6 +12,8 @@ export interface SeedEntry {
   isActive: boolean
   category: NewsCategory
   content: 'full' | 'feed-excerpt' | 'title-only'
+  // 沒有 RSS 的來源，`rssUrl` 放列表頁網址，由這一格指定解析方式（`ingest/news/feed-parse.ts`）。
+  feedFormat?: 'treasury-press-list'
 }
 
 // 每一筆的 feed、條款連結與允許用法記在 docs/sources.md，新增來源要先改那份（seed-sources.test.ts 守）。
@@ -37,6 +39,7 @@ export const SEED: readonly SeedEntry[] = [
   { slug: 'cdc-press', displayName: '疾管署新聞稿', rssUrl: 'https://www.cdc.gov.tw/RSS/RssXml/Hh094B49-DRwe2RR4eFfrQ?type=1', isActive: true, category: 'macro', content: 'full' },
   { slug: 'fed-press', displayName: '聯準會新聞稿', rssUrl: 'https://www.federalreserve.gov/feeds/press_all.xml', isActive: true, category: 'macro', content: 'full' },
   { slug: 'whitehouse-news', displayName: '白宮新聞', rssUrl: 'https://www.whitehouse.gov/news/feed/', isActive: true, category: 'macro', content: 'full' },
+  { slug: 'treasury-press', displayName: '美國財政部新聞稿', rssUrl: 'https://home.treasury.gov/news/press-releases', isActive: true, category: 'macro', content: 'full', feedFormat: 'treasury-press-list' },
   // robots 宣告 crawl-delay 5 秒，併發抓文章頁會違反，所以只用 feed。
   { slug: 'state-press', displayName: '美國國務院新聞稿', rssUrl: 'https://www.state.gov/rss-feed/press-releases/feed/', isActive: true, category: 'macro', content: 'feed-excerpt' },
   // robots 宣告 Request-rate 1/60，同上。

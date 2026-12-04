@@ -60,6 +60,13 @@ describe('news_sources SEED', () => {
     expect(find('cbc-press')).toBe('full')
   })
 
+  it('財政部新聞稿沒有 RSS，走列表頁解析並抓正文', () => {
+    const treasury = SEED.find(s => s.slug === 'treasury-press')
+    expect(treasury?.rssUrl).toBe('https://home.treasury.gov/news/press-releases')
+    expect(treasury?.feedFormat).toBe('treasury-press-list')
+    expect(treasury?.content).toBe('full')
+  })
+
   it('每筆都有合法 category（tw-equity | macro）', () => {
     const allowed = new Set(['tw-equity', 'macro'])
     for (const s of SEED)
