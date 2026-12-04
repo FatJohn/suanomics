@@ -21,6 +21,7 @@ import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
 import { NARRATIVE_CLAIM_LEDGER_INSTRUCTION, NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { NEWS_CATEGORIZER_SYSTEM_PROMPT } from './news-categorizer.prompt.js'
 import { NEWS_TAGGER_SYSTEM_PROMPT } from './news-tagger.prompt.js'
+import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
 import { NET_READ_PROMPT, RISK_PROMPT, SUPPORT_PROMPT } from './viewpoints-debate.prompt.js'
 
@@ -38,7 +39,6 @@ interface AgentSpec {
   appendices?: Record<string, string>
   schemas: Record<string, z.ZodType>
   garnishTerms?: readonly string[]
-  note?: string
 }
 
 // v0 packages/prompt-research 的 GARNISH_DENYLIST 原樣：不得當固定收尾的抽象評價詞。v0 對被編譯的
@@ -88,10 +88,9 @@ const SPECS: Record<AgentName, AgentSpec> = {
   },
   'podcast-writer': {
     frameStyle: 'none',
-    prompts: {},
+    prompts: { PODCAST_WRITER_SYSTEM_PROMPT },
     schemas: { PodcastWriterResponse: schemas.PodcastWriterResponse },
     garnishTerms: GARNISH_TERMS,
-    note: 'podcast-writer 的 system prompt 尚未移植進 apps/pipeline，本段沒有 prompt。',
   },
   'brief-quality-judge': { frameStyle: 'none', prompts: { QUALITY_JUDGE_SYSTEM_PROMPT }, schemas: { QualityJudgeResponse } },
   'brief-continuity-judge': { frameStyle: 'none', prompts: { CONTINUITY_JUDGE_SYSTEM_PROMPT }, schemas: { ContinuityJudgeResponse } },
@@ -127,7 +126,6 @@ function renderSpec(agent: AgentName, spec: AgentSpec): string {
     `- frame-style: \`${spec.frameStyle}\``,
     '',
     '## 現行 prompt',
-    ...(spec.note ? ['', spec.note] : []),
     ...textBlocks(spec.prompts),
   ]
   if (spec.appendices) {
