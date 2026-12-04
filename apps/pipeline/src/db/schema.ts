@@ -140,6 +140,19 @@ export const marketDataPoints = pgTable('market_data_points', {
   seriesDateIdx: index('idx_market_data_series_date').on(t.seriesId, t.date.desc()),
 }))
 
+// 衍生序列換算時被略過的月份與原因（例：年增率缺去年同月基期）。
+// refresh 與快照分屬不同行程，原因要落地，快照才能在該序列的行上註明。
+export const marketDataGaps = pgTable('market_data_gaps', {
+  id: serial('id').primaryKey(),
+  seriesId: text('series_id').notNull(),
+  date: date('date').notNull(),
+  baseMonth: text('base_month').notNull(),
+  reason: text('reason').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => ({
+  seriesDateUnique: unique('market_data_gaps_series_date_unique').on(t.seriesId, t.date),
+}))
+
 // storylines：跨日敘事線
 export const storylines = pgTable('storylines', {
   id: serial('id').primaryKey(),

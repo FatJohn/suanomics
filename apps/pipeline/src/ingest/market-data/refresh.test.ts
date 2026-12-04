@@ -182,4 +182,42 @@ describe('refreshMarketData', () => {
       { seriesId: 'us-sox', date: '2026-07-30', value: 11302.99 },
     ])
   })
+
+  describe('yoy 缺基期', () => {
+    const cpiRaw = [
+      { date: '2025-09-01', value: 100 },
+      { date: '2026-09-01', value: 103 },
+      { date: '2026-10-01', value: 104 },
+    ]
+    const baseDeps = () => ({
+      fredApiKey: 'k',
+      fetchFred: vi.fn(async ({ fredId }: { fredId: string }) => fredId === 'CPIAUCSL' ? cpiRaw : []),
+      fetchTwseSeries: vi.fn(async () => []),
+      fetchTaifexSeries: vi.fn(async () => []),
+      fetchNasdaqSeries: vi.fn(async () => []),
+      fetchTpexSeries: vi.fn(async () => []),
+      upsert: vi.fn(async (pts: unknown[]) => pts.length),
+      getLatest: vi.fn(async () => []),
+    })
+
+    it('records the skipped month with its reason', async () => {
+      const upsertGaps = vi.fn(async (gaps: unknown[]) => gaps.length)
+      await refreshMarketData({ ...baseDeps(), upsertGaps })
+      expect(upsertGaps).toHaveBeenCalledTimes(1)
+      expect(upsertGaps).toHaveBeenCalledWith([
+        { seriesId: 'us-cpi-yoy', date: '2026-10-01', baseMonth: '2025-10', reason: 'missing-base' },
+      ])
+    })
+
+    it('keeps the series out of failures when recording gaps fails', async () => {
+      const deps = baseDeps()
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const r = await refreshMarketData({ ...deps, upsertGaps: vi.fn(async () => {
+        throw new Error('no table')
+      }) })
+      warn.mockRestore()
+      expect(r.failures).not.toContain('us-cpi-yoy')
+      expect(deps.upsert).toHaveBeenCalledWith([{ seriesId: 'us-cpi-yoy', date: '2026-09-01', value: expect.closeTo(3, 5) }])
+    })
+  })
 })

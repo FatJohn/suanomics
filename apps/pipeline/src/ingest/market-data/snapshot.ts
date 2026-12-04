@@ -1,4 +1,5 @@
 import type { SeriesAnchor, SeriesFreshness } from '@suanomics/shared'
+import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { SeriesSection, SeriesSpec } from './series-config.js'
 import { buildCrossMarketSignals, classifyFreshness, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
 import { SERIES_SPECS } from './series-config.js'
@@ -6,6 +7,8 @@ import { SERIES_SPECS } from './series-config.js'
 export interface SeriesLatest {
   spec: SeriesSpec
   points: { date: string, value: number }[] // 最新在前（points[0] 是最新）
+  /** 換算時被略過的月份（舊到新）；只有 yoy 序列會有。 */
+  gaps?: MarketDataGap[]
 }
 
 // 區順序 + 區標題單一來源（ordered）：陣列序即輸出區序、繁中標題就近綁定。
@@ -287,7 +290,19 @@ function renderRow(item: SeriesLatest, now: Date, reportDate: string): string {
   const lagPart = freshness.state === 'lagging' && freshness.lagCycles != null
     ? `、${formatLagLabel(spec.freshness, freshness.lagCycles)}`
     : ''
-  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}${deltaPart}）`
+  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}${deltaPart}）${gapNote(item, latest.date, freshness)}`
+}
+
+// 只註記「報告日此刻應該要有、卻因缺基期而沒有」的月份：比最新點新、且不晚於期望資料日。
+// 期望日算不出來時不註記，避免補跑舊報告時寫出當時還沒發布的月份。
+function gapNote(item: SeriesLatest, latestDate: string, freshness: SeriesFreshness): string {
+  const expected = freshness.expectedAsOf
+  if (expected == null)
+    return ''
+  const notes = (item.gaps ?? [])
+    .filter(g => g.date > latestDate && g.date <= expected)
+    .map(g => `${dateLabel(item.spec, g.date)} 因 ${g.baseMonth} 無資料、無法計算年增率`)
+  return notes.length === 0 ? '' : `；${notes.join('；')}`
 }
 
 // 區內順序 = SERIES_SPECS 宣告順序（deterministic）；用宣告 index 排序傳入的 latest。

@@ -1,14 +1,16 @@
 import type { CalendarCoverage, SeriesAnchor, SeriesFreshness } from '@suanomics/shared'
+import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { OfficialAnnouncementRow } from '../../db/repos/official-announcements-repo.js'
 import type { EconEvent } from './calendar.js'
 import type { SeriesAsOfMap } from './historical-asof.js'
+import type { SeriesSpec } from './series-config.js'
 import type { CitableSeries, SeriesLatest } from './snapshot.js'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { classifyFreshness, taipeiDateOf } from '@suanomics/shared'
 import { buildOfficialAnnouncementsBlock, OFFICIAL_BLOCK_SLUGS } from '../../brief/official-announcements.js'
-import { getLatestPoints } from '../../db/repos/market-data-repo.js'
+import { getLatestPoints, getMarketDataGaps } from '../../db/repos/market-data-repo.js'
 import { getRecentOfficialAnnouncements } from '../../db/repos/official-announcements-repo.js'
 import { buildCalendarBlock, CALENDAR_FRESHNESS_MIN_DAYS, CALENDAR_HORIZON_DAYS, COMPANY_CALENDAR_CATEGORY_LABELS, daysUntilCalendarExhausted, EconCalendarSchema, selectCalendarWindow, toDateString } from './calendar.js'
 import { deriveExpiryEvents } from './derivatives-expiry.js'
@@ -69,6 +71,7 @@ export interface MarketContext {
 
 interface LoadDeps {
   getLatest?: (seriesId: string, limit: number, asOf?: string) => Promise<{ date: string, value: number }[]>
+  getGaps?: (seriesId: string, after: string | null, upTo: string) => Promise<MarketDataGap[]>
   readCalendarFile?: () => Promise<string>
   fetchExDividend?: () => Promise<EconEvent[]>
   fetchInvestorConference?: () => Promise<EconEvent[]>
@@ -128,7 +131,7 @@ export async function loadMarketContext(deps: LoadDeps): Promise<MarketContext> 
   // 兩邊基準不一致的結果就是今天抓來的法說會全部落在窗外、被靜默濾掉。
   const fetchInvestorConference = deps.fetchInvestorConference ?? (() => fetchInvestorConferenceEvents({ now: new Date(`${deps.reportDate}T00:00:00Z`) }))
 
-  const snapshot = await loadSnapshot(getLatest, now, deps.reportDate, deps.seriesAsOf)
+  const snapshot = await loadSnapshot(getLatest, deps.getGaps ?? getMarketDataGaps, now, deps.reportDate, deps.seriesAsOf)
   const calendar = await loadCalendar(readCalendarFile, fetchExDividend, fetchInvestorConference, now, deps.reportDate)
   const officialBlock = await loadOfficial(deps.getOfficialAnnouncements ?? defaultGetOfficialAnnouncements, deps.reportDate, now)
   return {
@@ -154,6 +157,7 @@ interface SnapshotResult {
 
 async function loadSnapshot(
   getLatest: NonNullable<LoadDeps['getLatest']>,
+  getGaps: NonNullable<LoadDeps['getGaps']>,
   now: Date,
   reportDate: string,
   seriesAsOf: SeriesAsOfMap | undefined,
@@ -168,11 +172,11 @@ async function loadSnapshot(
           const override = seriesAsOf[spec.seriesId]
           if (override === null)
             return { spec, points: [] }
-          return { spec, points: await getLatest(spec.seriesId, 2, override) }
+          return withGaps(spec, await getLatest(spec.seriesId, 2, override), override, getGaps)
         }
         // 沒有覆寫：上界錨在 reportDate，理由與官方公告那條窗相同——補跑歷史日期時，
         // 報告日之後的點不該進得了快照（`getLatestPoints` 的 docblock 有案例）。
-        return { spec, points: await getLatest(spec.seriesId, 2, reportDate) }
+        return withGaps(spec, await getLatest(spec.seriesId, 2, reportDate), reportDate, getGaps)
       }),
     )
     const taiex = latest.find(item => item.spec.seriesId === 'taiex-close')
@@ -192,6 +196,24 @@ async function loadSnapshot(
   catch (err) {
     console.warn('[market-context] snapshot block 載入失敗、degrade 成 null：', err)
     return { snapshotBlock: null, taiexCloseDate: null, dataFreshness: [], citableSeries: [], seriesAnchors: [] }
+  }
+}
+
+// 缺基期註記是加值資訊：查不到（例如 migration 還沒套）只少註記，不拖垮整個快照。
+async function withGaps(
+  spec: SeriesSpec,
+  points: { date: string, value: number }[],
+  upTo: string | undefined,
+  getGaps: NonNullable<LoadDeps['getGaps']>,
+): Promise<SeriesLatest> {
+  if (spec.transform !== 'yoy' || upTo === undefined)
+    return { spec, points }
+  try {
+    return { spec, points, gaps: await getGaps(spec.seriesId, points[0]?.date ?? null, upTo) }
+  }
+  catch (err) {
+    console.warn(`[market-context] ${spec.seriesId} 缺基期紀錄讀取失敗、略過註記：`, err)
+    return { spec, points }
   }
 }
 

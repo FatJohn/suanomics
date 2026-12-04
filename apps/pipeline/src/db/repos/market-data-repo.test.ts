@@ -1,14 +1,16 @@
 import { inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { closeDb, getDb } from '../client.js'
-import { marketDataPoints } from '../schema.js'
-import { getLatestPoints, upsertMarketDataPoints } from './market-data-repo.js'
+import { marketDataGaps, marketDataPoints } from '../schema.js'
+import { getLatestPoints, getMarketDataGaps, upsertMarketDataGaps, upsertMarketDataPoints } from './market-data-repo.js'
 
 // test- prefix series 隔離測試資料、避免污染真實序列
 const TEST_SERIES = ['test-cpi', 'test-10y', 'test-asof']
+const TEST_GAP_SERIES = ['test-gap-177-cpi']
 
 async function cleanup() {
   await getDb().delete(marketDataPoints).where(inArray(marketDataPoints.seriesId, TEST_SERIES))
+  await getDb().delete(marketDataGaps).where(inArray(marketDataGaps.seriesId, TEST_GAP_SERIES))
 }
 
 beforeAll(cleanup)
@@ -94,5 +96,18 @@ describe('market-data-repo', () => {
     const pts = await getLatestPoints('test-cpi', 5)
     expect(pts).toHaveLength(1)
     expect(pts[0]).toEqual({ date: '2026-05-01', value: 3.3 })
+  })
+
+  it('upserts gaps idempotently and reads them within (after, upTo]', async () => {
+    const gap = { seriesId: 'test-gap-177-cpi', date: '2026-10-01', baseMonth: '2025-10', reason: 'missing-base' as const }
+    await upsertMarketDataGaps([gap])
+    await upsertMarketDataGaps([gap, { ...gap, date: '2026-12-01', baseMonth: '2025-12' }])
+    expect(await getMarketDataGaps('test-gap-177-cpi', '2026-09-01', '2026-11-30'))
+      .toEqual([{ date: '2026-10-01', baseMonth: '2025-10', reason: 'missing-base' }])
+    expect(await getMarketDataGaps('test-gap-177-cpi', '2026-10-01', '2026-12-31')).toEqual([
+      { date: '2026-12-01', baseMonth: '2025-12', reason: 'missing-base' },
+    ])
+    expect(await getMarketDataGaps('test-gap-177-cpi', null, '2026-12-31')).toHaveLength(2)
+    expect(await upsertMarketDataGaps([])).toBe(0)
   })
 })
