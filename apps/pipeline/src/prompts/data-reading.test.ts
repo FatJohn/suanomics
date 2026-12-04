@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
+import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
 import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
@@ -32,6 +33,15 @@ describe('資料日一致（#113 G5）', () => {
 
   it.each(PROMPTS)('%s 禁止用「同期」連起不同資料日的數字', (_, prompt) => {
     expect(prompt).toContain('不得用「同期」「同日」「同時」「當天」')
+  })
+})
+
+// #175：11/30 主標用 11/27 台股外資賣超評價同日稍晚才開盤的美股。editor 定當日論點，也帶這段。
+describe('同日跨市場先後（#175）', () => {
+  it.each([...PROMPTS, ['editor', EDITOR_SYSTEM_PROMPT]] as const)('%s 不得用台股當日資料評價同日美股行情，改用下一個台股交易日', (_, prompt) => {
+    expect(prompt).toContain('台股收盤早於同一日期的美股開盤')
+    expect(prompt).toContain('不得用台股某日的收盤或法人買賣超去確認、否定或回應同一日期的美股行情')
+    expect(prompt).toContain('用下一個台股交易日的資料，素材沒有就寫尚無可檢驗的資料')
   })
 })
 

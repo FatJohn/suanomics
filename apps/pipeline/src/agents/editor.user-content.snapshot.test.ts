@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatUserContent } from './editor.js'
+import { buildMarketCloseFraming } from './market-close-framing.js'
 
 // Characterization test：在把 editor.ts 的 user content 字面值搬到
 // prompts/editor.user-content.ts 之前，先把目前送給 LLM 的 user content 逐位元組釘住。
@@ -49,6 +50,7 @@ describe('editor formatUserContent snapshot (characterization)', () => {
       calendarBlock: '## 本週重要事件\n- 週四：美國PCE公布',
       marketSnapshot: '## 今日市場數據\n- 加權指數：23,150 點',
       officialBlock: '## 官方公告\n- 央行召開理監事會議',
+      marketCloseFraming: buildMarketCloseFraming('2026-06-23', '2026-06-24'),
     })
     expect(content).toMatchSnapshot()
   })

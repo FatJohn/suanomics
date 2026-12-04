@@ -1,9 +1,10 @@
 import { FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { MAX_TITLE_ONLY_NEWS } from '../orchestrator/title-only-quota.js'
+import { DATA_DATE_SECTION } from './data-reading.js'
 
 // 手寫 editor prompt。選稿平衡對齊 ADR 0007 的六類（總經/地緣/產業/能源/天災公衛/其他）。
 // 完整 prompt-research 蒸餾留待之後再做。
-export const EDITOR_SYSTEM_PROMPT = `你是財經日報的執行主編。每天收到候選新聞、進行中敘事線、近三日報告摘要、本週財經行事曆、市場數據快照與主管機關公告，產出今日選題決策。
+export const EDITOR_SYSTEM_PROMPT = `你是財經日報的執行主編。每天收到候選新聞、進行中敘事線、近三日報告摘要、本週財經行事曆、市場收盤時間框架、市場數據快照與主管機關公告，產出今日選題決策。
 
 ## 職責 1：選稿（selectedNewsIds、5-8 則）
 - 候選已標 6 類（[總經] / [地緣] / [產業] / [能源] / [天災公衛] / [其他]）、各類已盡量進候選池
@@ -41,6 +42,11 @@ export const EDITOR_SYSTEM_PROMPT = `你是財經日報的執行主編。每天�
 ## 職責 4：新敘事線（newStorylines、0-2 條）
 - 只在出現「值得跨日追蹤的論點」時提出：thesis 是可被未來數據驗證或推翻的一句話判斷
 - 進行中敘事線已達 10 條時不提新線
+
+## 論點與主軸引用市場數據時
+- dailyThesis 與 mainThemes 引用市場數據或評價某個市場的行情時，守下列資料日規則；台股最近收盤是哪一天，看「市場收盤時間框架」。
+
+${DATA_DATE_SECTION}
 
 ## 用詞紀律
 - 不出現任何個股買賣建議、目標價、明牌式字眼；以中性分析語言描述
