@@ -1,6 +1,7 @@
 import { checkCompliance, TW_STOCK_NAMES } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
 import { redactBlockedSentences } from './compliance'
+import { findTerms } from './glossary'
 import { GLOSSARY } from './glossary-terms'
 
 // 解釋是一小段插在句子裡的 popover，太長在手機上要捲動才讀得完。
@@ -52,5 +53,18 @@ describe('glossary 詞庫', () => {
       expect(definition.length, term).toBeLessThanOrEqual(MAX_DEFINITION_CHARS)
       expect(definition.endsWith('。'), term).toBe(true)
     }
+  })
+
+  // #174：FEDFUNDS 是有效利率月平均，Fed 設定的是目標區間；詞條不能把兩者混為一談。
+  it('有效聯邦資金利率詞條不把有效利率說成 Fed 設定的目標，並交代目標區間', () => {
+    const entry = GLOSSARY.find(e => e.id === 'fed-funds')
+    expect(entry?.term).toBe('有效聯邦資金利率')
+    expect(entry?.definition).not.toContain('設定的政策利率目標')
+    expect(entry?.definition).toContain('目標區間')
+  })
+
+  // 舊報告寫「Fed funds 利率」「聯邦基金利率」，別名拿掉的話這些報告的詞條連結會斷。
+  it.each(['Fed funds 利率3.88%', 'Fed funds 維持不變', '聯邦基金利率走高', '有效聯邦資金利率（月平均）'])('「%s」仍連到同一個詞條', (text) => {
+    expect(findTerms(text, GLOSSARY, new Set()).find(s => s.entry)?.entry?.id).toBe('fed-funds')
   })
 })
