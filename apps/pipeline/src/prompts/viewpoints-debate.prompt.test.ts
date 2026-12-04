@@ -15,6 +15,7 @@ describe('辯論 system prompt', () => {
     const outsideList = prompt.replaceAll(FORBIDDEN_PHRASES_LINE, '')
     expect(prompt).toContain(FORBIDDEN_PHRASES_LINE)
     expect(containsForbiddenPhrase(outsideList)).toEqual({ hit: false })
+    expect(outsideList).not.toContain('布局')
   })
 
   // 讀者要看得出每個論點在講哪一段
