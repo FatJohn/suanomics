@@ -1,3 +1,4 @@
+import type { ParsedEntry } from '../external/rss-fetcher.js'
 import process from 'node:process'
 import { CostGateError } from '../../agents/cost-gate.js'
 import {
@@ -5,16 +6,19 @@ import {
   getActiveSources,
   getExistingExternalIds,
   getNewsItemsByIds,
+  getNewsItemsWithoutBody,
   insertNewsItems,
   updateScrapedContent,
 } from '../../db/repos/news-repo.js'
 import { EXCERPT_STRIPPED_SLUGS, isGoogleNewsProxySeed, NO_BODY_FETCH_SLUGS } from '../../db/seed.js'
 import { extractReadableText } from '../external/article-extract.js'
+import { fetchFederalRegisterEntries, fetchRawText, isFederalRegisterApiUrl } from '../external/federal-register.js'
 import { scrapeWithFirecrawl } from '../external/firecrawl.js'
 import { dedupByExternalId, fetchRss } from '../external/rss-fetcher.js'
 import { scrapeArticle } from '../external/scraper.js'
 import { isBodyFetchDenied } from './body-fetch-policy.js'
 import { categorizeAndStore } from './categorize.js'
+import { fetchFederalRegisterBodies, sleep } from './federal-register-bodies.js'
 import { parseSourceFeed } from './feed-parse.js'
 import { FEED_WINDOW_HOURS, filterRecentEntries } from './recency.js'
 import { describeSourceError } from './source-failure-summary.js'
@@ -125,6 +129,29 @@ async function fetchAndStoreBody(item: { id: number, url: string }, slug: string
     console.warn(`[runNewsRefresh] ${slug} scrape empty: ${target.url}`)
 }
 
+async function fetchArticleBodies(items: readonly { id: number, url: string }[], concurrency: number, slug: string, tally: SourceTally): Promise<void> {
+  await pMap(items, concurrency, item => fetchAndStoreBody(item, slug, tally))
+  // 分母是**真的試過**的篇數：feed 層跳過的那些從來沒有嘗試抓取，算進去會讓
+  // 「N/M 篇失敗」的 M 憑空變大。
+  logTally(slug, items.length, tally)
+}
+
+// Federal Register 的正文是 API 給的全文網址（政府著作），不抓 html_url 那頁，也不走 Firecrawl。
+// 對象是窗內所有還沒正文的列，不只這一輪新進的：上一輪被限流的會在這一輪補抓。
+async function fetchFederalRegisterBodiesFor(src: { id: number, slug: string }, parsed: readonly { externalId: string, rawTextUrl?: string | null }[], tally: SourceTally): Promise<void> {
+  const rawTextUrls = new Map(parsed.map(e => [e.externalId, e.rawTextUrl ?? null]))
+  const targets = await getNewsItemsWithoutBody(src.id, parsed.map(e => e.externalId))
+  const result = await fetchFederalRegisterBodies(
+    targets.map(t => ({ id: t.id, rawTextUrl: rawTextUrls.get(t.externalId) ?? null })),
+    { fetchText: fetchRawText, store: updateScrapedContent, sleep },
+  )
+  tally.scrapeFailed += result.failed + result.deferred
+  tally.scrapeEmpty += result.empty
+  if (result.deferred > 0)
+    console.warn(`[runNewsRefresh] ${src.slug}: 全文路徑持續回 429，${result.deferred} 篇留到下一輪重抓`)
+  logTally(src.slug, targets.length, tally)
+}
+
 function httpStatusOf(err: unknown): number | null {
   const status = (err as { status?: unknown } | null)?.status
   return typeof status === 'number' ? status : null
@@ -174,8 +201,14 @@ export async function runNewsRefresh(): Promise<RunNewsRefreshResult> {
     // 同一個 slug 在 metadata 上會出現兩列，按 slug 聚合的讀法怎麼算都不對。
     let entry: PerSourceEntry | null = null
     try {
-      const xml = await fetchRss(src.rssUrl)
-      const parsed = filterRecentEntries(dedupByExternalId(parseSourceFeed(src, xml)), new Date(), FEED_WINDOW_HOURS)
+      const federalRegister = isFederalRegisterApiUrl(src.rssUrl)
+      const parsed: (ParsedEntry & { effectiveOn?: string | null, rawTextUrl?: string | null })[] = filterRecentEntries(
+        federalRegister
+          ? await fetchFederalRegisterEntries(src.rssUrl, new Date(), FEED_WINDOW_HOURS)
+          : dedupByExternalId(parseSourceFeed(src, await fetchRss(src.rssUrl))),
+        new Date(),
+        FEED_WINDOW_HOURS,
+      )
       const existing = await getExistingExternalIds(src.id)
       const fresh = parsed.filter(e => !existing.has(e.externalId))
       // 條款禁轉載的來源，feed 附的摘要也不存，也就不會送進 LLM。
@@ -205,10 +238,9 @@ export async function runNewsRefresh(): Promise<RunNewsRefreshResult> {
       const attempted = feedDenied ? [] : toScrape
       // 計數直接累加進 entry（它是 SourceTally 的超集），隨 perSource 回傳給呼叫端。
       // v0 由 job runner 寫進 background_jobs.metadata；v1 沒有那張表，落地處由 #25 決定。
-      await pMap(attempted, concurrency, item => fetchAndStoreBody(item, src.slug, current))
-      // 分母是**真的試過**的篇數：feed 層跳過的那些從來沒有嘗試抓取，算進去會讓
-      // 「N/M 篇失敗」的 M 憑空變大。
-      logTally(src.slug, attempted.length, current)
+      await (federalRegister
+        ? fetchFederalRegisterBodiesFor(src, parsed, current)
+        : fetchArticleBodies(attempted, concurrency, src.slug, current))
 
       // 批次分類新進 items（非阻擋；categorizer 失敗則 category 留 null、selection 退來源層）
       try {

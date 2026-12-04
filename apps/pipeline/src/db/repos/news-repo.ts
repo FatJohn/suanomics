@@ -1,43 +1,14 @@
 import type { MarketBrief } from '@suanomics/shared'
 import type { ItemCategory } from '../news-categories.js'
-import { and, count, desc, eq, gte, inArray, isNull, lt, lte } from 'drizzle-orm'
+import type { UpsertRow } from './news-rows.js'
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../client.js'
 import { partitionByCategory, resolveItemCategory } from '../news-categories.js'
 import { analyses, dailyBriefs, newsItems, newsSources } from '../schema.js'
 
-// ParsedEntry was previously imported from apps/server/src/lib/brief/rss-fetcher.ts.
-// Defined locally here to keep the db layer free of ingest coupling.
-// Deduplication with rss-fetcher's definition happens in Task 8 when rss-fetcher moves.
-export interface ParsedEntry {
-  externalId: string
-  title: string
-  url: string
-  publishedAt: Date | null
-  excerpt: string
-}
-
-export interface UpsertRow {
-  sourceId: number
-  externalId: string
-  title: string
-  url: string
-  publishedAt: Date | null
-  contentText: string | null
-  contentSource: 'rss-excerpt' | 'scrape' | 'user-paste'
-}
-
-export function buildUpsertRows(entries: readonly ParsedEntry[], sourceId: number): UpsertRow[] {
-  return entries.map(e => ({
-    sourceId,
-    externalId: e.externalId,
-    title: e.title,
-    url: e.url,
-    publishedAt: e.publishedAt,
-    contentText: e.excerpt || null,
-    contentSource: 'rss-excerpt' as const,
-  }))
-}
+export { buildUpsertRows } from './news-rows.js'
+export type { ParsedEntry, UpsertRow } from './news-rows.js'
 
 export async function getActiveSources() {
   const db = getDb()
@@ -48,6 +19,16 @@ export async function getExistingExternalIds(sourceId: number): Promise<Set<stri
   const db = getDb()
   const rows = await db.select({ id: newsItems.externalId }).from(newsItems).where(eq(newsItems.sourceId, sourceId))
   return new Set(rows.map(r => r.id))
+}
+
+// 窗內還沒抓到正文的列：Federal Register 全文被限流時留到下一輪重抓。
+export async function getNewsItemsWithoutBody(sourceId: number, externalIds: readonly string[]): Promise<{ id: number, externalId: string }[]> {
+  if (externalIds.length === 0)
+    return []
+  return getDb()
+    .select({ id: newsItems.id, externalId: newsItems.externalId })
+    .from(newsItems)
+    .where(and(eq(newsItems.sourceId, sourceId), inArray(newsItems.externalId, [...externalIds]), ne(newsItems.contentSource, 'scrape')))
 }
 
 export async function insertNewsItems(rows: readonly UpsertRow[]): Promise<number[]> {

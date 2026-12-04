@@ -13,6 +13,7 @@ export const OFFICIAL_SOURCE_DOMAINS: readonly string[] = [
   'cdc.gov.tw',
   'eia.gov',
   'ey.gov.tw',
+  'federalregister.gov',
   'federalreserve.gov',
   'fsc.gov.tw',
   'gdacs.org',

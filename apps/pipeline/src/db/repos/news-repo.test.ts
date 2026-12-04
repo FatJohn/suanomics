@@ -19,7 +19,13 @@ describe('buildUpsertRows', () => {
       url: 'u',
       contentText: 'e',
       contentSource: 'rss-excerpt',
+      effectiveOn: null,
     })
+  })
+
+  it('帶生效日的來源把生效日寫進列', () => {
+    const rows = buildUpsertRows([{ externalId: 'a', title: 't', url: 'u', publishedAt: null, excerpt: '', effectiveOn: '2026-11-23' }], 42)
+    expect(rows[0]?.effectiveOn).toBe('2026-11-23')
   })
 })
 

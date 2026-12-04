@@ -108,7 +108,7 @@ judge 用不同家族的 model 可避免同家族評自己的輸出，但 judge 
 
 | 類型 | 來源 | 用法 |
 |---|---|---|
-| 官方機構新聞稿 | 央行、金管會、行政院、總統府、外交部、疾管署、聯準會、白宮、美國國務院等 RSS，GDACS 災害警報 | 標題、正文、連結；條款或 robots 限制時只用 feed 內容 |
+| 官方機構新聞稿與公報 | 央行、金管會、行政院、總統府、外交部、疾管署、聯準會、白宮、美國國務院等 RSS，GDACS 災害警報；Federal Register API 的產業安全局、財政部、貿易代表署規則與公告 | 標題、正文、連結；條款或 robots 限制時只用 feed 內容；Federal Register 另存生效日 |
 | 發行商自有 feed | 鉅亨網、中央社的公開 RSS；條款禁止或 robots 封鎖本用途的媒體不接，逐項理由見 `docs/sources.md`；v1 沒有需要 RSSHub 的來源，日後需要時在 Actions job 內自架 | 標題、連結；前言依該站條款 |
 | 結構化資料 | TWSE OpenAPI（新聞列表、MI_INDEX、外資持股、融資融券）、公開資訊觀測站重大訊息（TWSE／TPEx OpenAPI）、FRED、EIA、台美經濟日曆 | 數字與事件 |
 

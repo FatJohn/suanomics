@@ -44,6 +44,8 @@ export const SEED: readonly SeedEntry[] = [
   { slug: 'state-press', displayName: '美國國務院新聞稿', rssUrl: 'https://www.state.gov/rss-feed/press-releases/feed/', isActive: true, category: 'macro', content: 'feed-excerpt' },
   // robots 宣告 Request-rate 1/60，同上。
   { slug: 'gdacs', displayName: 'GDACS 全球災害警報', rssUrl: 'https://www.gdacs.org/xml/rss.xml', isActive: true, category: 'macro', content: 'feed-excerpt' },
+  // 不是 RSS：refresh 依網址認出 Federal Register API，收哪些機關只看網址的 conditions[agencies][]。
+  { slug: 'federal-register', displayName: '美國聯邦公報（產業安全局、財政部、貿易代表署）', rssUrl: 'https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=industry-and-security-bureau&conditions[agencies][]=treasury-department&conditions[agencies][]=trade-representative-office-of-united-states', isActive: true, category: 'macro', content: 'full' },
 ]
 
 export const NO_BODY_FETCH_SLUGS: readonly string[] = SEED.filter(s => s.content !== 'full').map(s => s.slug)
