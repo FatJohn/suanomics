@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { SEC_SUBMISSIONS_BASE } from '../ingest/sec/edgar-8k.js'
 import { EXTERNAL_SOURCES_SEED } from './seed-external-sources.js'
 import { SEED } from './seed.js'
 import { collectHttpUrls } from './source-policy.js'
@@ -31,6 +32,13 @@ describe('docs/sources.md', () => {
       for (const url of collectHttpUrls(source.config))
         expect(rowFor(url), `${source.slug} ${url} 不在 docs/sources.md`).toBeDefined()
     }
+  })
+
+  it('證管會 8-K 端點在結構化資料表內，且不留在候選表', () => {
+    const structured = doc.slice(doc.indexOf('## 結構化資料'), doc.indexOf('## 候選來源'))
+    const candidates = doc.slice(doc.indexOf('## 候選來源'), doc.indexOf('## 不接的來源'))
+    expect(structured).toContain(SEC_SUBMISSIONS_BASE)
+    expect(candidates).not.toContain('8-K')
   })
 
   it('不接清單裡的網域不得出現在 seed', () => {

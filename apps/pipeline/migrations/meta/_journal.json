@@ -148,6 +148,13 @@
       "when": 1796366994085,
       "tag": "0020_news_items_effective_on",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796404125557,
+      "tag": "0021_sec_filings",
+      "breakpoints": true
     }
   ]
 }

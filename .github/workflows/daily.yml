@@ -78,6 +78,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           # corpus 花不到 0.10 時，報告跑滿 2.60 後 podcast 仍有完整的 0.40。
           DAILY_COST_LIMIT_USD: '2.60'
           ANALYST_CLAIMS_ENABLED: 'true'
