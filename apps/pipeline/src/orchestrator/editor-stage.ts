@@ -5,10 +5,12 @@ import type { MarketContext } from '../ingest/market-data/context.js'
 import { CostGateError } from '../agents/cost-gate.js'
 import { sanitizeSelection, sanitizeStoryline } from '../agents/editor-output.js'
 import { callEditor } from '../agents/editor.js'
+import { buildMarketCloseFraming } from '../agents/market-close-framing.js'
 import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { buildStorylineBlock, continuityHintFromEntries, entriesFromEditorResult } from '../agents/storyline-block.js'
 import { getRecentBriefSummaries, selectNewsForBrief } from '../db/repos/news-repo.js'
 import { getOpenStorylines } from '../db/repos/storylines-repo.js'
+import { MARKET_CLOSE_FRAMING_USER_TEXT } from '../prompts/market-close-framing.user-content.js'
 import { capTitleOnlyNews, isTitleOnlyNews } from './title-only-quota.js'
 
 export interface BriefNews { id: number, title: string, url: string, text: string, publishedAt: string | null }
@@ -57,6 +59,7 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
       calendarBlock: p.market.calendarBlock,
       officialBlock: p.market.officialBlock,
       closureBlock: buildMarketClosureBlock(p.date),
+      marketCloseFraming: buildMarketCloseFraming(p.market.taiexCloseDate, p.date, MARKET_CLOSE_FRAMING_USER_TEXT.editorOtherMarketsNote) || null,
       ...(p.onCallRecord !== undefined ? { onCallRecord: p.onCallRecord } : {}),
     })
     if (parsed.schemaDroppedEntries > 0)

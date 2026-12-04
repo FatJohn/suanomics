@@ -2,6 +2,7 @@ import { FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABEL } from '../db/news-categories.js'
 import { MAX_TITLE_ONLY_NEWS } from '../orchestrator/title-only-quota.js'
+import { DATA_DATE_SECTION } from './data-reading.js'
 import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
 
 describe('editor system prompt', () => {
@@ -68,5 +69,12 @@ describe('editor system prompt dailyThesis', () => {
 describe('editor system prompt 只有標題新聞的名額', () => {
   it('寫明只有標題的候選最多選幾則，與程式上限同一個數字', () => {
     expect(EDITOR_SYSTEM_PROMPT).toContain(`標「只有標題、沒有內文」的候選最多選 ${MAX_TITLE_ONLY_NEWS} 則`)
+  })
+})
+
+// #175：editor 定當日論點，論點引用快照數字時要守同一份資料日規則。
+describe('editor system prompt 資料日規則', () => {
+  it('含共用的資料日規則段落全文', () => {
+    expect(EDITOR_SYSTEM_PROMPT).toContain(DATA_DATE_SECTION)
   })
 })

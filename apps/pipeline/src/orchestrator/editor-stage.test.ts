@@ -84,4 +84,16 @@ describe('selectNewsViaEditor', () => {
     await selectNewsViaEditor({ ...params, date: '2026-09-30' })
     expect(vi.mocked(callEditor).mock.calls[1]?.[0].closureBlock ?? null).toBeNull()
   })
+
+  // #175：editor 定論點時要知道台股最近收盤是哪一天，才分得出台股資料與同日美股的先後。
+  it('把台股收盤時間框架傳給 editor，沒有台股資料日時不傳', async () => {
+    vi.mocked(callEditor).mockRejectedValue(new Error('bad'))
+    await selectNewsViaEditor({ ...params, date: '2026-11-30', market: { ...EMPTY_MARKET_CONTEXT, taiexCloseDate: '2026-11-27' } })
+    expect(vi.mocked(callEditor).mock.calls[0]?.[0].marketCloseFraming).toContain('（資料日 11/27）')
+    // editor 的候選沒有發布時間標籤，境外市場的資料日要指向快照。
+    expect(vi.mocked(callEditor).mock.calls[0]?.[0].marketCloseFraming).not.toContain('發布時間')
+    expect(vi.mocked(callEditor).mock.calls[0]?.[0].marketCloseFraming).toContain('看市場數據快照每行括號裡的資料日')
+    await selectNewsViaEditor(params)
+    expect(vi.mocked(callEditor).mock.calls[1]?.[0].marketCloseFraming ?? null).toBeNull()
+  })
 })

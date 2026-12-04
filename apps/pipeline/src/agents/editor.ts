@@ -22,6 +22,8 @@ export interface CallEditorParams {
   officialBlock?: string | null
   // 休市後第一個交易日的統整指示（market-closure.ts）；一般交易日為 null。
   closureBlock?: string | null
+  // 台股最近收盤時間框架（market-close-framing.ts）；算不出台股資料日時為空。
+  marketCloseFraming?: string | null
   onCallRecord?: (r: LlmCallRecord) => void
 }
 
@@ -75,6 +77,11 @@ export function formatUserContent(p: CallEditorParams): string {
     lines.push(EDITOR_USER_TEXT.officialHeading)
     lines.push(EDITOR_USER_TEXT.officialNote)
     lines.push(p.officialBlock)
+  }
+  // 放最後：它的標題是一級標題，放中間會讓後面的二級段落看起來像它的子段。
+  if (p.marketCloseFraming) {
+    lines.push('')
+    lines.push(p.marketCloseFraming)
   }
   return lines.join('\n')
 }
