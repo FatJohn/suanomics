@@ -16,6 +16,6 @@ describe('parseSourceFeed', () => {
   })
 
   it('不在 SEED 的 slug 照 RSS 解析', () => {
-    expect(parseSourceFeed({ slug: 'unknown', rssUrl: 'https://x.example/rss' }, LISTING)).toEqual([])
+    expect(parseSourceFeed({ slug: 'unknown', rssUrl: 'https://x.example/rss' }, RSS).map(e => e.externalId)).toEqual(['g1'])
   })
 })

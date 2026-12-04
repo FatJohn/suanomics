@@ -116,6 +116,13 @@ describe('collectHttpUrls', () => {
 
 // 守門測試：新增來源時，若沒人判斷過它該歸官方還是第三方，這裡要紅。
 // 這個 repo 的盤點類錯誤一律是「漏掉整列」，所以用窮舉、不用抽樣。
+describe('財政部只有新聞稿站算官方網域', () => {
+  it('home.treasury.gov 是官方，ofac.treasury.gov 不是（制裁清單 feed 不接）', () => {
+    expect(isOfficialSourceUrl('https://home.treasury.gov/news/press-releases')).toBe(true)
+    expect(isOfficialSourceUrl('https://ofac.treasury.gov/rss.xml')).toBe(false)
+  })
+})
+
 describe('官方 slug 窮舉（防清單腐爛）', () => {
   it('seed.ts：導出的官方 slug 集合等於預期清單', () => {
     const official = SEED

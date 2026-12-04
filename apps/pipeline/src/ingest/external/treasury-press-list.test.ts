@@ -47,7 +47,11 @@ describe('parseTreasuryPressList', () => {
     expect(entries[0]?.publishedAt).toBeNull()
   })
 
-  it('不是列表頁（改版或錯誤頁）回空陣列', () => {
-    expect(parseTreasuryPressList('<html><body>Access Denied</body></html>', PAGE_URL)).toEqual([])
+  it('找不到列表容器（改版或錯誤頁）時 throw，讓來源記為失敗而不是靜默零則', () => {
+    expect(() => parseTreasuryPressList('<html><body>Access Denied</body></html>', PAGE_URL)).toThrow(/data-news-list/)
+  })
+
+  it('列表容器在但沒有任何一則時回空陣列', () => {
+    expect(parseTreasuryPressList('<div data-news-list></div>', PAGE_URL)).toEqual([])
   })
 })

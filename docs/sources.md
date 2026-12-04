@@ -25,7 +25,7 @@
 | 疾管署新聞稿 | `cdc-press` | https://www.cdc.gov.tw/RSS/RssXml/Hh094B49-DRwe2RR4eFfrQ?type=1 | 官方 RSS | https://www.cdc.gov.tw/Category/Fpage/TxkBIR9agw_IBRRmvn9TcQ | 正文。開放宣告無償非專屬，須註明出處 |
 | 聯準會新聞稿 | `fed-press` | https://www.federalreserve.gov/feeds/press_all.xml | 官方 RSS | https://www.federalreserve.gov/disclaimer.htm | 正文。公共領域，請註明出處 |
 | 白宮新聞 | `whitehouse-news` | https://www.whitehouse.gov/news/feed/ | 官方 RSS | https://www.whitehouse.gov/copyright/ | 正文。政府製作內容不受著作權保護 |
-| 美國財政部新聞稿 | `treasury-press` | https://home.treasury.gov/news/press-releases | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 正文。美國政府著作不受著作權保護（17 U.S.C. §105），站方沒有著作權條款頁；robots 全部允許。沒有 RSS（訂閱只有 GovDelivery email），從伺服器端產生的列表頁取新稿再抓文章頁。`https://ofac.treasury.gov/rss.xml` 是制裁計畫清單，不是新聞，不接 |
+| 美國財政部新聞稿 | `treasury-press` | https://home.treasury.gov/news/press-releases | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 正文。美國政府著作不受著作權保護（17 U.S.C. §105），站方沒有著作權條款頁；robots 全部允許。沒有 RSS（訂閱只有 GovDelivery email），從伺服器端產生的列表頁取新稿再抓文章頁；只讀第一頁（10 則），連續多天抓取失敗時，超出第一頁的稿不會補進來。`https://ofac.treasury.gov/rss.xml` 是制裁計畫清單，不是新聞，不接 |
 | 美國國務院新聞稿 | `state-press` | https://www.state.gov/rss-feed/press-releases/feed/ | 官方 RSS | https://www.state.gov/copyright-information/ | 前言。公共領域；robots 的 crawl-delay 5 秒，不併發抓文章頁 |
 | GDACS 全球災害警報 | `gdacs` | https://www.gdacs.org/xml/rss.xml | 國際機構 RSS | https://www.gdacs.org/About/termofuse.aspx | 前言。feed 標示 public domain；robots 限 1 分鐘 1 次，不抓文章頁 |
 | 中央社財經 | `cna` | https://feeds.feedburner.com/rsscna/finance | 發行商 RSS | https://www.cna.com.tw/about/rss.aspx | 前言。限非商業，僅標題、前言、連結，須標示中央通訊社；內部分析用，網站只引用標題與連結 |
