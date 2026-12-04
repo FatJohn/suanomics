@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { assertSecUserAgent, filingUrl, parse8kFilings, submissionsUrl } from './edgar-8k.js'
 
 const fixture = JSON.parse(readFileSync(new URL('__fixtures__/submissions-8k.json', import.meta.url), 'utf-8')) as unknown
+const captured = JSON.parse(readFileSync(new URL('__fixtures__/submissions-nvda-captured.json', import.meta.url), 'utf-8')) as unknown
 
 describe('parse8kFilings', () => {
   it('只留窗內、有申報項目的 8-K，項目編號拆成陣列', () => {
@@ -34,6 +35,18 @@ describe('parse8kFilings', () => {
 
   it('清單 CIK 前面補零也比得到', () => {
     expect(parse8kFilings(fixture, new Set(['0001045810']), '2026-11-27')).toHaveLength(1)
+  })
+
+  it('真實擷取的回應：CIK 帶前導零、時間是 UTC、項目逗號分隔', () => {
+    const filings = parse8kFilings(captured, new Set(['1045810']), '2026-11-01')
+    expect(filings.map(f => [f.filingDate, f.items])).toEqual([
+      ['2026-11-23', ['5.02', '9.01']],
+      ['2026-11-17', ['2.02', '9.01']],
+      ['2026-11-12', ['5.02', '9.01']],
+    ])
+    // 申報 index 頁的 Accepted 是美東 2026-11-17 16:20:51，等於 UTC 21:20:51。
+    expect(filings[1]?.acceptedAt.toISOString()).toBe('2026-11-17T21:20:51.000Z')
+    expect(filings[1]?.url).toBe('https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/nvda-20261117.htm')
   })
 
   it('形狀不對時丟錯，不靜默回空', () => {

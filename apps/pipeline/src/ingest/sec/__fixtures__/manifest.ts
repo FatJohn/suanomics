@@ -10,7 +10,16 @@ export const secFixtures: FixtureManifest = {
       origin: 'synthetic',
       url: null,
       transform: 'hand-written',
-      note: '欄位名照證管會 submissions API 的 filings.recent 平行陣列手寫，值是虛構的。User-Agent 定案前不打證管會，所以還沒有真實擷取；fixtures:check 的 User-Agent 沒宣告聯絡 email，對證管會會 403，url 留 null。',
+      note: '照 submissions-nvda-captured.json 的欄位手寫的邊界案例（8-K/A、缺項目、缺主文件），值是虛構的。',
+    },
+    {
+      file: 'submissions-nvda-captured.json',
+      kind: 'json',
+      origin: 'captured',
+      url: 'https://data.sec.gov/submissions/CIK0001045810.json',
+      capturedAt: '2026-12-05',
+      transform: 'truncated',
+      note: 'filings.recent 每個陣列只留前 20 筆，頂層只留 cik、entityType、name、tickers、filings。fixtures:check 的 User-Agent 沒宣告聯絡 email，證管會會回 403，這份要用 SEC_USER_AGENT 手動重抓。',
     },
   ],
 }
