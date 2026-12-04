@@ -4,9 +4,34 @@ import { SERIES_SPECS } from './series-config.js'
 import { FLOW_PHRASES } from './snapshot.js'
 
 describe('series config', () => {
-  it('has 32 series with unique ids', () => {
-    expect(SERIES_SPECS).toHaveLength(32)
-    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(32)
+  it('has 34 series with unique ids', () => {
+    expect(SERIES_SPECS).toHaveLength(34)
+    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(34)
+  })
+  // #174：FEDFUNDS 是有效利率的月平均，不是 Fed 設定的目標；目標區間另接 DFEDTARU／DFEDTARL。
+  it('names FEDFUNDS as the monthly-average effective rate', () => {
+    expect(SERIES_SPECS.find(s => s.seriesId === 'us-fed-funds')).toMatchObject({
+      sourceCode: 'FEDFUNDS',
+      displayName: '有效聯邦資金利率（月平均）',
+    })
+  })
+  // 2026-12-04 實測：FRED 頁面標 Daily, 7-Day，台北 12/4 14:43 最新觀測是 12/3（Updated: Dec 3 7:01 AM CST），
+  // pipeline 台北 06:08 起跑時已有美國前一曆日的值，US_TRADING_T1 是保守下界。
+  it('carries the federal funds target range upper and lower limits from FRED', () => {
+    const byId = new Map(SERIES_SPECS.map(s => [s.seriesId, s]))
+    expect(byId.get('us-fed-target-upper')).toMatchObject({ sourceCode: 'DFEDTARU', displayName: '聯邦資金利率目標區間上限' })
+    expect(byId.get('us-fed-target-lower')).toMatchObject({ sourceCode: 'DFEDTARL', displayName: '聯邦資金利率目標區間下限' })
+    for (const id of ['us-fed-target-upper', 'us-fed-target-lower']) {
+      expect(byId.get(id)).toMatchObject({
+        source: 'fred',
+        unit: '%',
+        frequency: 'daily',
+        transform: 'level',
+        section: 'rates-markets',
+        kind: 'level',
+        freshness: { cadence: 'trading-daily', market: 'us', lagTradingDays: 1 },
+      })
+    }
   })
   it('carries the two Nasdaq index series (美股股價指數)', () => {
     const byId = new Map(SERIES_SPECS.map(s => [s.seriesId, s]))

@@ -12,11 +12,29 @@ vi.mock('../external/federal-register.js', async importOriginal => ({
 }))
 vi.mock('./categorize.js')
 vi.mock('./tag.js')
+vi.mock('./feed-parse.js')
 vi.mock('./federal-register-bodies.js')
 
 describe('runNewsRefresh', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+  })
+
+  it('來源回應交給 parseSourceFeed 依來源格式解析', async () => {
+    const repo = await import('../../db/repos/news-repo.js')
+    const rss = await import('../external/rss-fetcher.js')
+    const feed = await import('./feed-parse.js')
+    const src = { id: 1, slug: 'treasury-press', rssUrl: 'https://home.treasury.gov/news/press-releases' }
+    vi.mocked(repo.getActiveSources).mockResolvedValue([src] as never)
+    vi.mocked(rss.fetchRss).mockResolvedValue('<html>listing</html>')
+    vi.mocked(feed.parseSourceFeed).mockReturnValue([])
+    vi.mocked(rss.dedupByExternalId).mockReturnValue([])
+    vi.mocked(repo.getExistingExternalIds).mockResolvedValue(new Set())
+    vi.mocked(repo.buildUpsertRows).mockReturnValue([] as never)
+    vi.mocked(repo.insertNewsItems).mockResolvedValue([])
+    vi.mocked(repo.getNewsItemsByIds).mockResolvedValue([])
+    await runNewsRefresh()
+    expect(feed.parseSourceFeed).toHaveBeenCalledWith(src, '<html>listing</html>')
   })
 
   it('returns 0 inserted when no sources are active', async () => {

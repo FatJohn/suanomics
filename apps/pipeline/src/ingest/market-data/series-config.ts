@@ -71,7 +71,11 @@ export const SERIES_SPECS: SeriesSpec[] = [
   { seriesId: 'us-nonfarm-payrolls', source: 'fred', sourceCode: 'PAYEMS', displayName: '非農就業月變動', unit: '千人', frequency: 'monthly', transform: 'mom-diff', section: 'us-macro', kind: 'flow', freshness: BLS_EMPLOYMENT_MONTHLY },
   { seriesId: 'us-unemployment', source: 'fred', sourceCode: 'UNRATE', displayName: '失業率', unit: '%', frequency: 'monthly', transform: 'level', section: 'us-macro', kind: 'level', freshness: BLS_EMPLOYMENT_MONTHLY },
   { seriesId: 'us-m2-yoy', source: 'fred', sourceCode: 'M2SL', displayName: 'M2 年增率', unit: '%', frequency: 'monthly', transform: 'yoy', section: 'us-macro', kind: 'level', freshness: M2_MONTHLY },
-  { seriesId: 'us-fed-funds', source: 'fred', sourceCode: 'FEDFUNDS', displayName: 'Fed funds 利率', unit: '%', frequency: 'monthly', transform: 'level', section: 'rates-markets', kind: 'level', freshness: FED_FUNDS_MONTHLY },
+  { seriesId: 'us-fed-funds', source: 'fred', sourceCode: 'FEDFUNDS', displayName: '有效聯邦資金利率（月平均）', unit: '%', frequency: 'monthly', transform: 'level', section: 'rates-markets', kind: 'level', freshness: FED_FUNDS_MONTHLY },
+  // 目標區間是 FRED 的 Daily, 7-Day 序列（週末也有值），2026-12-04 實測台北 06:08 起跑時已有美國前一曆日；
+  // 借用 US_TRADING_T1 當保守下界，實際資料日比期望新時判 fresh。
+  { seriesId: 'us-fed-target-upper', source: 'fred', sourceCode: 'DFEDTARU', displayName: '聯邦資金利率目標區間上限', unit: '%', frequency: 'daily', transform: 'level', section: 'rates-markets', kind: 'level', freshness: US_TRADING_T1 },
+  { seriesId: 'us-fed-target-lower', source: 'fred', sourceCode: 'DFEDTARL', displayName: '聯邦資金利率目標區間下限', unit: '%', frequency: 'daily', transform: 'level', section: 'rates-markets', kind: 'level', freshness: US_TRADING_T1 },
   { seriesId: 'us-10y-yield', source: 'fred', sourceCode: 'DGS10', displayName: '美債 10 年期殖利率', unit: '%', frequency: 'daily', transform: 'level', section: 'rates-markets', kind: 'level', freshness: US_TRADING_T2 },
   { seriesId: 'us-2y-yield', source: 'fred', sourceCode: 'DGS2', displayName: '美債 2 年期殖利率', unit: '%', frequency: 'daily', transform: 'level', section: 'rates-markets', kind: 'level', freshness: US_TRADING_T2 },
   // real-rate frame：名目 = 實質 + 通膨預期。DFII10 = 10Y TIPS 實質利率、T10YIE = 10Y breakeven 通膨預期。

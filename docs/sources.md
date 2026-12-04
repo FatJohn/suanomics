@@ -25,6 +25,7 @@
 | 疾管署新聞稿 | `cdc-press` | https://www.cdc.gov.tw/RSS/RssXml/Hh094B49-DRwe2RR4eFfrQ?type=1 | 官方 RSS | https://www.cdc.gov.tw/Category/Fpage/TxkBIR9agw_IBRRmvn9TcQ | 正文。開放宣告無償非專屬，須註明出處 |
 | 聯準會新聞稿 | `fed-press` | https://www.federalreserve.gov/feeds/press_all.xml | 官方 RSS | https://www.federalreserve.gov/disclaimer.htm | 正文。公共領域，請註明出處 |
 | 白宮新聞 | `whitehouse-news` | https://www.whitehouse.gov/news/feed/ | 官方 RSS | https://www.whitehouse.gov/copyright/ | 正文。政府製作內容不受著作權保護 |
+| 美國財政部新聞稿 | `treasury-press` | https://home.treasury.gov/news/press-releases | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 正文。美國政府著作不受著作權保護（17 U.S.C. §105），站方沒有著作權條款頁；robots 全部允許。沒有 RSS（訂閱只有 GovDelivery email），從伺服器端產生的列表頁取新稿再抓文章頁；只讀第一頁（10 則），連續多天抓取失敗時，超出第一頁的稿不會補進來。`https://ofac.treasury.gov/rss.xml` 是制裁計畫清單，不是新聞，不接 |
 | 美國國務院新聞稿 | `state-press` | https://www.state.gov/rss-feed/press-releases/feed/ | 官方 RSS | https://www.state.gov/copyright-information/ | 前言。公共領域；robots 的 crawl-delay 5 秒，不併發抓文章頁 |
 | GDACS 全球災害警報 | `gdacs` | https://www.gdacs.org/xml/rss.xml | 國際機構 RSS | https://www.gdacs.org/About/termofuse.aspx | 前言。feed 標示 public domain；robots 限 1 分鐘 1 次，不抓文章頁 |
 | 美國聯邦公報（產業安全局、財政部、貿易代表署） | `federal-register` | https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=industry-and-security-bureau&conditions[agencies][]=treasury-department&conditions[agencies][]=trade-representative-office-of-united-states | 官方 API | https://www.federalregister.gov/reader-aids/developer-resources/rest-api | 正文。不需 API key；只收網址所列三個機關的規則與公告，正文抓 `raw_text_url` 的全文，生效日取 `effective_on` 寫進 `news_items.effective_on`；美國政府著作（17 U.S.C. §105）；robots 不擋 `/api/` 與全文路徑 |
@@ -52,7 +53,7 @@
 | TWSE 傳統 JSON | https://www.twse.com.tw/rwd/zh/ 底下的 BFI82U、MI_MARGN、TWT93U、FMTQIK | 官方 JSON | https://www.twse.com.tw/zh/terms/use.html | 數字。使用條款限制自動化下載，既有序列沿用，維護者 2026-11-08 複核接受。FMTQIK 是加權指數的備援（OpenAPI 版台北 05:20 前後才更新，晚於 05:00 起跑），#123 新增，待維護者複核 |
 | TPEx OpenAPI | https://www.tpex.org.tw/openapi/v1 底下的 tpex_mainboard_daily_close_quotes、mopsfin_t187ap04_O、tpex_index | 官方 OpenAPI | https://www.tpex.org.tw/zh-tw/gtsm_disclaimer.html?l=zh-tw | 數字與事件。OpenAPI 平台歡迎介接 |
 | Fed 行事曆 | https://www.federalreserve.gov/json/calendar.json | 官方 JSON | https://www.federalreserve.gov/disclaimer.htm | 事件日期。公共領域 |
-| FRED | https://api.stlouisfed.org/fred/series/observations | 官方 API | https://fred.stlouisfed.org/docs/api/terms_of_use.html | 數字。部分序列版權屬第三方，個人使用以外須取得所有者同意，維護者 2026-11-08 複核接受 |
+| FRED | https://api.stlouisfed.org/fred/series/observations | 官方 API | https://fred.stlouisfed.org/docs/api/terms_of_use.html | 數字。部分序列版權屬第三方，個人使用以外須取得所有者同意，維護者 2026-11-08 複核接受。聯邦資金利率目標區間上下限 DFEDTARU、DFEDTARL 由 #174 新增，資料出自 Federal Reserve Board，FRED 序列頁 2026-12-04 查核標為公共領域 |
 | TAIFEX | https://www.taifex.com.tw | 官方網站 | https://www.taifex.com.tw/cht/5/copyright | 數字。維護者 2026-11-08 複核接受 |
 | Nasdaq | https://api.nasdaq.com | 商業 API | https://www.nasdaq.com/legal | 數字。維護者 2026-11-08 複核接受 |
 | 人事行政總處辦公日曆表 | https://www.dgpa.gov.tw/information?uid=83&pid=13114 | 官方網頁 | https://www.dgpa.gov.tw/archive?uid=76 | 放假日期。TWSE 未公告當年開休市日期時，暫代台股休市表，人工核對，pipeline 不抓取 |
@@ -68,7 +69,6 @@
 |---|---|---|---|---|
 | 美國貿易代表署新聞稿 | https://ustr.gov/rss.xml | 官方 RSS | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。feed 的 description 帶全文；第一筆是 2009 年的置頂舊稿，要依 pubDate 過濾；robots 不擋 feed |
 | 美國商務部產業安全局新聞稿 | https://www.bis.gov/news-updates | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。沒有 RSS（`/news-updates/rss.xml` 回 HTML 頁）；新聞稿正文內嵌在頁面的 `__NEXT_DATA__`；robots 全部允許；2026-08-14 到 11-16 只發 4 則 |
-| 美國財政部新聞稿 | https://home.treasury.gov/news/press-releases | 官方網頁 | https://www.copyright.gov/title17/92chap1.html#105 | 可接，正文。沒有 RSS，訂閱只有 GovDelivery email；列表頁是伺服器端 HTML；robots 全部允許。`https://ofac.treasury.gov/rss.xml` 是制裁計畫清單，不是新聞 |
 | 美國證管會 8-K 申報 | https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&output=atom | 官方 Atom | https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data | 可接，標題連結加申報項目編號，只收關注公司的 CIK。User-Agent 要宣告名稱與聯絡 email，沒宣告回 403；每秒上限 10 次。申報文件由公司撰寫，不適用 §105，抓正文前要另查 |
 | OPEC 新聞稿 | https://www.opec.org/press-releases.html | 官方網頁 | https://www.opec.org/terms-and-conditions.html | 不接。條款第 6 條禁止未經書面授權散布、禁止存進共享資料庫，第 8 條著作權屬 OPEC；列表頁與條款頁對 curl 回 403（Cloudflare）；沒有 RSS |
 | 中國商務部政策發布 | https://www.mofcom.gov.cn/zcfb/index.html | 官方網頁 | https://www.mofcom.gov.cn/robots.txt | 不接。robots 對一般 user-agent 寫 `Disallow: /`；站上查無著作權或使用條款頁，頁尾只有主辦單位與備案號；沒有 RSS |

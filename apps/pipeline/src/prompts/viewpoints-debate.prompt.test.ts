@@ -1,12 +1,21 @@
 import type { EvidenceClaim } from '@suanomics/shared'
-import { FORBIDDEN_PHRASES } from '@suanomics/shared'
+import { containsForbiddenPhrase, FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
+import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 import { buildDebateMaterial, NET_READ_PROMPT, RISK_PROMPT, SUPPORT_PROMPT } from './viewpoints-debate.prompt.js'
 
 describe('辯論 system prompt', () => {
   it.each([['support', SUPPORT_PROMPT], ['risk', RISK_PROMPT], ['net-read', NET_READ_PROMPT]])('%s 帶入 shared 的 compliance 禁用語清單', (_, prompt) => {
     for (const phrase of FORBIDDEN_PHRASES)
       expect(prompt).toContain(phrase)
+  })
+
+  // prompt 不另抄一份清單，也不拿禁用語當範例或反例：shared 清單更新時抄本不會跟著變，模型也會照範例寫。
+  it.each([['support', SUPPORT_PROMPT], ['risk', RISK_PROMPT], ['net-read', NET_READ_PROMPT]])('%s 只在 shared 清單那一行出現禁用語', (_, prompt) => {
+    const outsideList = prompt.replaceAll(FORBIDDEN_PHRASES_LINE, '')
+    expect(prompt).toContain(FORBIDDEN_PHRASES_LINE)
+    expect(containsForbiddenPhrase(outsideList)).toEqual({ hit: false })
+    expect(outsideList).not.toContain('布局')
   })
 
   // 讀者要看得出每個論點在講哪一段

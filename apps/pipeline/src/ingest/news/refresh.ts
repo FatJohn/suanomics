@@ -14,11 +14,12 @@ import { EXCERPT_STRIPPED_SLUGS, isGoogleNewsProxySeed, NO_BODY_FETCH_SLUGS } fr
 import { extractReadableText } from '../external/article-extract.js'
 import { fetchFederalRegisterEntries, fetchRawText, isFederalRegisterApiUrl } from '../external/federal-register.js'
 import { scrapeWithFirecrawl } from '../external/firecrawl.js'
-import { dedupByExternalId, fetchRss, parseRssXml } from '../external/rss-fetcher.js'
+import { dedupByExternalId, fetchRss } from '../external/rss-fetcher.js'
 import { scrapeArticle } from '../external/scraper.js'
 import { isBodyFetchDenied } from './body-fetch-policy.js'
 import { categorizeAndStore } from './categorize.js'
 import { fetchFederalRegisterBodies, sleep } from './federal-register-bodies.js'
+import { parseSourceFeed } from './feed-parse.js'
 import { FEED_WINDOW_HOURS, filterRecentEntries } from './recency.js'
 import { describeSourceError } from './source-failure-summary.js'
 import { tagAndStore } from './tag.js'
@@ -204,7 +205,7 @@ export async function runNewsRefresh(): Promise<RunNewsRefreshResult> {
       const parsed: (ParsedEntry & { effectiveOn?: string | null, rawTextUrl?: string | null })[] = filterRecentEntries(
         federalRegister
           ? await fetchFederalRegisterEntries(src.rssUrl, new Date(), FEED_WINDOW_HOURS)
-          : dedupByExternalId(parseRssXml(await fetchRss(src.rssUrl))),
+          : dedupByExternalId(parseSourceFeed(src, await fetchRss(src.rssUrl))),
         new Date(),
         FEED_WINDOW_HOURS,
       )

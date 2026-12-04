@@ -22,6 +22,7 @@ export const OFFICIAL_SOURCE_DOMAINS: readonly string[] = [
   'openapi.twse.com.tw',
   'president.gov.tw',
   'state.gov',
+  'home.treasury.gov',
   'whitehouse.gov',
 ]
 
