@@ -9,6 +9,7 @@ import { SEC_8K_WATCHLIST } from './watchlist.js'
 // 證管會公告的上限是每秒 10 次；留餘裕取 125ms 一次（每秒 8 次）。
 export const MIN_REQUEST_INTERVAL_MS = 125
 // submissions 只給申報日；休市連假後第一個交易日也要涵蓋到，往回抓 7 天，重複的靠 accession 去重。
+// 從執行當下往回算、不從報告日：和 econ-calendar 一樣只反映執行當下，補跑舊日期不回補當時的申報。
 const LOOKBACK_DAYS = 7
 
 interface ThrottleDeps {
@@ -56,6 +57,6 @@ export async function ingestSec8k(now: Date): Promise<{ fetched: number, inserte
   const inserted = await insertSec8kFilings(filings)
   console.warn(`[ingest] sec-8k ciks=${responses.length}/${ciks.length} fetched=${filings.length} inserted=${inserted}`)
   if (failed.length > 0)
-    throw new Error(`sec-8k: ${failed.map(f => `CIK ${f.cik} ${f.error}`).join('; ')}`)
+    throw new Error(`sec-8k: ${failed.length}/${ciks.length} 個 CIK 失敗（${failed.map(f => f.cik).join(', ')}），第一個：${failed[0]?.error ?? ''}`)
   return { fetched: filings.length, inserted }
 }

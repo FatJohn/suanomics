@@ -59,7 +59,7 @@ export function assertSecUserAgent(raw: string | undefined): string {
 
 /**
  * 從一家公司的 submissions 回應挑出 `since`（YYYY-MM-DD，含）之後申報的 8-K。
- * 回應的 CIK 不在 `allowedCiks` 時整份丟掉；沒有申報項目編號的申報略過。
+ * 回應的 CIK 不在 `allowedCiks` 時整份丟掉；沒有申報項目編號或主文件的申報略過。
  */
 export function parse8kFilings(body: unknown, allowedCiks: ReadonlySet<string>, since: string): Sec8kFiling[] {
   const parsed = SubmissionsSchema.parse(body)
@@ -74,7 +74,8 @@ export function parse8kFilings(body: unknown, allowedCiks: ReadonlySet<string>, 
     const items = (r.items[i] ?? '').split(',').map(s => s.trim()).filter(Boolean)
     const accessionNumber = r.accessionNumber[i]
     const acceptedAt = new Date(r.acceptanceDateTime[i] ?? '')
-    if (form !== FORM_8K || filingDate < since || items.length === 0 || accessionNumber === undefined || Number.isNaN(acceptedAt.getTime()))
+    const primaryDocument = r.primaryDocument[i] ?? ''
+    if (form !== FORM_8K || filingDate < since || items.length === 0 || accessionNumber === undefined || primaryDocument === '' || Number.isNaN(acceptedAt.getTime()))
       return
     filings.push({
       cik,
@@ -85,7 +86,7 @@ export function parse8kFilings(body: unknown, allowedCiks: ReadonlySet<string>, 
       filingDate,
       acceptedAt,
       title: `${form} - ${parsed.name}`,
-      url: filingUrl(cik, accessionNumber, r.primaryDocument[i] ?? ''),
+      url: filingUrl(cik, accessionNumber, primaryDocument),
     })
   })
   return filings

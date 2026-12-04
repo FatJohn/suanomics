@@ -22,6 +22,12 @@ describe('parse8kFilings', () => {
     ])
   })
 
+  it('8-K/A 與缺主文件的申報不收', () => {
+    const accessions = parse8kFilings(fixture, new Set(['1045810']), '2026-11-27').map(f => f.accessionNumber)
+    expect(accessions).not.toContain('0001045810-26-000097')
+    expect(accessions).not.toContain('0001045810-26-000096')
+  })
+
   it('回應的 CIK 不在清單內時一筆都不回', () => {
     expect(parse8kFilings(fixture, new Set(['320193']), '2026-11-01')).toEqual([])
   })
