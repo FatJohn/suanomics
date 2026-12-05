@@ -185,7 +185,7 @@ function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): stri
       if (c.summary)
         lines.push(`  summary: ${c.summary}`)
       if (c.keyFigures)
-        lines.push(`  figures: ${c.keyFigures.join('')}`)
+        lines.push(`  正文年增率原句（同屬此 url，可引用）: ${c.keyFigures.join('')}`)
     }
   }
   if (p.priorChains && p.priorChains.length > 0) {

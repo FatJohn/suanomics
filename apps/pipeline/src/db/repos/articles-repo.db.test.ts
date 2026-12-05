@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { like } from 'drizzle-orm'
+import { eq, like } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { closeDb, getDb } from '../client.js'
 import { externalArticles, externalSources } from '../schema.js'
@@ -210,6 +210,26 @@ describe('getExternalArticlesByUrls (real DB)', () => {
     expect(byUrl.get(urlExcerptOnly)).toMatchObject({ title: 'title-excerpt', text: '節錄文字2' })
     expect(byUrl.get(urlEmptySummary)).toMatchObject({ title: 'title-empty-summary', text: '節錄文字3' })
     expect(byUrl.get(urlTitleOnly)).toMatchObject({ title: 'title-only', text: 'title-only' })
+  })
+
+  // #212：analyst 會看到證交所公告正文裡摘要沒寫的年增率句（keyFigures），judge 的底本要一樣看得到，
+  // 否則有來源的數字會被判成捏造。
+  it('證交所公告：摘要後面接上正文的年增率句', async () => {
+    const [existing] = await getDb().select({ id: externalSources.id }).from(externalSources).where(eq(externalSources.slug, 'twse-announcements'))
+    const twseId = existing?.id ?? (await getDb().insert(externalSources).values({ slug: 'twse-announcements', displayName: 'Test (kf212 judge)', kind: 'official-feed', tier: 2, config: {} }).returning({ id: externalSources.id }))[0]?.id
+    if (!twseId)
+      throw new Error('failed to get twse source')
+    const url = `https://example.invalid/kf212-judge/${randomUUID()}`
+    try {
+      await getDb().insert(externalArticles).values({ sourceId: twseId, externalId: randomUUID(), url, urlHash: randomUUID(), title: 't', contentSummary: '10月出口年增58.9%。', rawExcerpt: '出口年增 58.9%。其中資通與視聽產品出口年增 72.9%。' })
+      const [row] = await getExternalArticlesByUrls([url])
+      expect(row?.text).toBe('10月出口年增58.9%。\n其中資通與視聽產品出口年增 72.9%。')
+    }
+    finally {
+      await getDb().delete(externalArticles).where(eq(externalArticles.url, url))
+      if (!existing)
+        await getDb().delete(externalSources).where(eq(externalSources.id, twseId))
+    }
   })
 
   it('查不到的 url 不出現在結果裡（不是回 null 佔位）', async () => {

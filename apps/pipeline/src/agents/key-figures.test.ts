@@ -17,13 +17,29 @@ describe('extractYoyFigureSentences', () => {
   })
 
   it('不含年增／年減的百分比句（例如當日跌幅）不列', () => {
-    const out = extractYoyFigureSentences(TWSE_EXPORT_BODY, TWSE_EXPORT_SUMMARY)
+    // 不給摘要：6.03% 也在摘要裡，給了就變成去重濾掉的，驗不到年增這道閘
+    const out = extractYoyFigureSentences(TWSE_EXPORT_BODY, null)
     expect(out.some(s => s.includes('6.03%'))).toBe(false)
   })
 
   it('頁碼標記（PDF 抽字留下的）與多餘空白會被清掉', () => {
     const out = extractYoyFigureSentences('頁 3 營收\n年減   12.5%。', null)
     expect(out).toEqual(['營收 年減 12.5%。'])
+  })
+
+  it('全形百分號也認', () => {
+    expect(extractYoyFigureSentences('產品出口年增72.9％。', null)).toEqual(['產品出口年增72.9％。'])
+    expect(extractYoyFigureSentences('出口年增 58.9%。', '出口年增58.9％')).toEqual([])
+  })
+
+  it('去重比數值，不比字串', () => {
+    expect(extractYoyFigureSentences('出口年增 58.90%。', '出口年增58.9%')).toEqual([])
+  })
+
+  it('「年增」「年減」要接到百分比才算，今年增加、去年減少這類不算', () => {
+    expect(extractYoyFigureSentences('前一年增加 3 家，市占 5.5%。', null)).toEqual([])
+    expect(extractYoyFigureSentences('去年減少投資，毛利率 40%。', null)).toEqual([])
+    expect(extractYoyFigureSentences('營收年增率為 12.3%。', null)).toEqual(['營收年增率為 12.3%。'])
   })
 
   it('正文是 null 或沒有符合的句子時回空陣列', () => {

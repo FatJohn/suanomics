@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { keyFiguresFor } from '../../agents/key-figures.js'
 import { getDb } from '../client.js'
 import { externalArticles, externalSources } from '../schema.js'
 
@@ -212,11 +213,12 @@ export async function getExternalArticlesByUrls(urls: readonly string[]): Promis
     url: externalArticles.url,
     contentSummary: externalArticles.contentSummary,
     rawExcerpt: externalArticles.rawExcerpt,
-  }).from(externalArticles).where(inArray(externalArticles.url, [...urls]))
-  return rows.map(r => ({
-    id: r.id,
-    title: r.title,
-    url: r.url,
-    text: firstNonEmpty(r.contentSummary, r.rawExcerpt) ?? r.title,
-  }))
+    slug: externalSources.slug,
+  }).from(externalArticles).innerJoin(externalSources, eq(externalSources.id, externalArticles.sourceId)).where(inArray(externalArticles.url, [...urls]))
+  return rows.map((r) => {
+    const base = firstNonEmpty(r.contentSummary, r.rawExcerpt) ?? r.title
+    // analyst 看得到的正文年增率句（retriever 的 keyFigures），judge 也要看得到，否則會被判成捏造。
+    const figures = base === r.contentSummary ? keyFiguresFor(r.slug, r.rawExcerpt, r.contentSummary) : []
+    return { id: r.id, title: r.title, url: r.url, text: figures.length > 0 ? `${base}\n${figures.join('')}` : base }
+  })
 }

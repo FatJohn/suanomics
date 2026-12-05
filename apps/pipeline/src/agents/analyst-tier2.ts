@@ -113,7 +113,7 @@ function formatTier2UserContent(p: CallAnalystTier2Params): string {
       if (r.contentSummary)
         lines.push(`  summary: ${r.contentSummary}`)
       if (r.keyFigures)
-        lines.push(`  figures: ${r.keyFigures.join('')}`)
+        lines.push(`  正文年增率原句（同屬此 url，可引用）: ${r.keyFigures.join('')}`)
     }
   }
   appendMarketSnapshotSection(lines, p.marketSnapshot)

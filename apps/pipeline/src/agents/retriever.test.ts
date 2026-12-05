@@ -414,6 +414,8 @@ describe('證交所公告的正文年增率句（keyFigures）', () => {
   let createdTwseSource = false
 
   beforeAll(async () => {
+    // 上一輪在 afterAll 前中斷時留下的列（固定 urlHash 會撞 unique）
+    await getDb().delete(externalArticles).where(like(externalArticles.url, `${URL_PREFIX}%`))
     const [existing] = await getDb().select({ id: externalSources.id }).from(externalSources).where(eq(externalSources.slug, 'twse-announcements'))
     if (existing) {
       twseSourceId = existing.id

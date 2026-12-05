@@ -16,11 +16,13 @@ const MAX_SENTENCES = 5
 // 沒有句號切開的超長片段多半是 PDF 表格抽字，整段塞進 prompt 只是雜訊。
 const MAX_SENTENCE_CHARS = 300
 
-const PERCENT_RE = /(\d+(?:\.\d+)?)\s*%/g
-const YOY_RE = /年[增減]/
+const PERCENT_RE = /(\d+(?:\.\d+)?)\s*[%％]/g
+// 「年增／年減」要在同一子句內接到百分比，才排得掉「今年增加」「去年減少」這類詞。
+const YOY_RE = /年[增減][^，。；！？]{0,10}?\d+(?:\.\d+)?\s*[%％]/
 
-function percentsOf(s: string): string[] {
-  return [...s.matchAll(PERCENT_RE)].map(m => m[1] ?? '')
+// 比數值不比字串：摘要寫 58.9%、正文寫 58.90% 是同一個數字。
+function percentsOf(s: string): number[] {
+  return [...s.matchAll(PERCENT_RE)].map(m => Number(m[1]))
 }
 
 export function extractYoyFigureSentences(body: string | null, summary: string | null): string[] {
@@ -35,8 +37,7 @@ export function extractYoyFigureSentences(body: string | null, summary: string |
     const s = raw.trim()
     if (s.length === 0 || s.length > MAX_SENTENCE_CHARS || !YOY_RE.test(s))
       continue
-    const pcts = percentsOf(s)
-    if (pcts.length === 0 || pcts.every(p => known.has(p)))
+    if (percentsOf(s).every(p => known.has(p)))
       continue
     out.push(s)
     if (out.length >= MAX_SENTENCES)
