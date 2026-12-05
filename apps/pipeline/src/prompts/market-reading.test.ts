@@ -2,7 +2,7 @@ import { checkCompliance } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
-import { MARKET_READING_SECTION } from './market-reading.js'
+import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
@@ -127,5 +127,31 @@ describe('市場判讀檢查的新增文字（#150）', () => {
   // 蒸餾原文的結論句（降息時點、可能下修、見頂、事後修復）不得帶進來。
   it('不含暗示後續方向的結論句', () => {
     expect(MARKET_READING_SECTION).not.toMatch(/降息框架|可能(?:下修|反彈|見頂|回落|修復)|見頂風險|較慢反映/)
+  })
+})
+
+// 寫讀者正文的 agent 直接讀新聞原文與 analyst 結果，中性用詞與歷史報酬提醒要跟到它們，不只放在 analyst 與 synthesizer。
+describe('中性用詞與歷史報酬提醒的共用行', () => {
+  const READER_FACING = [
+    ['analyst-tier1', ANALYST_TIER1_SYSTEM_PROMPT],
+    ['synthesizer', SYNTHESIZER_SYSTEM_PROMPT],
+    ['narrative-writer', NARRATIVE_WRITER_SYSTEM_PROMPT],
+    ['narrative-writer weekend', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
+    ['podcast-writer', PODCAST_WRITER_SYSTEM_PROMPT],
+  ] as const
+
+  it('兩行本身通過合規檢查', () => {
+    expect(NEUTRAL_TERMS_LINE).toContain('「流動性收緊」')
+    expect(HISTORICAL_RETURN_CAVEAT_LINE).toContain('歷史報酬不代表未來表現')
+    expect(checkCompliance(NEUTRAL_TERMS_LINE)).toBeNull()
+    expect(checkCompliance(HISTORICAL_RETURN_CAVEAT_LINE)).toBeNull()
+  })
+
+  it.each(READER_FACING)('%s 帶入中性用詞行', (_, prompt) => {
+    expect(prompt).toContain(NEUTRAL_TERMS_LINE)
+  })
+
+  it.each(READER_FACING.slice(1))('%s 帶入歷史報酬提醒行', (_, prompt) => {
+    expect(prompt).toContain(HISTORICAL_RETURN_CAVEAT_LINE)
   })
 })

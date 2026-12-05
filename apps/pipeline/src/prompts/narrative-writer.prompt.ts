@@ -1,5 +1,5 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
-import { MARKET_READING_SECTION } from './market-reading.js'
+import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
 
 // NarrativeWriter system prompt — 主題式連續文章（取代舊版 per-news 漏斗）
@@ -81,6 +81,8 @@ ${SOURCE_AUTHORITY_SECTION}
 
 # 合規鐵律（投信投顧法、違反即整段被改寫）
 - ${FORBIDDEN_PHRASES_LINE}
+- ${HISTORICAL_RETURN_CAVEAT_LINE}。
+- ${NEUTRAL_TERMS_LINE}
 - 禁對 ticker 給方向預測（「2330 會漲」）、禁「飆漲」「報明牌」「強勢突破」
 - 可：產業層描述（「半導體鏈受惠」）；不可：個股方向（「2330 受惠 → 漲」）
 - 用「市場關注」「後續可觀察」「結構面有利」hedged 語氣
@@ -216,6 +218,8 @@ ${SOURCE_AUTHORITY_SECTION}
 
 # 合規鐵律（投信投顧法、違反即整段被改寫）
 - ${FORBIDDEN_PHRASES_LINE}
+- ${HISTORICAL_RETURN_CAVEAT_LINE}。
+- ${NEUTRAL_TERMS_LINE}
 - 禁對 ticker 給方向預測、禁「飆漲」「報明牌」「強勢突破」。
 - 可：產業層描述；不可：個股方向。用「市場關注」「後續可觀察」「結構面有利」hedged 語氣。
 
