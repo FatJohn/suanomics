@@ -308,10 +308,38 @@ export function containsTickerDirection(text: string): TickerDirectionMatch {
   return { hit: false }
 }
 
+// ===== Ticker / 公司名 + 走向暗示詞（#217）=====
+
+// 不收「修復」：個股評價修復多是描述基本面，#192 評估後決定放行
+export const PRICE_PATH_TERMS = Object.freeze(['見頂', '見底', '觸頂', '觸底', '築底', '落底', '更大跌幅', '補跌'] as const)
+
+// 只比同一句：「記憶體價格可能已見頂。台積電法說會在週四。」前句是產業走向、後句是個股行程（#192）
+function containsTickerPricePath(text: string): TickerDirectionMatch {
+  const actors = findTerms(text, ACTOR_SUBJECTS)
+  const terms = findTerms(text, PRICE_PATH_TERMS).filter(t => !isAttributed(text, t, actors))
+  const tickers = findTickers(text)
+  const targets = [...tickers, ...findTerms(text, TW_STOCK_NAMES)]
+  for (const term of terms) {
+    for (const target of targets) {
+      const [first, second] = target.start < term.start ? [target, term] : [term, target]
+      const between = text.slice(first.end, second.start)
+      if (second.start - first.end > PROXIMITY || SENTENCE_END.test(between))
+        continue
+      return {
+        hit: true,
+        verb: term.value,
+        snippet: buildSnippet(text, target, term),
+        ...(tickers.includes(target) ? { ticker: target.value } : { company: target.value }),
+      }
+    }
+  }
+  return { hit: false }
+}
+
 // ===== Unified L3 compliance gate =====
 
 export interface ComplianceViolation {
-  violation: 'forbidden' | 'ticker-direction'
+  violation: 'forbidden' | 'ticker-direction' | 'ticker-price-path'
   matched: string
 }
 
@@ -324,5 +352,8 @@ export function checkCompliance(text: string): ComplianceViolation | null {
     const matched = t.snippet ?? `${t.ticker ?? t.company ?? ''} ${t.verb ?? ''}`.trim()
     return { violation: 'ticker-direction', matched }
   }
+  const pp = containsTickerPricePath(text)
+  if (pp.hit)
+    return { violation: 'ticker-price-path', matched: pp.snippet ?? '' }
   return null
 }

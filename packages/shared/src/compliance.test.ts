@@ -357,3 +357,27 @@ describe('checkCompliance', () => {
     expect(checkCompliance('散戶可加碼台積電')).not.toBeNull()
   })
 })
+
+// #217：個股＋走向暗示詞。產業層級、「修復」、跨句與第三方歸因刻意放行（#192）
+describe('checkCompliance ticker + price-path terms (#217)', () => {
+  it.each([
+    '台積電股價仍在上漲時也可能已有見頂風險。',
+    '2330 在法說會後可能已經築底。',
+  ])('blocks %s', (text) => {
+    expect(checkCompliance(text)?.violation).toBe('ticker-price-path')
+  })
+
+  it.each([
+    '記憶體價格仍在上漲時也可能已有見頂風險。',
+    '台積電評價有望修復。',
+    '記憶體價格可能已見頂。台積電法說會在週四。',
+    '外資認為台積電已經築底。',
+    '外資認為台積電已經加碼。',
+  ])('allows %s', (text) => {
+    expect(checkCompliance(text)).toBeNull()
+  })
+
+  it('keeps the cross-sentence direction-verb match unchanged', () => {
+    expect(checkCompliance('半導體族群加碼。台積電法說會在週四。')).not.toBeNull()
+  })
+})

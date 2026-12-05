@@ -303,6 +303,12 @@ describe('callSynthesizer compliance gate with real rules (#78)', () => {
   it('does not retry clean output', async () => {
     expect(await attemptsFor({ ...validSynth, summary: '外資今日加碼台積電' })).toBe(1)
   })
+
+  // #217：走向詞命中時，重試回饋要告訴 LLM 是價格走向的問題，不只講買賣與多空
+  it('mentions price direction in the retry feedback for a ticker + price-path hit', async () => {
+    expect(await attemptsFor({ ...validSynth, summary: '台積電可能已經築底。' })).toBe(2)
+    expect(vi.mocked(wrapper.callAgent).mock.calls[1]?.[1]?.userContent).toContain('價格走向')
+  })
 })
 
 describe('sanitizeSynthesizerOutput', () => {
