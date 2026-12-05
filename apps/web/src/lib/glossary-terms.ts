@@ -21,6 +21,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { id: 'net-position', term: '淨部位', aliases: ['淨空'], definition: '期貨多單口數減去空單口數。數字為負叫淨空，代表空單較多，可能是預期下跌，也可能是替手上的股票避險。' },
   { id: 'yoy', term: '年增率', aliases: [], definition: '和去年同一期間相比的變化幅度。和去年同期比可以排除季節因素，例如春節月份的消費高峰。' },
   { id: 'fed-funds', term: '有效聯邦資金利率', aliases: ['Fed funds 利率', 'Fed funds利率', 'Fed funds', '聯邦基金利率'], definition: '美國銀行間隔夜拆款的實際成交利率。聯準會（Fed）設定的是目標區間，升息、降息就是調整這個區間，有效利率通常落在區間內。' },
+  { id: 'fed-target-range', term: '聯邦資金利率目標區間', aliases: ['目標區間'], excludes: ['通膨目標區間'], definition: '聯準會（Fed）設定的政策利率區間，有上限與下限，升息、降息就是調整這個區間。有效聯邦資金利率是銀行實際拆款的利率，通常落在區間內。' },
   { id: 'investor-conference', term: '法說會', aliases: [], definition: '法人說明會，上市櫃公司向投資機構說明營運成果與展望的會議，多在財報公布前後舉行。' },
   { id: 'treasury', term: '美債', aliases: [], definition: '美國財政部發行的公債，被視為全球最安全的資產之一。美債殖利率是各國利率與資金成本的參考。' },
   { id: 'percentage-point', term: '百分點', aliases: ['個百分點'], definition: '兩個百分比之間的差。利率從 2% 升到 2.5%，是上升 0.5 個百分點，不是上升 0.5%。' },

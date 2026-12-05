@@ -67,4 +67,22 @@ describe('glossary 詞庫', () => {
   it.each(['Fed funds 利率3.88%', 'Fed funds 維持不變', '聯邦基金利率走高', '有效聯邦資金利率（月平均）'])('「%s」仍連到同一個詞條', (text) => {
     expect(findTerms(text, GLOSSARY, new Set()).find(s => s.entry)?.entry?.id).toBe('fed-funds')
   })
+
+  // #210：快照的目標區間上下限兩行（#174）與 brief 裡單寫的「目標區間」都要能點開詞條。
+  it.each(['聯邦資金利率目標區間上限：4%', '聯邦資金利率目標區間下限：3.75%', 'Fed 維持目標區間不變'])('「%s」連到目標區間詞條', (text) => {
+    expect(findTerms(text, GLOSSARY, new Set()).find(s => s.entry)?.entry?.id).toBe('fed-target-range')
+  })
+
+  it('目標區間詞條寫明是 Fed 設定的上下限，並和有效利率分開', () => {
+    const definition = GLOSSARY.find(e => e.id === 'fed-target-range')?.definition ?? ''
+    expect(definition).toContain('Fed')
+    expect(definition).toContain('上限')
+    expect(definition).toContain('下限')
+    expect(definition).toContain('有效聯邦資金利率')
+  })
+
+  // 別國央行的通膨目標區間不是 Fed 的政策利率區間，不能連到這個詞條。
+  it('通膨目標區間不連到目標區間詞條', () => {
+    expect(findTerms('央行的通膨目標區間', GLOSSARY, new Set()).some(s => s.entry?.id === 'fed-target-range')).toBe(false)
+  })
 })
