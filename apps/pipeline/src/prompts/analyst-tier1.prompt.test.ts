@@ -79,11 +79,21 @@ describe('yt-finance-live 2026-12-05 frames and neutral terms', () => {
   })
 
   it('tells the 歷史報酬 frame not to treat the sample as a basis for later moves', () => {
-    expect(frameBlock('恐慌指數急跌後的「歷史報酬樣本可比性」檢查')).toContain('不當成後續走勢的依據')
+    const block = frameBlock('恐慌指數急跌後的「歷史報酬樣本可比性」檢查')
+    expect(block).toContain('不當成後續走勢的依據')
+    expect(block).toContain('同一句寫明歷史報酬不代表未來表現')
   })
 
   it('does not describe foreign selling as 提款', () => {
-    expect(frameBlock('外資買賣超的「20 日累計與日均」拆解')).not.toContain('提款')
+    const block = frameBlock('外資買賣超的「20 日累計與日均」拆解')
+    expect(block).not.toBe('')
+    expect(block).not.toContain('提款')
+  })
+
+  it('does not presume 投信 and 自營商 are net buyers', () => {
+    const block = frameBlock('外資買賣超的「20 日累計與日均」拆解')
+    expect(block).toContain('各自的買賣超方向與金額')
+    expect(block).not.toContain('同期的買超金額')
   })
 
   it('lists the neutral term replacements in 用詞與可讀性', () => {

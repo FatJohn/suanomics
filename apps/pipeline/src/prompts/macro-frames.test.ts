@@ -83,6 +83,9 @@ describe('macro frames data integrity', () => {
     for (const cue of ['應賣申請的倍數', '準備金利率', '逆回購'])
       expect(questions, cue).toContain(cue)
     expect(questions.match(/素材有/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
+    // 附買回與逆回購方向相反，題目要寫明哪個注入、哪個回收，不合成一句「吸收緊張」。
+    expect(questions).toContain('常備附買回（央行注入資金）')
+    expect(questions).toContain('隔夜逆回購（央行回收資金）')
     expect(frame?.snapshotRefs).toEqual(['us-m2-yoy', 'us-fed-funds'])
   })
 })
