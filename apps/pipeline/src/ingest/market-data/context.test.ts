@@ -488,3 +488,48 @@ describe('resolveCalendarCoverage', () => {
     expect(covered.state).toBe('covered')
   })
 })
+
+describe('loadMarketContext 缺基期註記', () => {
+  const base = {
+    getLatest: vi.fn(async (seriesId: string) => seriesId === 'us-cpi-yoy'
+      ? [{ date: '2026-09-01', value: 3.72 }, { date: '2026-08-01', value: 3.5 }]
+      : []),
+    getOfficialAnnouncements: async () => [],
+    readCalendarFile: vi.fn(async () => JSON.stringify({ events: [] })),
+    fetchExDividend: async () => [],
+    fetchInvestorConference: async () => [],
+    now: new Date('2026-11-30T22:00:00Z'),
+    reportDate: '2026-12-01',
+  }
+
+  it('只對 yoy 序列查缺基期，查詢範圍是最新點之後到報告日', async () => {
+    const getGaps = vi.fn(async (seriesId: string) => seriesId === 'us-cpi-yoy'
+      ? [{ date: '2026-10-01', baseMonth: '2025-10', reason: 'missing-base' as const }]
+      : [])
+    const ctx = await loadMarketContext({ ...base, getGaps })
+    expect(ctx.snapshotBlock).toContain('；2026-10 因 2025-10 無資料、無法計算年增率')
+    expect(getGaps).toHaveBeenCalledWith('us-cpi-yoy', '2026-09-01', '2026-12-01')
+    const queried = getGaps.mock.calls.map(c => c[0])
+    expect(queried).not.toContain('us-unemployment')
+    expect(queried).toEqual(SERIES_SPECS.filter(s => s.transform === 'yoy').map(s => s.seriesId))
+  })
+
+  it('seriesAsOf 覆寫時查詢上界仍是報告日，重跑看得到同一則註記', async () => {
+    const getGaps = vi.fn(async (seriesId: string, _after: string | null, upTo: string) =>
+      seriesId === 'us-cpi-yoy' && upTo >= '2026-10-01'
+        ? [{ date: '2026-10-01', baseMonth: '2025-10', reason: 'missing-base' as const }]
+        : [])
+    const ctx = await loadMarketContext({ ...base, getGaps, seriesAsOf: { 'us-cpi-yoy': '2026-09-01' } })
+    expect(getGaps).toHaveBeenCalledWith('us-cpi-yoy', '2026-09-01', '2026-12-01')
+    expect(ctx.snapshotBlock).toContain('；2026-10 因 2025-10 無資料、無法計算年增率')
+  })
+
+  it('查缺基期失敗時快照照常產出、只是沒有註記', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const ctx = await loadMarketContext({ ...base, getGaps: vi.fn(async () => {
+      throw new Error('no table')
+    }) })
+    warn.mockRestore()
+    expect(ctx.snapshotBlock).toContain('- CPI 年增率：3.72%（2026-09、落後 1 個月、前月 3.5%、較前月 +0.22 個百分點）\n')
+  })
+})

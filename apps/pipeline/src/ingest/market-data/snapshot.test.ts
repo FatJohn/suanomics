@@ -824,3 +824,29 @@ describe('selectSeriesAnchors', () => {
     expect(selectCitableSeries(LATEST, NOW, '2026-06-12').map(c => c.asOf)).toEqual(['2026-06-11', '2026-06-11'])
   })
 })
+
+describe('年增率缺基期註記', () => {
+  const reportDate = '2026-12-01'
+  const now = new Date('2026-11-30T22:00:00Z')
+  const cpiPoints = [{ date: '2026-09-01', value: 3.72 }, { date: '2026-08-01', value: 3.5 }]
+  const gap = { date: '2026-10-01', baseMonth: '2025-10', reason: 'missing-base' as const }
+
+  it('年增率行註明被略過的月份與原因（CPI）', () => {
+    const block = buildSnapshotBlock([{ spec: spec('us-cpi-yoy'), points: cpiPoints, gaps: [gap] }], now, reportDate)
+    expect(block).toContain('- CPI 年增率：3.72%（2026-09、落後 1 個月、前月 3.5%、較前月 +0.22 個百分點）；2026-10 因 2025-10 無資料、無法計算年增率')
+  })
+
+  it('最新點已涵蓋該月時不註記', () => {
+    const block = buildSnapshotBlock([{
+      spec: spec('us-cpi-yoy'),
+      points: [{ date: '2026-10-01', value: 3.8 }, ...cpiPoints],
+      gaps: [gap],
+    }], now, reportDate)
+    expect(block).not.toContain('無法計算年增率')
+  })
+
+  it('該月在報告日還不該有資料時不註記', () => {
+    const block = buildSnapshotBlock([{ spec: spec('us-cpi-yoy'), points: cpiPoints, gaps: [gap] }], new Date('2026-11-10T00:00:00Z'), '2026-11-10')
+    expect(block).not.toContain('無法計算年增率')
+  })
+})

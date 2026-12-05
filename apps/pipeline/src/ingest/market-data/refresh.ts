@@ -1,12 +1,12 @@
 import type { SeriesSpec } from './series-config.js'
-import type { RawPoint } from './transform.js'
-import { getLatestPoints, upsertMarketDataPoints } from '../../db/repos/market-data-repo.js'
+import type { RawPoint, YoySkip } from './transform.js'
+import { getLatestPoints, upsertMarketDataGaps, upsertMarketDataPoints } from '../../db/repos/market-data-repo.js'
 import { fetchFredObservations } from './fred-client.js'
 import { fetchNasdaqSeries } from './nasdaq-client.js'
 import { SERIES_SPECS } from './series-config.js'
 import { fetchTaifexSeries } from './taifex-client.js'
 import { fetchTpexSeries } from './tpex-client.js'
-import { applySpread, applyTransform } from './transform.js'
+import { applySpread, applyTransform, transformYoy } from './transform.js'
 import { createTwseSeriesFetcher } from './twse-client.js'
 
 export interface RefreshDeps {
@@ -17,6 +17,7 @@ export interface RefreshDeps {
   fetchNasdaqSeries?: (spec: SeriesSpec) => Promise<RawPoint[]>
   fetchTpexSeries?: (spec: SeriesSpec) => Promise<RawPoint[]>
   upsert?: typeof upsertMarketDataPoints
+  upsertGaps?: typeof upsertMarketDataGaps
   getLatest?: typeof getLatestPoints
 }
 
@@ -40,6 +41,7 @@ export async function refreshMarketData(deps: RefreshDeps): Promise<RefreshResul
   const fetchNasdaq = deps.fetchNasdaqSeries ?? fetchNasdaqSeries
   const fetchTpex = deps.fetchTpexSeries ?? fetchTpexSeries
   const upsert = deps.upsert ?? upsertMarketDataPoints
+  const upsertGaps = deps.upsertGaps ?? upsertMarketDataGaps
   const getLatest = deps.getLatest ?? getLatestPoints
 
   const direct = SERIES_SPECS.filter(s => s.transform !== 'spread')
@@ -52,8 +54,11 @@ export async function refreshMarketData(deps: RefreshDeps): Promise<RefreshResul
   for (const spec of direct) {
     try {
       const raw = await fetchOneRaw(spec, { fredApiKey: deps.fredApiKey, fetchFred, fetchTwse, fetchTaifex, fetchNasdaq, fetchTpex })
-      const points = applyTransform(spec.transform as DirectTransform, raw)
+      const { points, skipped } = spec.transform === 'yoy'
+        ? transformYoy(raw)
+        : { points: applyTransform(spec.transform as DirectTransform, raw), skipped: [] }
       pointsUpserted += await upsert(points.map(p => ({ seriesId: spec.seriesId, date: p.date, value: p.value })))
+      await recordGaps(spec.seriesId, skipped, upsertGaps)
     }
     catch (err) {
       failures.push(spec.seriesId)
@@ -79,6 +84,18 @@ export async function refreshMarketData(deps: RefreshDeps): Promise<RefreshResul
   }
 
   return { seriesProcessed: SERIES_SPECS.length, pointsUpserted, failures }
+}
+
+// 缺基期原因只是快照的註記，寫不進去（例如 production 還沒套 migration）不該讓序列本身算失敗。
+async function recordGaps(seriesId: string, skipped: YoySkip[], upsertGaps: typeof upsertMarketDataGaps): Promise<void> {
+  if (skipped.length === 0)
+    return
+  try {
+    await upsertGaps(skipped.map(s => ({ seriesId, ...s })))
+  }
+  catch (err) {
+    console.warn(`[refreshMarketData] ${seriesId} gap record failed:`, errMessage(err))
+  }
 }
 
 interface FetchCtx {
