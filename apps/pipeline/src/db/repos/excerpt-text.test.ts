@@ -17,6 +17,20 @@ describe('excerptToPlainText', () => {
       .toBe('José Šefçoviç Müller FedNow® 5×3 &bogus;')
   })
 
+  it('不認得的 entity 原樣保留，不會撞到物件原型上的名稱', () => {
+    expect(excerptToPlainText('<p>&constructor; &toString; &xconstructor; &#xD800;</p>'))
+      .toBe('&constructor; &toString; &xconstructor; &#xD800;')
+  })
+
+  it('表格儲存格與定義清單項目之間換行', () => {
+    expect(excerptToPlainText('<table><tr><td>a</td><td>b</td></tr></table><dl><dt>c</dt><dd>d</dd></dl>'))
+      .toBe('a\nb\nc\nd')
+  })
+
+  it('摘要被截斷在標籤中間時丟掉殘片', () => {
+    expect(excerptToPlainText('<p>Rates held.</p><a href="https://x')).toBe('Rates held.')
+  })
+
   it('script、style 與註解整段丟掉', () => {
     expect(excerptToPlainText('<style>p{color:red}</style><!-- note --><p>正文</p><script>alert(1)</script>'))
       .toBe('正文')
