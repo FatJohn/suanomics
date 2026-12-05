@@ -67,4 +67,25 @@ describe('glossary 詞庫', () => {
   it.each(['Fed funds 利率3.88%', 'Fed funds 維持不變', '聯邦基金利率走高', '有效聯邦資金利率（月平均）'])('「%s」仍連到同一個詞條', (text) => {
     expect(findTerms(text, GLOSSARY, new Set()).find(s => s.entry)?.entry?.id).toBe('fed-funds')
   })
+
+  // #210：快照的目標區間上下限兩行（#174）與新聞常見的「聯邦基金利率目標區間」都要連到目標區間詞條，
+  // 後者不能被拆成「聯邦基金利率」（有效利率）加另一個詞條。
+  it.each(['聯邦資金利率目標區間上限：4%', '聯邦資金利率目標區間下限：3.75%', '聯邦基金利率目標區間維持在3.75%至4%', '聯邦基金利率區間不變'])('「%s」整段連到目標區間詞條', (text) => {
+    const linked = findTerms(text, GLOSSARY, new Set()).filter(s => s.entry)
+    expect(linked.map(s => s.entry?.id)).toEqual(['fed-target-range'])
+  })
+
+  it('目標區間詞條寫明是 Fed 設定的上下限，並和有效利率分開', () => {
+    const definition = GLOSSARY.find(e => e.id === 'fed-target-range')?.definition ?? ''
+    expect(definition).toContain('Fed')
+    expect(definition).toContain('上限')
+    expect(definition).toContain('下限')
+    expect(definition).toContain('有效聯邦資金利率')
+  })
+
+  // 中文沒有詞邊界：單寫的「目標區間」也出現在通膨、匯率、殖利率曲線、公司財測，連過去會把它說成 Fed 的政策利率區間；
+  // 同頁每個詞條只標第一次，誤標還會讓後面真正的 Fed 目標區間沒有連結。
+  it.each(['央行的通膨目標區間', '日銀殖利率曲線目標區間', '新台幣匯率目標區間', '毛利率目標區間', '物價目標區間', 'Fed 維持目標區間不變'])('「%s」不連到目標區間詞條', (text) => {
+    expect(findTerms(text, GLOSSARY, new Set()).some(s => s.entry?.id === 'fed-target-range')).toBe(false)
+  })
 })
