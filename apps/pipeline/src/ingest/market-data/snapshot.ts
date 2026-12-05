@@ -2,6 +2,7 @@ import type { SeriesAnchor, SeriesFreshness } from '@suanomics/shared'
 import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { SeriesSection, SeriesSpec } from './series-config.js'
 import { buildCrossMarketSignals, classifyFreshness, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
+import { findLastChange } from './last-change.js'
 import { SERIES_SPECS } from './series-config.js'
 
 export interface SeriesLatest {
@@ -276,6 +277,17 @@ export function resolveSeriesRenderState(
 // selectSeriesAnchors 要的是 block 真的印出來的點，兩邊共用這裡才不會漂移。
 function resolvePrev(item: SeriesLatest, latest: { date: string, value: number }): { point: { date: string, value: number } | undefined, text: string } {
   const { spec, points } = item
+  if (spec.prevBasis === 'last-change') {
+    const change = findLastChange(points, v => displayValueOf(v, spec))
+    if (change?.kind !== 'changed')
+      return { point: undefined, text: change ? `、資料起日 ${change.since} 以來未調整` : '' }
+    const d = latest.value - change.before.value
+    const abs = trimTrailingZeros(Math.abs(d).toFixed(2))
+    return {
+      point: change.before,
+      text: `、調整前 ${formatSeriesValue(change.before.value, spec)}、${change.changedOn} 起${d > 0 ? '調升' : '調降'} ${abs} 個百分點`,
+    }
+  }
   const prev = points[1]
   if (!prev)
     return { point: undefined, text: '' }
