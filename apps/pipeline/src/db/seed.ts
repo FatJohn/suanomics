@@ -14,6 +14,8 @@ export interface SeedEntry {
   content: 'full' | 'feed-excerpt' | 'title-only'
   // 沒有 RSS 的來源，`rssUrl` 放列表頁網址，由這一格指定解析方式（`ingest/news/feed-parse.ts`）。
   feedFormat?: 'treasury-press-list'
+  // feed 混有非新聞頁時，只收網址含這段字串的項目（`ingest/news/feed-parse.ts`）。
+  entryUrlIncludes?: string
 }
 
 // 每一筆的 feed、條款連結與允許用法記在 docs/sources.md，新增來源要先改那份（seed-sources.test.ts 守）。
@@ -40,7 +42,8 @@ export const SEED: readonly SeedEntry[] = [
   { slug: 'fed-press', displayName: '聯準會新聞稿', rssUrl: 'https://www.federalreserve.gov/feeds/press_all.xml', isActive: true, category: 'macro', content: 'full' },
   { slug: 'whitehouse-news', displayName: '白宮新聞', rssUrl: 'https://www.whitehouse.gov/news/feed/', isActive: true, category: 'macro', content: 'full' },
   { slug: 'treasury-press', displayName: '美國財政部新聞稿', rssUrl: 'https://home.treasury.gov/news/press-releases', isActive: true, category: 'macro', content: 'full', feedFormat: 'treasury-press-list' },
-  { slug: 'ustr-press', displayName: '美國貿易代表署新聞稿', rssUrl: 'https://ustr.gov/rss.xml', isActive: true, category: 'macro', content: 'full' },
+  // feed 也發國家概況頁（`/countries-regions/`），pubDate 是更新日，會被當成當天新聞。
+  { slug: 'ustr-press', displayName: '美國貿易代表署新聞稿', rssUrl: 'https://ustr.gov/rss.xml', isActive: true, category: 'macro', content: 'full', entryUrlIncludes: '/press-releases/' },
   // robots 宣告 crawl-delay 5 秒，併發抓文章頁會違反，所以只用 feed。
   { slug: 'state-press', displayName: '美國國務院新聞稿', rssUrl: 'https://www.state.gov/rss-feed/press-releases/feed/', isActive: true, category: 'macro', content: 'feed-excerpt' },
   // robots 宣告 Request-rate 1/60，同上。
