@@ -357,3 +357,44 @@ describe('checkCompliance', () => {
     expect(checkCompliance('散戶可加碼台積電')).not.toBeNull()
   })
 })
+
+// #217：個股＋走向暗示詞。產業層級、「修復」、跨句與第三方歸因刻意放行（#192）
+describe('checkCompliance ticker + price-path terms (#217)', () => {
+  it.each([
+    '台積電股價仍在上漲時也可能已有見頂風險。',
+    '2330 在法說會後可能已經築底。',
+  ])('blocks %s', (text) => {
+    expect(checkCompliance(text)?.violation).toBe('ticker-price-path')
+  })
+
+  it.each([
+    '記憶體價格仍在上漲時也可能已有見頂風險。',
+    '台積電評價有望修復。',
+    '記憶體價格可能已見頂。台積電法說會在週四。',
+    '外資認為台積電已經築底。',
+    '外資認為台積電已經加碼。',
+  ])('allows %s', (text) => {
+    expect(checkCompliance(text)).toBeNull()
+  })
+
+  // 價位、點位、年份與季度不是股號（code review）
+  it.each([
+    '金價漲到 2400 美元後可能已見頂。',
+    '加權指數跌破 22000 關卡後可能築底。',
+    '加權指數跌破 22000 點後可能已築底。',
+    '記憶體價格 2026 年可能見底。',
+    '費半指數跌破 4500 後可能已見底。',
+    'DRAM 合約價 2025Q4 可能已落底。',
+    '台積電 AI 訂單需求深不見底。',
+  ])('allows non-ticker numbers and idioms: %s', (text) => {
+    expect(checkCompliance(text)).toBeNull()
+  })
+
+  it('still blocks a bare ticker at the start of a sentence', () => {
+    expect(checkCompliance('2330 股價可能已經見頂。')?.violation).toBe('ticker-price-path')
+  })
+
+  it('keeps the cross-sentence direction-verb match unchanged', () => {
+    expect(checkCompliance('半導體族群加碼。台積電法說會在週四。')).not.toBeNull()
+  })
+})

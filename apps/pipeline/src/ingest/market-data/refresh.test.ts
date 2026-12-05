@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LAST_CHANGE_LOOKBACK } from './last-change.js'
 import { refreshMarketData } from './refresh.js'
 
 // 實測教訓：加新 source 卻沒補既有測試的 fetcher mock，deps 會 fall-through 到真實
@@ -31,6 +32,27 @@ describe('refreshMarketData', () => {
     expect(r.seriesProcessed).toBeGreaterThan(0)
     // 失敗的 fred 序列不擋其他：twse 仍被呼叫
     expect(deps.fetchTwseSeries).toHaveBeenCalled()
+  })
+
+  // #209：refresh 每次只抓最近 10 筆時，DB 從序列接上那天起才有資料，找不到更早的調整；
+  // 前值基準是上次調整的序列要抓到跟快照往回找的範圍一樣深。
+  it('前值基準是上次調整的 FRED 序列抓到快照回看的深度，其他 daily 照舊 10 筆', async () => {
+    const fetchFred = vi.fn(async (_: { fredId: string, limit: number }) => [])
+    await refreshMarketData({
+      fredApiKey: 'k',
+      fetchFred,
+      fetchTwseSeries: vi.fn(async () => []),
+      fetchTaifexSeries: vi.fn(async () => []),
+      fetchNasdaqSeries: vi.fn(async () => []),
+      fetchTpexSeries: vi.fn(async () => []),
+      upsert: vi.fn(async () => 0),
+      getLatest: vi.fn(async () => []),
+    })
+    const limitOf = (fredId: string) => fetchFred.mock.calls.find(([p]) => p.fredId === fredId)?.[0].limit
+    expect(limitOf('DFEDTARU')).toBe(LAST_CHANGE_LOOKBACK)
+    expect(limitOf('DFEDTARL')).toBe(LAST_CHANGE_LOOKBACK)
+    expect(limitOf('DGS10')).toBe(10)
+    expect(limitOf('CPIAUCSL')).toBe(15)
   })
 
   it('skips FRED series entirely without api key', async () => {

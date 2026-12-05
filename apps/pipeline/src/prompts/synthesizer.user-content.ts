@@ -1,3 +1,5 @@
+import { PRICE_PATH_TERMS } from '@suanomics/shared'
+
 // synthesizer agent（`apps/pipeline/src/agents/synthesizer.ts`）送給 LLM 的 user content 文字，
 // 以及 compliance 違規重試時附加的 feedback 文字。放這裡是為了跟 system prompt 一樣，
 // 換語言／市場時能整份替換，不必進 runner 邏輯裡挖字面值。
@@ -11,5 +13,6 @@ export const SYNTHESIZER_USER_TEXT = {
   continuityHeading: '# 延續追蹤線（標題參考）',
   continuityNote: '若此主線壓倒性主導今日、headline 可帶跨日訊號（例「能源通膨追蹤：…」）；否則維持 stateless、勿硬連、勿為連而連。',
   complianceRetryFeedback: (violationType: string) =>
-    `\n# 你上次輸出違反合規鐵線（類型: ${violationType}）\n請重寫整段、不要修補、避免任何個股 + 方向性買賣或多空組合、避免投信投顧法 44 條禁用詞、改用中性財經分析語言。`,
+    `\n# 你上次輸出違反合規鐵線（類型: ${violationType}）\n請重寫整段、不要修補、避免任何個股 + 方向性買賣或多空組合、避免投信投顧法 44 條禁用詞、改用中性財經分析語言。${
+      violationType === 'ticker-price-path' ? `同一句提到個股時，不寫暗示價格走向的詞：${PRICE_PATH_TERMS.join('、')}。` : ''}`,
 }

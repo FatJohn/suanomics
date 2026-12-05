@@ -213,6 +213,39 @@ describe('buildSnapshotBlock', () => {
     expect(text.indexOf('聯邦資金利率目標區間上限')).toBeLessThan(text.indexOf('聯邦資金利率目標區間下限'))
   })
 
+  // #209：目標區間每天都有值，前值取前一曆日幾乎永遠持平；改成和上次調整前的區間比。
+  // 只印資料日一個日期：prompt 規則把括號裡的日期讀成區間生效日，多一個日期就會被誤讀。
+  it('目標區間的前值是上次調整前的值，並標出調整方向', () => {
+    const text = buildSnapshotBlock([
+      { spec: spec('us-fed-target-upper'), points: [
+        { date: '2026-06-11', value: 4 },
+        { date: '2026-06-10', value: 4 },
+        { date: '2026-03-19', value: 4 },
+        { date: '2026-03-18', value: 4.25 },
+      ] },
+      { spec: spec('us-fed-target-lower'), points: [
+        { date: '2026-06-11', value: 4 },
+        { date: '2026-01-29', value: 4 },
+        { date: '2026-01-28', value: 3.75 },
+      ] },
+    ], NOW, REPORT_DATE) ?? ''
+    expect(text).toContain('- 聯邦資金利率目標區間上限：4%（2026-06-11、調整前 4.25%、調降 0.25 個百分點）')
+    expect(text).toContain('- 聯邦資金利率目標區間下限：4%（2026-06-11、調整前 3.75%、調升 0.25 個百分點）')
+  })
+
+  it('目標區間在資料範圍內沒有調整時寫明未調整，不寫持平', () => {
+    const text = buildSnapshotBlock([
+      { spec: spec('us-fed-target-upper'), points: [
+        { date: '2026-06-11', value: 4 },
+        { date: '2026-06-10', value: 4 },
+        { date: '2026-05-20', value: 4 },
+      ] },
+    ], NOW, REPORT_DATE) ?? ''
+    expect(text).toContain('- 聯邦資金利率目標區間上限：4%（2026-06-11、資料範圍內未調整）')
+    expect(text).not.toContain('持平')
+    expect(text).not.toContain('前值')
+  })
+
   // 4 條 CPI 成分序列在美國總經區 render 出 % 格式 + yoy 前月 delta
   it('renders CPI component series under 美國總經', () => {
     const out = buildSnapshotBlock([
@@ -818,6 +851,25 @@ describe('selectSeriesAnchors', () => {
     const stale: SeriesLatest[] = [{ spec: spec('us-10y-yield'), points: [{ date: '2026-05-01', value: 4.1 }] }]
     expect(selectSeriesAnchors(stale, NOW, '2026-06-12')).toEqual([])
     expect(selectCitableSeries(stale, NOW, '2026-06-12')).toEqual([])
+  })
+
+  // #209：目標區間印的是調整前的點，不是前一曆日；anchor 要跟 block 印的一致。
+  it('目標區間的前值 anchor 是調整前的點，沒有調整就只有最新點', () => {
+    const changed: SeriesLatest[] = [{ spec: spec('us-fed-target-upper'), points: [
+      { date: '2026-06-11', value: 4 },
+      { date: '2026-06-10', value: 4 },
+      { date: '2026-03-19', value: 4 },
+      { date: '2026-03-18', value: 4.25 },
+    ] }]
+    expect(selectSeriesAnchors(changed, NOW, '2026-06-12').map(a => [a.asOf, a.value])).toEqual([
+      ['2026-06-11', 4],
+      ['2026-03-18', 4.25],
+    ])
+    const unchanged: SeriesLatest[] = [{ spec: spec('us-fed-target-upper'), points: [
+      { date: '2026-06-11', value: 4 },
+      { date: '2026-06-10', value: 4 },
+    ] }]
+    expect(selectSeriesAnchors(unchanged, NOW, '2026-06-12').map(a => a.asOf)).toEqual(['2026-06-11'])
   })
 
   it('never leaks the previous point into the prompt list', () => {

@@ -1,5 +1,5 @@
 import type { LlmCallRecord } from './call-agent.js'
-import { checkCompliance } from '@suanomics/shared'
+import { checkCompliance, PRICE_PATH_TERMS } from '@suanomics/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as wrapper from './call-agent.js'
 import { buildMarketCloseFraming } from './market-close-framing.js'
@@ -302,6 +302,16 @@ describe('callSynthesizer compliance gate with real rules (#78)', () => {
 
   it('does not retry clean output', async () => {
     expect(await attemptsFor({ ...validSynth, summary: '外資今日加碼台積電' })).toBe(1)
+  })
+
+  // #217：走向詞命中時，重試回饋要告訴 LLM 是價格走向的問題，不只講買賣與多空
+  it('mentions price direction in the retry feedback for a ticker + price-path hit', async () => {
+    expect(await attemptsFor({ ...validSynth, summary: '台積電可能已經築底。' })).toBe(2)
+    const feedback = vi.mocked(wrapper.callAgent).mock.calls[1]?.[1]?.userContent ?? ''
+    expect(feedback).toContain('價格走向')
+    // 列完整清單：只舉部分詞時，重寫可能換成清單裡的另一個詞再被擋
+    for (const term of PRICE_PATH_TERMS)
+      expect(feedback).toContain(term)
   })
 })
 

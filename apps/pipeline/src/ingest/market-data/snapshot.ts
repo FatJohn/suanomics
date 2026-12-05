@@ -2,6 +2,7 @@ import type { SeriesAnchor, SeriesFreshness } from '@suanomics/shared'
 import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { SeriesSection, SeriesSpec } from './series-config.js'
 import { buildCrossMarketSignals, classifyFreshness, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
+import { findLastChange } from './last-change.js'
 import { SERIES_SPECS } from './series-config.js'
 
 export interface SeriesLatest {
@@ -272,25 +273,44 @@ export function resolveSeriesRenderState(
   return { state: 'shown', latest, freshness }
 }
 
-function renderRow(item: SeriesLatest, now: Date, reportDate: string): string {
+// 括號裡跟前期比較的那一段（含前導頓號），以及那一段印出的前期點。
+// selectSeriesAnchors 要的是 block 真的印出來的點，兩邊共用這裡才不會漂移。
+function resolvePrev(item: SeriesLatest, latest: { date: string, value: number }): { point: { date: string, value: number } | undefined, text: string } {
   const { spec, points } = item
+  if (spec.prevBasis === 'last-change') {
+    const change = findLastChange(points, v => displayValueOf(v, spec))
+    if (change?.kind !== 'changed')
+      return { point: undefined, text: change ? '、資料範圍內未調整' : '' }
+    const d = latest.value - change.before.value
+    const abs = trimTrailingZeros(Math.abs(d).toFixed(2))
+    return {
+      point: change.before,
+      // 不印調整日：prompt 把括號裡的日期讀成區間生效日，括號裡只能有資料日一個日期。
+      text: `、調整前 ${formatSeriesValue(change.before.value, spec)}、${d > 0 ? '調升' : '調降'} ${abs} 個百分點`,
+    }
+  }
+  const prev = points[1]
+  if (!prev)
+    return { point: undefined, text: '' }
+  // monthly 前期講「前月」、daily 講「前值」。
+  const prevWord = spec.frequency === 'monthly' ? '前月' : '前值'
+  const delta = formatDelta(spec, latest.value, prev.value, prevWord)
+  return { point: prev, text: `、${prevWord} ${formatSeriesValue(prev.value, spec)}${delta ? `、${delta}` : ''}` }
+}
+
+function renderRow(item: SeriesLatest, now: Date, reportDate: string): string {
+  const { spec } = item
   const resolved = resolveSeriesRenderState(item, now, reportDate, { warnOnDegrade: true })
   if (resolved.state === 'suppressed')
     return `- ${spec.displayName}：${resolved.text}`
   const { latest, freshness } = resolved
-
-  const prev = points[1]
-  // monthly 前期講「前月」、daily 講「前值」。
-  const prevWord = spec.frequency === 'monthly' ? '前月' : '前值'
-  const delta = prev ? formatDelta(spec, latest.value, prev.value, prevWord) : null
-  const prevPart = prev ? `、${prevWord} ${formatSeriesValue(prev.value, spec)}` : ''
-  const deltaPart = delta ? `、${delta}` : ''
+  const prevPart = resolvePrev(item, latest).text
   // 落後標注緊接在日期之後：讓 LLM 在讀到數字的當下就知道它不是最新一期，
   // 而不是把「這是昨夜收盤」的錯誤前提寫進 thesis（靜默沿用 T-1 就是這樣發生的）。
   const lagPart = freshness.state === 'lagging' && freshness.lagCycles != null
     ? `、${formatLagLabel(spec.freshness, freshness.lagCycles)}`
     : ''
-  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}${deltaPart}）${gapNote(item, latest.date, freshness)}`
+  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}）${gapNote(item, latest.date, freshness)}`
 }
 
 // 只註記「報告日此刻應該要有、卻因缺基期而沒有」的月份：比最新點新、且不晚於期望資料日。
@@ -358,7 +378,7 @@ export function selectSeriesAnchors(latest: SeriesLatest[], now: Date, reportDat
     if (resolved.state !== 'shown')
       continue
     // block 實際印出來的就是這兩個點（前值缺就只有一個）。
-    const points = [resolved.latest, item.points[1]].filter(p => p != null)
+    const points = [resolved.latest, resolvePrev(item, resolved.latest).point].filter(p => p != null)
     for (const p of points) {
       out.push({
         seriesId: item.spec.seriesId,
@@ -382,7 +402,7 @@ export interface SnapshotDeps {
  * 跨市場訊號一致性小節。
  *
  * 為什麼在這裡算：`latest` 已經是 `{ spec, points }[]`、`points` 就是 `getLatest(seriesId, 2)`
- * 的結果，轉成 `buildCrossMarketSignals` 要的形狀是零成本；而 snapshotBlock 是**七個** agent
+ * 的結果（prevBasis 'last-change' 的序列撈 LAST_CHANGE_LOOKBACK 點，不是訊號的輸入），轉成 `buildCrossMarketSignals` 要的形狀是零成本；而 snapshotBlock 是**七個** agent
  * 共用的同一個字串——analyst-tier1、tier2-fanout、synthesizer、viewpoints-debate、
  * narrative-writer（以上 orchestrator.ts）、editor（brief-worker.ts）、podcast-writer
  * （podcast/generate.ts）——改這一處等於七個都吃到算好的事實，不必各自重判一次方向。

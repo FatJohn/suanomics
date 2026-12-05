@@ -2,6 +2,7 @@ import type { SeriesSpec } from './series-config.js'
 import type { RawPoint, YoySkip } from './transform.js'
 import { getLatestPoints, upsertMarketDataGaps, upsertMarketDataPoints } from '../../db/repos/market-data-repo.js'
 import { fetchFredObservations } from './fred-client.js'
+import { LAST_CHANGE_LOOKBACK } from './last-change.js'
 import { fetchNasdaqSeries } from './nasdaq-client.js'
 import { SERIES_SPECS } from './series-config.js'
 import { fetchTaifexSeries } from './taifex-client.js'
@@ -126,7 +127,7 @@ const SOURCE_ADAPTERS: Record<FetchableSource, (spec: SeriesSpec, ctx: FetchCtx)
     return ctx.fetchFred({
       fredId: spec.sourceCode,
       apiKey: ctx.fredApiKey,
-      limit: spec.frequency === 'monthly' ? 15 : 10,
+      limit: spec.prevBasis === 'last-change' ? LAST_CHANGE_LOOKBACK : spec.frequency === 'monthly' ? 15 : 10,
     })
   },
   twse: (spec, ctx) => ctx.fetchTwse(spec),
