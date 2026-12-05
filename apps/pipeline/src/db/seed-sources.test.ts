@@ -41,7 +41,7 @@ function bannedDomains(markdown: string): string[] {
 }
 
 function bannedDomainOf(url: string, banned: string[]): string | undefined {
-  const hostname = new URL(url).hostname
+  const hostname = new URL(url).hostname.replace(/\.$/, '')
   return banned.find(domain => hostname === domain || hostname.endsWith(`.${domain}`))
 }
 
@@ -94,6 +94,7 @@ describe('不接網域的取得與比對', () => {
     expect(bannedDomainOf('https://WHO.INT/rss', banned)).toBe('who.int')
     expect(bannedDomainOf('https://www.Opec.org/feed', banned)).toBe('opec.org')
     expect(bannedDomainOf('https://news.mofcom.gov.cn/x', banned)).toBe('mofcom.gov.cn')
+    expect(bannedDomainOf('https://www.who.int./rss', banned)).toBe('who.int')
   })
 
   it('只有查詢參數或路徑含不接網域、或尾綴相似的主機不擋', () => {
