@@ -38,4 +38,19 @@ describe('synthesizer system prompt', () => {
         expect(checkCompliance(phrase), phrase).toBeNull()
     })
   })
+
+  it('requires a caveat when citing historical return samples', () => {
+    const start = SYNTHESIZER_SYSTEM_PROMPT.indexOf('## Red Flags')
+    const section = SYNTHESIZER_SYSTEM_PROMPT.slice(start, SYNTHESIZER_SYSTEM_PROMPT.indexOf('\n## ', start + 1))
+    expect(section).toContain('引用歷史統計樣本（例如某指標急跌後的歷史報酬）時，標明歷史報酬不代表未來表現')
+  })
+
+  it('lists the neutral term replacements in 用詞與可讀性', () => {
+    const start = SYNTHESIZER_SYSTEM_PROMPT.indexOf('## 用詞與可讀性')
+    const section = SYNTHESIZER_SYSTEM_PROMPT.slice(start, SYNTHESIZER_SYSTEM_PROMPT.indexOf('\n## ', start + 1))
+    const line = section.split('\n').find(l => l.includes('流動性收緊')) ?? ''
+    for (const term of ['流動性收緊', '強制追繳', '外資調節賣壓', '政策性承接', '錢荒', '流動性崩盤', '斷頭', '砍倉', '外資提款', '外資跑了', '國家隊護盤', '官方救市'])
+      expect(line, term).toContain(`「${term}」`)
+    expect(checkCompliance(line)).toBeNull()
+  })
 })

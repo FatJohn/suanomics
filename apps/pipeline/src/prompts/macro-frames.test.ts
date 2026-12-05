@@ -74,6 +74,17 @@ describe('macro frames data integrity', () => {
     )
     expect(frame?.questions.length ?? 0, 'has depth questions').toBeGreaterThanOrEqual(3)
   })
+  // 短端資金鏈的問題沒有對應的快照序列，只在素材有資料時才答；snapshotRefs 不因此增加。
+  it('extends the liquidity frame to short-end funding without new snapshot refs', () => {
+    const frame = MACRO_FRAMES.find(f => f.id === 'liquidity-monetary')
+    for (const cue of ['公債買回', 'SOFR', '逆回購'])
+      expect(frame?.whenToApply, cue).toContain(cue)
+    const questions = frame?.questions.join('\n') ?? ''
+    for (const cue of ['應賣申請的倍數', '準備金利率', '逆回購'])
+      expect(questions, cue).toContain(cue)
+    expect(questions.match(/素材有/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
+    expect(frame?.snapshotRefs).toEqual(['us-m2-yoy', 'us-fed-funds'])
+  })
 })
 
 describe('renderMacroFramesSection', () => {

@@ -1,3 +1,4 @@
+import { checkCompliance } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 
@@ -43,5 +44,54 @@ describe('analyst tier1 system prompt macro frames wiring', () => {
     const macroIdx = ANALYST_TIER1_SYSTEM_PROMPT.indexOf('## 總經數據解讀框架')
     expect(distilledIdx).toBeGreaterThanOrEqual(0)
     expect(macroIdx).toBeGreaterThan(distilledIdx)
+  })
+})
+
+// 2026-12-05 從財經直播 10 集蒸餾的框架與中性用詞。
+describe('yt-finance-live 2026-12-05 frames and neutral terms', () => {
+  const frameBlock = (name: string): string => {
+    const start = ANALYST_TIER1_SYSTEM_PROMPT.indexOf(`### [from: yt-finance-live] ${name}`)
+    if (start === -1)
+      return ''
+    const next = ANALYST_TIER1_SYSTEM_PROMPT.slice(start + 1).search(/\n(?:### |輸出 JSON)/)
+    return ANALYST_TIER1_SYSTEM_PROMPT.slice(start, start + 1 + next)
+  }
+  const names = [
+    '恐慌指數急跌後的「歷史報酬樣本可比性」檢查',
+    '估值指標的「分子分母口徑」核對',
+    '避險基金的「淨槓桿與總槓桿去化」判讀',
+    'AI 資料中心的「建置與電力供給落差」框架',
+    '供應鏈訂單的「長鞭效應」逐層比對',
+    '外資買賣超的「20 日累計與日均」拆解',
+  ]
+
+  it.each(names)('includes frame %s with questions, passing the compliance check', (name) => {
+    const block = frameBlock(name)
+    expect(block).toContain('description: ')
+    expect(block).toContain('questions:')
+    expect(checkCompliance(block)).toBeNull()
+  })
+
+  it('keeps the 長鞭效應 frame free of figures, whose source is unknown', () => {
+    const block = frameBlock('供應鏈訂單的「長鞭效應」逐層比對')
+    expect(block).not.toBe('')
+    expect(block).not.toMatch(/\d/)
+  })
+
+  it('tells the 歷史報酬 frame not to treat the sample as a basis for later moves', () => {
+    expect(frameBlock('恐慌指數急跌後的「歷史報酬樣本可比性」檢查')).toContain('不當成後續走勢的依據')
+  })
+
+  it('does not describe foreign selling as 提款', () => {
+    expect(frameBlock('外資買賣超的「20 日累計與日均」拆解')).not.toContain('提款')
+  })
+
+  it('lists the neutral term replacements in 用詞與可讀性', () => {
+    const start = ANALYST_TIER1_SYSTEM_PROMPT.indexOf('## 用詞與可讀性')
+    const section = ANALYST_TIER1_SYSTEM_PROMPT.slice(start, ANALYST_TIER1_SYSTEM_PROMPT.indexOf('\n## ', start + 1))
+    const line = section.split('\n').find(l => l.includes('流動性收緊')) ?? ''
+    for (const term of ['流動性收緊', '強制追繳', '外資調節賣壓', '政策性承接', '錢荒', '流動性崩盤', '斷頭', '砍倉', '外資提款', '外資跑了', '國家隊護盤', '官方救市'])
+      expect(line, term).toContain(`「${term}」`)
+    expect(checkCompliance(line)).toBeNull()
   })
 })
