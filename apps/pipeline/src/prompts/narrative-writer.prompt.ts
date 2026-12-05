@@ -1,6 +1,7 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
+import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // NarrativeWriter system prompt — 主題式連續文章（取代舊版 per-news 漏斗）
 // 讀者面 long-form；以 editor 的當日主軸組織、跨則編織、段間過場。
@@ -78,6 +79,8 @@ ${RATE_PATH_SECTION}
 ${MARKET_READING_SECTION}
 
 ${SOURCE_AUTHORITY_SECTION}
+
+${TREND_ATTRIBUTION_SECTION}
 
 # 合規鐵律（投信投顧法、違反即整段被改寫）
 - ${FORBIDDEN_PHRASES_LINE}
@@ -213,6 +216,8 @@ ${RATE_PATH_SECTION}
 ${MARKET_READING_SECTION}
 
 ${SOURCE_AUTHORITY_SECTION}
+
+${TREND_ATTRIBUTION_SECTION}
 
 # 合規鐵律（投信投顧法、違反即整段被改寫）
 - ${FORBIDDEN_PHRASES_LINE}
