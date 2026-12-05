@@ -4,6 +4,7 @@ import { and, desc, eq, gte, lte, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '../db/client.js'
 import { externalArticles, externalSources } from '../db/schema.js'
 import { AGGREGATOR_PROXY_SLUGS, RETIRED_PROXY_SLUGS } from '../db/seed-external-sources.js'
+import { keyFiguresFor } from './key-figures.js'
 
 export interface RetrieveQuery {
   entities?: string[]
@@ -79,6 +80,8 @@ export async function retrieveArticles(q: RetrieveQuery): Promise<RetrievedArtic
       url: externalArticles.url,
       title: externalArticles.title,
       contentSummary: externalArticles.contentSummary,
+      rawExcerpt: externalArticles.rawExcerpt,
+      slug: externalSources.slug,
       entities: externalArticles.entities,
       topicTags: externalArticles.topicTags,
       fetchedAt: externalArticles.fetchedAt,
@@ -99,13 +102,17 @@ export async function retrieveArticles(q: RetrieveQuery): Promise<RetrievedArtic
     .orderBy(desc(externalArticles.fetchedAt))
     .limit(limit)
 
-  return rows.map(row => ({
-    id: row.id,
-    url: row.url,
-    title: row.title,
-    contentSummary: row.contentSummary,
-    entities: (row.entities as unknown[]) ?? [],
-    topicTags: (row.topicTags as string[]) ?? [],
-    fetchedAt: row.fetchedAt.toISOString(),
-  }))
+  return rows.map((row) => {
+    const keyFigures = keyFiguresFor(row.slug, row.rawExcerpt, row.contentSummary)
+    return {
+      id: row.id,
+      url: row.url,
+      title: row.title,
+      contentSummary: row.contentSummary,
+      ...(keyFigures.length > 0 ? { keyFigures } : {}),
+      entities: (row.entities as unknown[]) ?? [],
+      topicTags: (row.topicTags as string[]) ?? [],
+      fetchedAt: row.fetchedAt.toISOString(),
+    }
+  })
 }

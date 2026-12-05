@@ -167,11 +167,11 @@ function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): stri
     lines.push(`    mechanism: ${h.mechanism}`)
   }
   lines.push('')
-  const citable: { url: string, title: string, summary?: string | null }[] = []
+  const citable: { url: string, title: string, summary?: string | null, keyFigures?: string[] }[] = []
   if (citesPrimaryNews(p))
     citable.push({ url: p.newsUrl, title: p.newsTitle, summary: ANALYST_TIER1_USER_TEXT.primaryNewsCitableSummary })
   for (const r of p.retrieved)
-    citable.push({ url: r.url, title: r.title, summary: r.contentSummary })
+    citable.push({ url: r.url, title: r.title, summary: r.contentSummary, ...(r.keyFigures ? { keyFigures: r.keyFigures } : {}) })
 
   if (citable.length === 0) {
     lines.push(ANALYST_TIER1_USER_TEXT.noCitableSourcesHeading)
@@ -184,6 +184,8 @@ function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): stri
       lines.push(`  title: ${c.title}`)
       if (c.summary)
         lines.push(`  summary: ${c.summary}`)
+      if (c.keyFigures)
+        lines.push(`  正文年增率原句（同屬此 url，可引用）: ${c.keyFigures.join('')}`)
     }
   }
   if (p.priorChains && p.priorChains.length > 0) {

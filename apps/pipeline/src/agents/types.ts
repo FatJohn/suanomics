@@ -59,6 +59,8 @@ export interface RetrievedArticle {
   url: string
   title: string
   contentSummary: string | null
+  // 摘要沒寫到、正文裡的年增率原句（見 key-figures.ts）；沒有就不帶。
+  keyFigures?: string[]
   entities: unknown[]
   topicTags: string[]
   fetchedAt: string
