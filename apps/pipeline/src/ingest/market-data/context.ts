@@ -16,6 +16,7 @@ import { buildCalendarBlock, CALENDAR_FRESHNESS_MIN_DAYS, CALENDAR_HORIZON_DAYS,
 import { deriveExpiryEvents } from './derivatives-expiry.js'
 import { fetchExDividendEvents } from './ex-dividend-source.js'
 import { fetchInvestorConferenceEvents } from './investor-conference-source.js'
+import { LAST_CHANGE_LOOKBACK } from './last-change.js'
 import { SERIES_SPECS } from './series-config.js'
 import { buildSnapshotBlock, selectCitableSeries, selectSeriesAnchors } from './snapshot.js'
 
@@ -165,6 +166,7 @@ async function loadSnapshot(
   try {
     const latest: SeriesLatest[] = await Promise.all(
       SERIES_SPECS.map(async (spec) => {
+        const limit = spec.prevBasis === 'last-change' ? LAST_CHANGE_LOOKBACK : 2
         // 逐序列覆寫優先於 reportDate。**用 `in` 判斷 key 是否存在，不用 `??`**——
         // `null` 是合法覆寫值（代表「當時這條序列一個點都沒有」），`??` 會把它當成
         // 「沒有覆寫」而誤退回 reportDate、重新引入這次改動要修的漂移。
@@ -172,11 +174,11 @@ async function loadSnapshot(
           const override = seriesAsOf[spec.seriesId]
           if (override === null)
             return { spec, points: [] }
-          return withGaps(spec, await getLatest(spec.seriesId, 2, override), reportDate, getGaps)
+          return withGaps(spec, await getLatest(spec.seriesId, limit, override), reportDate, getGaps)
         }
         // 沒有覆寫：上界錨在 reportDate，理由與官方公告那條窗相同——補跑歷史日期時，
         // 報告日之後的點不該進得了快照（`getLatestPoints` 的 docblock 有案例）。
-        return withGaps(spec, await getLatest(spec.seriesId, 2, reportDate), reportDate, getGaps)
+        return withGaps(spec, await getLatest(spec.seriesId, limit, reportDate), reportDate, getGaps)
       }),
     )
     const taiex = latest.find(item => item.spec.seriesId === 'taiex-close')

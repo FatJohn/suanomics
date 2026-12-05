@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadMarketContext, resolveCalendarCoverage } from './context.js'
+import { LAST_CHANGE_LOOKBACK } from './last-change.js'
 import { SERIES_SPECS } from './series-config.js'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -90,6 +91,28 @@ describe('loadMarketContext', () => {
     })
     expect(calls).toHaveLength(SERIES_SPECS.length)
     expect(calls.every(c => c.asOf === '2026-09-02')).toBe(true)
+  })
+
+  // #209：前值基準是上次調整的序列要往回撈夠多點才找得到調整；其他序列照舊只撈 2 點。
+  it('前值基準是上次調整的序列多撈歷史，其他序列撈 2 點', async () => {
+    const calls: Array<{ seriesId: string, limit: number }> = []
+    await loadMarketContext({
+      getLatest: async (seriesId: string, limit: number) => {
+        calls.push({ seriesId, limit })
+        return []
+      },
+      readCalendarFile: vi.fn(async () => JSON.stringify({ events: [] })),
+      getOfficialAnnouncements: async () => [],
+      fetchExDividend: async () => [],
+      fetchInvestorConference: async () => [],
+      now: new Date('2026-09-05T09:00:00Z'),
+      reportDate: '2026-09-02',
+      seriesAsOf: { 'us-fed-target-lower': '2026-09-01' },
+    })
+    const lastChange = new Set(SERIES_SPECS.filter(s => s.prevBasis === 'last-change').map(s => s.seriesId))
+    expect([...lastChange].sort()).toEqual(['us-fed-target-lower', 'us-fed-target-upper'])
+    for (const c of calls)
+      expect(c.limit).toBe(lastChange.has(c.seriesId) ? LAST_CHANGE_LOOKBACK : 2)
   })
 
   // seriesAsOf 覆寫。三種 key 狀態各自要對得上 loadSnapshot 的分支——
