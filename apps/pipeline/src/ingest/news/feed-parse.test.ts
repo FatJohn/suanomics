@@ -15,6 +15,13 @@ describe('parseSourceFeed', () => {
     expect(entries.map(e => e.externalId)).toEqual(['g1'])
   })
 
+  it('美國貿易代表署只收網址含 /press-releases/ 的項目，國家概況頁濾掉', () => {
+    const item = (link: string): string => `<item><title>${link}</title><link>${link}</link><guid>${link}</guid></item>`
+    const feed = `<?xml version="1.0"?><rss><channel>${item('https://ustr.gov/about/policy-offices/press-office/press-releases/2026/december/a')}${item('https://ustr.gov/countries-regions/europe-middle-east/europe/serbia')}</channel></rss>`
+    const entries = parseSourceFeed({ slug: 'ustr-press', rssUrl: 'https://ustr.gov/rss.xml' }, feed)
+    expect(entries.map(e => e.url)).toEqual(['https://ustr.gov/about/policy-offices/press-office/press-releases/2026/december/a'])
+  })
+
   it('不在 SEED 的 slug 照 RSS 解析', () => {
     expect(parseSourceFeed({ slug: 'unknown', rssUrl: 'https://x.example/rss' }, RSS).map(e => e.externalId)).toEqual(['g1'])
   })
