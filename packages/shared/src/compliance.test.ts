@@ -377,6 +377,23 @@ describe('checkCompliance ticker + price-path terms (#217)', () => {
     expect(checkCompliance(text)).toBeNull()
   })
 
+  // 價位、點位、年份與季度不是股號（code review）
+  it.each([
+    '金價漲到 2400 美元後可能已見頂。',
+    '加權指數跌破 22000 關卡後可能築底。',
+    '加權指數跌破 22000 點後可能已築底。',
+    '記憶體價格 2026 年可能見底。',
+    '費半指數跌破 4500 後可能已見底。',
+    'DRAM 合約價 2025Q4 可能已落底。',
+    '台積電 AI 訂單需求深不見底。',
+  ])('allows non-ticker numbers and idioms: %s', (text) => {
+    expect(checkCompliance(text)).toBeNull()
+  })
+
+  it('still blocks a bare ticker at the start of a sentence', () => {
+    expect(checkCompliance('2330 股價可能已經見頂。')?.violation).toBe('ticker-price-path')
+  })
+
   it('keeps the cross-sentence direction-verb match unchanged', () => {
     expect(checkCompliance('半導體族群加碼。台積電法說會在週四。')).not.toBeNull()
   })

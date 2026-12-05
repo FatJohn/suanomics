@@ -6,7 +6,7 @@ const TICKER_REGEX = /(?<!\d)\d{4,6}(?!\d)/g
 export const PROXIMITY = 25
 
 // 數字緊接這些單位後綴 → 是跌點/價格/年月日、不是股號、不列入 ticker
-const UNIT_SUFFIXES = new Set(['點', '元', '%', '％', '年', '月', '日', '檔', '萬', '億', '倍', '季'])
+export const UNIT_SUFFIXES = new Set(['點', '元', '%', '％', '年', '月', '日', '檔', '萬', '億', '倍', '季'])
 
 export interface Position { start: number, end: number, value: string }
 

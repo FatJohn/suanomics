@@ -2,7 +2,8 @@
 // Single source of truth for Cascade / prompt-research。
 // 下游 forbidden-filter / prompt builder / tool compliance scan 共用、避免規則漂移。
 
-import { buildSnippet, findTerms, findTickers, isAttributed, PROXIMITY, SENTENCE_END } from './ticker-proximity.js'
+import type { Position } from './ticker-proximity.js'
+import { buildSnippet, findTerms, findTickers, isAttributed, PROXIMITY, SENTENCE_END, UNIT_SUFFIXES } from './ticker-proximity.js'
 
 // ===== 禁用詞陣列 =====
 export const FORBIDDEN_PHRASES: readonly string[] = Object.freeze([
@@ -238,11 +239,22 @@ export function containsTickerDirection(text: string): TickerDirectionMatch {
 // 不收「修復」：個股評價修復多是描述基本面，#192 評估後決定放行
 export const PRICE_PATH_TERMS = Object.freeze(['見頂', '見底', '觸頂', '觸底', '築底', '落底', '更大跌幅', '補跌'] as const)
 
+// 走向詞常接在價位、點位、年份、季度之後（「跌破 22000 點後可能築底」「2025Q4 可能已落底」），
+// 這些數字被 findTickers 當成股號就會誤擋大盤與商品句。只用在走向詞，部位動詞的比對範圍不動（#217）
+const PRICE_LEVEL_BEFORE = /(?:跌破|漲到|漲至|跌至|升至|降至|來到|站上|突破|回到|守住|失守)\s*$/
+function isPriceLevel(text: string, ticker: Position): boolean {
+  const after = text.slice(ticker.end).trimStart()
+  return PRICE_LEVEL_BEFORE.test(text.slice(0, ticker.start))
+    || UNIT_SUFFIXES.has(after.charAt(0))
+    || /^[a-z]/i.test(text.charAt(ticker.end))
+}
+
 // 只比同一句：「記憶體價格可能已見頂。台積電法說會在週四。」前句是產業走向、後句是個股行程（#192）
 function containsTickerPricePath(text: string): TickerDirectionMatch {
   const actors = findTerms(text, ACTOR_SUBJECTS)
-  const terms = findTerms(text, PRICE_PATH_TERMS).filter(t => !isAttributed(text, t, actors))
-  const tickers = findTickers(text)
+  const terms = findTerms(text, PRICE_PATH_TERMS)
+    .filter(t => !isAttributed(text, t, actors) && !text.slice(0, t.start).endsWith('深不'))
+  const tickers = findTickers(text).filter(t => !isPriceLevel(text, t))
   const targets = [...tickers, ...findTerms(text, TW_STOCK_NAMES)]
   for (const term of terms) {
     for (const target of targets) {
