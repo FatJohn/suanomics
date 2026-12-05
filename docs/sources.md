@@ -41,7 +41,7 @@
 | Fed FOMC statements | `fomc-statements` | https://www.federalreserve.gov/feeds/press_monetary.xml | 官方 RSS | https://www.federalreserve.gov/disclaimer.htm | 正文。公共領域 |
 | 金管會新聞稿列表 | `fsc-news` | https://www.fsc.gov.tw/ch/home.jsp?id=96&parentpath=0,2 | 官方網頁 | https://www.fsc.gov.tw/ch/main.jsp?websitelink=artsublink.jsp&dataserno=201604250004 | 正文。政府資料開放授權第 1 版 |
 | 公開資訊觀測站重大訊息 | `twse-mops-news` | https://mops.twse.com.tw/mops/web/t146sb05 | 官方網頁 | https://www.twse.com.tw/zh/terms/use.html | 零產出，未抓取 |
-| 台灣證交所公告 | `twse-announcements` | https://openapi.twse.com.tw/v1/news/newsList | 官方 OpenAPI | https://www.twse.com.tw/zh/terms/use.html | 標題、連結。走 OpenAPI 介接，不爬 www.twse.com.tw 網頁 |
+| 台灣證交所公告 | `twse-announcements` | https://openapi.twse.com.tw/v1/news/newsList | 官方 OpenAPI | https://www.twse.com.tw/zh/terms/use.html | 正文。列表走 OpenAPI，正文另抓 www.twse.com.tw 的公告明細與 PDF 抽字；正文裡的年增率原句會進 analyst 素材與報告引文，維護者 2026-12-05 接受 |
 | 中央社政治 | `cna-politics` | https://feeds.feedburner.com/rsscna/politics | 發行商 RSS | https://www.cna.com.tw/about/rss.aspx | 前言。同中央社財經 |
 
 `cbc-press`、`ey-press`、`whitehouse-statements` 與新聞來源共用同一個 feed，條款相同。
