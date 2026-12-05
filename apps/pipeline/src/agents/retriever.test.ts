@@ -405,3 +405,53 @@ describe('google 轉址網址排除（不分來源）', () => {
     expect(r.map(x => x.title)).toEqual(['normal-url-hit'])
   })
 })
+
+// #212：analyst 只看得到摘要，證交所公告的產品別年增率要從正文補成 keyFigures。
+describe('證交所公告的正文年增率句（keyFigures）', () => {
+  const ENTITY = '__retriever_kf212__'
+  const URL_PREFIX = 'https://test.example.com/__kf212__/'
+  let twseSourceId: string
+  let createdTwseSource = false
+
+  beforeAll(async () => {
+    const [existing] = await getDb().select({ id: externalSources.id }).from(externalSources).where(eq(externalSources.slug, 'twse-announcements'))
+    if (existing) {
+      twseSourceId = existing.id
+      return
+    }
+    const [s] = await getDb().insert(externalSources).values({ slug: 'twse-announcements', displayName: 'Test (kf212)', kind: 'official-feed', tier: 2, config: {} }).returning()
+    if (!s)
+      throw new Error('failed to insert twse source')
+    twseSourceId = s.id
+    createdTwseSource = true
+  })
+
+  afterAll(async () => {
+    await getDb().delete(externalArticles).where(like(externalArticles.url, `${URL_PREFIX}%`))
+    if (createdTwseSource)
+      await getDb().delete(externalSources).where(eq(externalSources.id, twseSourceId))
+  })
+
+  async function insertWithBody(source: string, title: string): Promise<void> {
+    await getDb().insert(externalArticles).values({
+      sourceId: source,
+      url: `${URL_PREFIX}${title}`,
+      urlHash: `kf212-${title}`,
+      title,
+      fetchedAt: new Date(),
+      entities: [{ kind: 'company', name: ENTITY }],
+      topicTags: [],
+      rawExcerpt: '10 月總出口年增 58.9%。其中資通與視聽產品出口年增 72.9%。',
+      contentSummary: '10月出口年增58.9%。',
+    })
+  }
+
+  it('證交所公告帶出摘要沒寫的年增率句，其他來源不帶', async () => {
+    await insertWithBody(twseSourceId, 'kf212-twse')
+    await insertWithBody(sourceId, 'kf212-other')
+    const byTitle = new Map((await retrieveArticles({ entities: [ENTITY], days: 7, reportDate: TODAY })).map(r => [r.title, r]))
+    expect(byTitle.get('kf212-twse')?.keyFigures).toEqual(['其中資通與視聽產品出口年增 72.9%。'])
+    expect(byTitle.get('kf212-other')).toBeDefined()
+    expect(byTitle.get('kf212-other')?.keyFigures).toBeUndefined()
+  })
+})

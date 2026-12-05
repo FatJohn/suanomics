@@ -112,6 +112,8 @@ function formatTier2UserContent(p: CallAnalystTier2Params): string {
       lines.push(`  title: ${r.title}`)
       if (r.contentSummary)
         lines.push(`  summary: ${r.contentSummary}`)
+      if (r.keyFigures)
+        lines.push(`  figures: ${r.keyFigures.join('')}`)
     }
   }
   appendMarketSnapshotSection(lines, p.marketSnapshot)
