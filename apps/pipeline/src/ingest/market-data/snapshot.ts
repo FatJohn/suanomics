@@ -280,12 +280,13 @@ function resolvePrev(item: SeriesLatest, latest: { date: string, value: number }
   if (spec.prevBasis === 'last-change') {
     const change = findLastChange(points, v => displayValueOf(v, spec))
     if (change?.kind !== 'changed')
-      return { point: undefined, text: change ? `、資料起日 ${change.since} 以來未調整` : '' }
+      return { point: undefined, text: change ? '、資料範圍內未調整' : '' }
     const d = latest.value - change.before.value
     const abs = trimTrailingZeros(Math.abs(d).toFixed(2))
     return {
       point: change.before,
-      text: `、調整前 ${formatSeriesValue(change.before.value, spec)}、${change.changedOn} 起${d > 0 ? '調升' : '調降'} ${abs} 個百分點`,
+      // 不印調整日：prompt 把括號裡的日期讀成區間生效日，括號裡只能有資料日一個日期。
+      text: `、調整前 ${formatSeriesValue(change.before.value, spec)}、${d > 0 ? '調升' : '調降'} ${abs} 個百分點`,
     }
   }
   const prev = points[1]
@@ -401,7 +402,7 @@ export interface SnapshotDeps {
  * 跨市場訊號一致性小節。
  *
  * 為什麼在這裡算：`latest` 已經是 `{ spec, points }[]`、`points` 就是 `getLatest(seriesId, 2)`
- * 的結果，轉成 `buildCrossMarketSignals` 要的形狀是零成本；而 snapshotBlock 是**七個** agent
+ * 的結果（prevBasis 'last-change' 的序列撈 LAST_CHANGE_LOOKBACK 點，不是訊號的輸入），轉成 `buildCrossMarketSignals` 要的形狀是零成本；而 snapshotBlock 是**七個** agent
  * 共用的同一個字串——analyst-tier1、tier2-fanout、synthesizer、viewpoints-debate、
  * narrative-writer（以上 orchestrator.ts）、editor（brief-worker.ts）、podcast-writer
  * （podcast/generate.ts）——改這一處等於七個都吃到算好的事實，不必各自重判一次方向。

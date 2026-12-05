@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findLastChange } from './last-change.js'
+import { findLastChange, LAST_CHANGE_LOOKBACK } from './last-change.js'
 import { SERIES_SPECS } from './series-config.js'
 import { displayValueOf } from './snapshot.js'
 
@@ -13,14 +13,14 @@ const upper = spec('us-fed-target-upper')
 const UPPER = (v: number) => displayValueOf(v, upper)
 
 describe('findLastChange', () => {
-  it('回傳調整前的最後一點與新值的生效日', () => {
+  it('回傳調整前的最後一點', () => {
     expect(findLastChange([
       { date: '2026-12-03', value: 4 },
       { date: '2026-12-02', value: 4 },
       { date: '2026-09-17', value: 4 },
       { date: '2026-09-16', value: 4.25 },
       { date: '2026-09-15', value: 4.25 },
-    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-09-16', value: 4.25 }, changedOn: '2026-09-17' })
+    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-09-16', value: 4.25 } })
   })
 
   it('只看最近一次調整，不管更早的調整', () => {
@@ -29,19 +29,19 @@ describe('findLastChange', () => {
       { date: '2026-11-01', value: 4 },
       { date: '2026-09-17', value: 4 },
       { date: '2026-09-16', value: 4.25 },
-    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-11-01', value: 4 }, changedOn: '2026-12-03' })
+    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-11-01', value: 4 } })
   })
 
-  it('資料範圍內值都一樣時回報未調整與資料起日', () => {
+  it('資料範圍內值都一樣時回報未調整', () => {
     expect(findLastChange([
       { date: '2026-12-03', value: 4 },
       { date: '2026-12-02', value: 4 },
       { date: '2026-11-24', value: 4 },
-    ], UPPER)).toEqual({ kind: 'unchanged', since: '2026-11-24' })
+    ], UPPER)).toEqual({ kind: 'unchanged' })
   })
 
-  it('只有一點時也是未調整，資料起日就是那一天', () => {
-    expect(findLastChange([{ date: '2026-12-03', value: 4 }], UPPER)).toEqual({ kind: 'unchanged', since: '2026-12-03' })
+  it('只有一點時也是未調整', () => {
+    expect(findLastChange([{ date: '2026-12-03', value: 4 }], UPPER)).toEqual({ kind: 'unchanged' })
   })
 
   it('沒有點時回 null', () => {
@@ -53,6 +53,11 @@ describe('findLastChange', () => {
     expect(findLastChange([
       { date: '2026-12-03', value: 4.000001 },
       { date: '2026-12-02', value: 4 },
-    ], UPPER)).toEqual({ kind: 'unchanged', since: '2026-12-02' })
+    ], UPPER)).toEqual({ kind: 'unchanged' })
+  })
+
+  // 回看太淺時多數日子只會印「資料範圍內未調整」，修正悄悄失效；至少要蓋到兩年的日頻點。
+  it('回看深度至少涵蓋兩年的日頻點', () => {
+    expect(LAST_CHANGE_LOOKBACK).toBeGreaterThanOrEqual(730)
   })
 })
