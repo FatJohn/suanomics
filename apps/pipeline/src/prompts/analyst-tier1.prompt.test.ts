@@ -100,8 +100,9 @@ describe('yt-finance-live 2026-12-05 frames and neutral terms', () => {
     const start = ANALYST_TIER1_SYSTEM_PROMPT.indexOf('## 用詞與可讀性')
     const section = ANALYST_TIER1_SYSTEM_PROMPT.slice(start, ANALYST_TIER1_SYSTEM_PROMPT.indexOf('\n## ', start + 1))
     const line = section.split('\n').find(l => l.includes('流動性收緊')) ?? ''
-    for (const term of ['流動性收緊', '強制追繳', '外資調節賣壓', '政策性承接', '錢荒', '流動性崩盤', '斷頭', '砍倉', '外資提款', '外資跑了', '國家隊護盤', '官方救市'])
+    for (const term of ['流動性收緊', '被動賣出', '追繳', '外資調節賣壓', '政策性承接', '錢荒', '流動性崩盤', '斷頭', '砍倉', '外資提款', '外資跑了', '國家隊護盤', '官方救市'])
       expect(line, term).toContain(`「${term}」`)
+    expect(line).not.toContain('強制追繳')
     expect(checkCompliance(line)).toBeNull()
   })
 })
