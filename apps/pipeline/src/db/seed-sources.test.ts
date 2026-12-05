@@ -12,6 +12,39 @@ function rowFor(url: string): string | undefined {
   return dataRows.find(line => line.split('|').some(cell => cell.trim() === url))
 }
 
+// 〈不接的來源〉末段點名但表裡沒有自己網域網址的來源（CNBC 的條款連結在別的網域；聯合報系、工商時報、RSSHub、Google News 只有名字）
+const BANNED_WITHOUT_OWN_URL = ['cnbc.com', 'udn.com', 'ctee.com.tw', 'rsshub.app', 'news.google.com']
+const SECOND_LEVEL_LABELS = new Set(['co', 'com', 'gov', 'or', 'org', 'net', 'edu', 'ac', 'go', 'ne'])
+
+function section(markdown: string, heading: string): string {
+  const start = markdown.indexOf(heading)
+  const end = markdown.indexOf('\n## ', start + heading.length)
+  return markdown.slice(start, end === -1 ? undefined : end)
+}
+
+function tableRows(text: string): string[] {
+  return text.split('\n').filter(line => line.startsWith('|') && !/^\|[-|\s]+\|$/.test(line)).slice(1)
+}
+
+// 條款連結常在 www、legal 等子網域，取到可註冊網域才能擋同站其他主機的 feed
+function registrableDomain(hostname: string): string {
+  const labels = hostname.split('.')
+  const keep = labels.length >= 3 && labels.at(-1)?.length === 2 && SECOND_LEVEL_LABELS.has(labels.at(-2) ?? '') ? 3 : 2
+  return labels.slice(-keep).join('.')
+}
+
+function bannedDomains(markdown: string): string[] {
+  const rejectedCandidates = tableRows(section(markdown, '## 候選來源')).filter(row => row.split('|').at(-2)?.trim().startsWith('不接'))
+  const rows = [...tableRows(section(markdown, '## 不接的來源')), ...rejectedCandidates]
+  const hosts = rows.flatMap(row => row.match(/https?:\/\/[^\s|)`]+/g) ?? []).map(url => registrableDomain(new URL(url).hostname))
+  return [...new Set([...hosts, ...BANNED_WITHOUT_OWN_URL])]
+}
+
+function bannedDomainOf(url: string, banned: string[]): string | undefined {
+  const hostname = new URL(url).hostname
+  return banned.find(domain => hostname === domain || hostname.endsWith(`.${domain}`))
+}
+
 describe('docs/sources.md', () => {
   it('每一行都有 https 條款連結', () => {
     expect(dataRows.length).toBeGreaterThan(20)
@@ -42,11 +75,30 @@ describe('docs/sources.md', () => {
   })
 
   it('不接清單裡的網域不得出現在 seed', () => {
-    const banned = ['bbc.co', 'aljazeera', 'nhk.or.jp', 'technews.tw', 'yahoo.com', 'eia.gov', 'ltn.com.tw', 'oilprice', 'cnbc', 'nextapple', 'udn.com', 'ctee', 'news.google.com', 'rsshub', 'opec.org', 'mofcom.gov.cn', 'who.int', 'cwa.gov.tw']
+    const banned = bannedDomains(doc)
     const urls = [...SEED.map(s => s.rssUrl), ...EXTERNAL_SOURCES_SEED.flatMap(s => collectHttpUrls(s.config))]
-    for (const url of urls) {
-      for (const domain of banned)
-        expect(url.includes(domain), `${url} 含 ${domain}`).toBe(false)
-    }
+    for (const url of urls)
+      expect(bannedDomainOf(url, banned), url).toBeUndefined()
+  })
+})
+
+describe('不接網域的取得與比對', () => {
+  const banned = bannedDomains(doc)
+
+  it('從〈不接的來源〉與候選表標「不接」的列取得網域', () => {
+    for (const domain of ['opec.org', 'mofcom.gov.cn', 'who.int', 'cwa.gov.tw', 'bbc.co.uk', 'nhk.or.jp', 'yahoo.com', 'ltn.com.tw'])
+      expect(banned, domain).toContain(domain)
+  })
+
+  it('以主機名比對，不分大小寫，含子網域', () => {
+    expect(bannedDomainOf('https://WHO.INT/rss', banned)).toBe('who.int')
+    expect(bannedDomainOf('https://www.Opec.org/feed', banned)).toBe('opec.org')
+    expect(bannedDomainOf('https://news.mofcom.gov.cn/x', banned)).toBe('mofcom.gov.cn')
+  })
+
+  it('只有查詢參數或路徑含不接網域、或尾綴相似的主機不擋', () => {
+    expect(bannedDomainOf('https://example.com/?ref=opec.org', banned)).toBeUndefined()
+    expect(bannedDomainOf('https://example.com/who.int/feed', banned)).toBeUndefined()
+    expect(bannedDomainOf('https://notwho.int/rss', banned)).toBeUndefined()
   })
 })
