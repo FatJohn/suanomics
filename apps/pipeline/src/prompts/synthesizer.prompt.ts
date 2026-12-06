@@ -15,6 +15,7 @@ import { TWSE_LISTED_INDUSTRIES } from '@suanomics/shared'
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
+import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 const SYNTHESIZER_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
 
@@ -130,4 +131,5 @@ export const SYNTHESIZER_SYSTEM_PROMPT = [
   RATE_PATH_SECTION,
   MARKET_READING_SECTION,
   SOURCE_AUTHORITY_SECTION,
+  TREND_ATTRIBUTION_SECTION,
 ].join('\n\n')

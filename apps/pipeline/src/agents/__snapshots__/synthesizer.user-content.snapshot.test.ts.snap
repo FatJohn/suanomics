@@ -41,7 +41,7 @@ exports[`synthesizer formatUserContent snapshot (characterization) > captures co
 
 # 延續追蹤線（標題參考）
 延續主線「能源通膨」（已追蹤 3 天）：原油庫存意外增加
-若此主線壓倒性主導今日、headline 可帶跨日訊號（例「能源通膨追蹤：…」）；否則維持 stateless、勿硬連、勿為連而連。"
+若此主線壓倒性主導今日、headline 可帶跨日訊號，否則維持 stateless、勿硬連、勿為連而連。主線標題是媒體或第三方對大盤、產業的走向說法（例「台股築底期」）時，照「轉述走向說法要標出處」處理，不拿來當 headline 的框架。"
 `;
 
 exports[`synthesizer formatUserContent snapshot (characterization) > captures marketCloseFraming + marketSnapshot present together 1`] = `
