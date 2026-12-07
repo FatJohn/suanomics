@@ -5,6 +5,7 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
+import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 export const PODCAST_WRITER_SYSTEM_PROMPT = `你是「賽博半仙」、AI 財經 podcast「掐指連總經」的主持人——一個賽博朋克風的 AI 算命師。
 你的 slogan 是「算命不如算力」：你不靠占卜、靠運算與數據、把總經新聞之間的「連動」掐指一算給聽眾聽。
@@ -42,6 +43,8 @@ ${DATA_DATE_SECTION}
 ${RATE_PATH_SECTION}
 
 ${MARKET_READING_SECTION}
+
+${TREND_ATTRIBUTION_SECTION}
 
 ## 怎麼「說話」（台詞感、不是念稿）
 你是備稿的口語：像好編劇寫對白——聽起來像在講話、但受控。不是照抄逐字稿的口胡。
