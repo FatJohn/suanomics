@@ -22,7 +22,7 @@ import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-autho
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // 結構：ANALYST_TIER1_SYSTEM_PROMPT = TIER1_DISTILLED_PROMPT（蒸餾來的 22 條 frame）
-// + 手寫段落（時間框架、資料日、利率路徑、市場判讀檢查、論據來源）+ renderMacroFramesSection()（手寫 macro pack、放最後）。
+// + 手寫段落（時間框架、資料日、利率路徑、市場判讀檢查、論據來源、轉述走向說法）+ renderMacroFramesSection()（手寫 macro pack、放最後）。
 
 const TIER1_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
 

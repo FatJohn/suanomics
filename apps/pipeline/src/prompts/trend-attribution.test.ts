@@ -30,14 +30,20 @@ describe('轉述走向說法要標出處（#223）', () => {
     expect(TREND_ATTRIBUTION_SECTION).toContain('論點')
   })
 
+  // 欄位名要用該 agent prompt 自己的叫法，模型才對得上；扣掉共用段再找，避免規則段自己湊成命中。
   it.each([
-    ['editor', '本日論點'],
-    ['editor', '當日主軸'],
-    ['editor', '敘事線標題'],
-    ['podcast-writer', 'podcast 標題'],
-    ['podcast-writer', '段落標題'],
-  ])('%s 的「%s」列為不採用走向說法的欄位（#231）', (_, field) => {
+    ['editor', EDITOR_SYSTEM_PROMPT, '本日論點'],
+    ['editor', EDITOR_SYSTEM_PROMPT, '今日主軸'],
+    ['editor', EDITOR_SYSTEM_PROMPT, 'newStorylines'],
+    ['podcast-writer', PODCAST_WRITER_SYSTEM_PROMPT, 'headline'],
+    ['podcast-writer', PODCAST_WRITER_SYSTEM_PROMPT, 'actTitle'],
+  ])('%s 的「%s」列為不採用走向說法的欄位（#231）', (_, prompt, field) => {
     expect(TREND_ATTRIBUTION_SECTION).toContain(field)
+    expect(prompt.replace(TREND_ATTRIBUTION_SECTION, '')).toContain(field)
+  })
+
+  it('newStorylines 的敘事線論點也列為不採用走向說法的欄位（#231）', () => {
+    expect(TREND_ATTRIBUTION_SECTION).toContain('newStorylines 的敘事線標題與論點')
   })
 
   it('連動鏈與講稿都不把走向說法當成已確立的階段推論（#231）', () => {
