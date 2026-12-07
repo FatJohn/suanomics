@@ -1,6 +1,10 @@
 import { checkCompliance } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
+import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
+import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
+import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
 import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
+import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
 import { SYNTHESIZER_USER_TEXT } from './synthesizer.user-content.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
@@ -11,6 +15,11 @@ describe('轉述走向說法要標出處（#223）', () => {
     ['synthesizer', SYNTHESIZER_SYSTEM_PROMPT],
     ['narrative-writer 日報', NARRATIVE_WRITER_SYSTEM_PROMPT],
     ['narrative-writer 週報', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
+    // #231：本日論點、敘事線標題、連動鏈與 podcast 標題也會把走向說法帶進報告。
+    ['editor', EDITOR_SYSTEM_PROMPT],
+    ['analyst tier1', ANALYST_TIER1_SYSTEM_PROMPT],
+    ['analyst tier2', ANALYST_TIER2_SYSTEM_PROMPT],
+    ['podcast-writer', PODCAST_WRITER_SYSTEM_PROMPT],
   ])('%s 的 system prompt 帶入規則', (_, prompt) => {
     expect(prompt).toContain(TREND_ATTRIBUTION_SECTION)
   })
@@ -19,6 +28,26 @@ describe('轉述走向說法要標出處（#223）', () => {
     expect(TREND_ATTRIBUTION_SECTION).toContain('寫明是誰說的')
     expect(TREND_ATTRIBUTION_SECTION).toContain('主標、小標')
     expect(TREND_ATTRIBUTION_SECTION).toContain('論點')
+  })
+
+  it.each([
+    ['editor', '本日論點'],
+    ['editor', '當日主軸'],
+    ['editor', '敘事線標題'],
+    ['podcast-writer', 'podcast 標題'],
+    ['podcast-writer', '段落標題'],
+  ])('%s 的「%s」列為不採用走向說法的欄位（#231）', (_, field) => {
+    expect(TREND_ATTRIBUTION_SECTION).toContain(field)
+  })
+
+  it('連動鏈與講稿都不把走向說法當成已確立的階段推論（#231）', () => {
+    expect(TREND_ATTRIBUTION_SECTION).toMatch(/連動鏈、講稿或正文裡把它當成已確立的階段來推論/)
+    expect(TREND_ATTRIBUTION_SECTION).toContain('「美股反彈→決定築底型態能否成立」')
+  })
+
+  it('標題放不下出處時不採用這類說法（#231）', () => {
+    expect(TREND_ATTRIBUTION_SECTION).toContain('標題欄位寫不下出處時')
+    expect(TREND_ATTRIBUTION_SECTION).toContain('不採用這類說法')
   })
 
   it('附不行與可以的對照例', () => {
@@ -30,6 +59,12 @@ describe('轉述走向說法要標出處（#223）', () => {
     expect(checkCompliance(TREND_ATTRIBUTION_SECTION)).toBeNull()
     expect(checkCompliance('台股築底期追蹤')).toBeNull()
     expect(checkCompliance('媒體稱台股進入築底期')).toBeNull()
+    expect(checkCompliance('台股真的築底了嗎？')).toBeNull()
+    expect(checkCompliance('美股反彈→決定築底型態能否成立')).toBeNull()
+  })
+
+  it('podcast 標題的不行例列在對照例裡（#231）', () => {
+    expect(TREND_ATTRIBUTION_SECTION).toContain('「台股真的築底了嗎？」')
   })
 
   // 對照組：#217 的個股加走向詞檢查仍有作用，上面的放行不是檢查失效。

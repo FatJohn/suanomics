@@ -1,6 +1,7 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
+import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // Tier 2 Analyst system prompt
 // 與 tier 1 prompt 分離、責任收斂在「寫 tier 2 cascadeChains、不要產 nextTierEntities」
@@ -37,6 +38,8 @@ ${RATE_PATH_SECTION}
 ${MARKET_READING_SECTION}
 
 ${SOURCE_AUTHORITY_SECTION}
+
+${TREND_ATTRIBUTION_SECTION}
 
 # 合規鐵線（明文禁用詞、會被 post-hoc gate 攔下）
 
