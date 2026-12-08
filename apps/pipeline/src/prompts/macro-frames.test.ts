@@ -74,7 +74,7 @@ describe('macro frames data integrity', () => {
     )
     expect(frame?.questions.length ?? 0, 'has depth questions').toBeGreaterThanOrEqual(3)
   })
-  // PR #230 加的短端資金鏈套用條件與題目已撤回（#235），回到之前的內容。
+  // 短端資金鏈的套用條件與題目屬於題目型清單，維持在不含它們的版本，#234 量方法段效果時才不被混入。
   it('keeps the liquidity frame as it was before PR #230', () => {
     const frame = MACRO_FRAMES.find(f => f.id === 'liquidity-monetary')
     expect(frame?.whenToApply).toBe('出現 M2、貨幣供給、流動性、Fed 資產負債表時')

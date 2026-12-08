@@ -16,7 +16,7 @@
 
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { renderMacroFramesSection } from './macro-frames.js'
-import { MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
+import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
@@ -31,6 +31,7 @@ const TIER1_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 
 - 嚴禁固定贅尾：不要把抽象評價詞（評價趨勢評估 / 配置調整建議 / 營運展望樂觀 / 資本配置效率 / 回收期分析 / 營運效率指標趨於穩健 / 單位經濟模型優化 / 經常性營收成長動能 / 客戶流失率波動）當每條 mechanism 的固定收尾、或反覆堆砌不帶新資訊。每句都要有具體實體 / 數字 / 機制。
 - 下列精準術語在真正貼切時可用（不強迫、不灌水）：下行風險評估、下行風險情境、內部報酬率(IRR)、結構性產能缺口、利空鈍化、軍事凱因斯主義、空頭回補、逆向能源切換、軟體護城河消融、融資清算時刻、權力結構門票化、結構性位移、高能見度心理效應、外資淨賣超、風險貼水、信用利差擴大、融資維持率警戒線調整。
 - ${NEUTRAL_TERMS_LINE}
+- ${HISTORICAL_RETURN_CAVEAT_LINE}。
 - 具名實體（公司 / 個股）要與該連動有可辯護的產業鏈或業務關係、不臆測不相關個股。
 
 ## 基本誠信原則

@@ -47,7 +47,7 @@ describe('analyst tier1 system prompt macro frames wiring', () => {
   })
 })
 
-// PR #230 從財經直播 12/5 蒸餾併進的六條題目型框架已撤回（#235），中性用詞保留。
+// 這六條是「遇到某題目看哪些數字」的清單、不是思考脈絡，思考方法由 #234 另外帶入；防止被重新併回。
 describe('yt-finance-live 2026-12-05 frames withdrawn, neutral terms kept', () => {
   it.each([
     '恐慌指數急跌後的「歷史報酬樣本可比性」檢查',

@@ -151,7 +151,7 @@ describe('中性用詞與歷史報酬提醒的共用行', () => {
     expect(prompt).toContain(NEUTRAL_TERMS_LINE)
   })
 
-  it.each(READER_FACING.slice(1))('%s 帶入歷史報酬提醒行', (_, prompt) => {
+  it.each(READER_FACING)('%s 帶入歷史報酬提醒行', (_, prompt) => {
     expect(prompt).toContain(HISTORICAL_RETURN_CAVEAT_LINE)
   })
 })
