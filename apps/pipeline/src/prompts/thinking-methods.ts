@@ -1,4 +1,4 @@
-// analyst tier1／tier2、decomposer、synthesizer 共用的思考方法（#234）：baguanomics 從財經直播的思路軌跡歸納的跨題目轉折習慣，
+// analyst tier1／tier2、decomposer、synthesizer、editor、narrative-writer、podcast-writer 共用的思考方法（#234）：baguanomics 從財經直播的思路軌跡歸納的跨題目轉折習慣，
 // 取自 run 2026-12-08T02-13-37-825Z 的 compiled/items 方法條目，只收方法名、做法與何時用；軌跡（逐字稿引句與影片連結）不進 repo。
 // 方法段不得含阿拉伯數字（編號除外）、英文、引號，也不得含 thinking-methods.test.ts 名單裡的標的名稱；M07 原文的持有者與買方立場已改寫成中性問法。
 

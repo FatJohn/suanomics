@@ -75,7 +75,7 @@ const SPECS: Record<AgentName, AgentSpec> = {
   },
   'analyst-tier2': { frameStyle: 'analyst', prompts: { ANALYST_TIER2_SYSTEM_PROMPT }, schemas: { AnalystTier2Response: schemas.AnalystTier2Response }, garnishTerms: GARNISH_TERMS, thinkingMethods: THINKING_METHODS },
   'synthesizer': { frameStyle: 'synthesizer', prompts: { SYNTHESIZER_SYSTEM_PROMPT }, schemas: { SynthesizerResponse: schemas.SynthesizerResponse }, garnishTerms: GARNISH_TERMS, thinkingMethods: THINKING_METHODS },
-  'editor': { frameStyle: 'none', prompts: { EDITOR_SYSTEM_PROMPT }, schemas: { EditorResponse: schemas.EditorResponse } },
+  'editor': { frameStyle: 'none', prompts: { EDITOR_SYSTEM_PROMPT }, schemas: { EditorResponse: schemas.EditorResponse }, thinkingMethods: THINKING_METHODS },
   'viewpoints-debate': {
     frameStyle: 'none',
     prompts: { SUPPORT_PROMPT, RISK_PROMPT, NET_READ_PROMPT },
@@ -86,12 +86,14 @@ const SPECS: Record<AgentName, AgentSpec> = {
     prompts: { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT },
     appendices: { NARRATIVE_CLAIM_LEDGER_INSTRUCTION },
     schemas: { NarrativeWriterResponse: schemas.NarrativeWriterResponse },
+    thinkingMethods: THINKING_METHODS,
   },
   'podcast-writer': {
     frameStyle: 'none',
     prompts: { PODCAST_WRITER_SYSTEM_PROMPT },
     schemas: { PodcastWriterResponse: schemas.PodcastWriterResponse },
     garnishTerms: GARNISH_TERMS,
+    thinkingMethods: THINKING_METHODS,
   },
   'brief-quality-judge': { frameStyle: 'none', prompts: { QUALITY_JUDGE_SYSTEM_PROMPT }, schemas: { QualityJudgeResponse } },
   'brief-continuity-judge': { frameStyle: 'none', prompts: { CONTINUITY_JUDGE_SYSTEM_PROMPT }, schemas: { ContinuityJudgeResponse } },

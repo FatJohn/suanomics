@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
 import { DECOMPOSER_SYSTEM_PROMPT } from './decomposer.prompt.js'
+import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
+import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
+import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
 import { THINKING_METHODS, THINKING_METHODS_SECTION } from './thinking-methods.js'
@@ -35,6 +38,10 @@ const PROMPTS = {
   'analyst-tier2': ANALYST_TIER2_SYSTEM_PROMPT,
   'decomposer': DECOMPOSER_SYSTEM_PROMPT,
   'synthesizer': SYNTHESIZER_SYSTEM_PROMPT,
+  'editor': EDITOR_SYSTEM_PROMPT,
+  'narrative-writer 日報': NARRATIVE_WRITER_SYSTEM_PROMPT,
+  'narrative-writer 週報': NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT,
+  'podcast-writer': PODCAST_WRITER_SYSTEM_PROMPT,
 }
 
 describe('思考方法段', () => {

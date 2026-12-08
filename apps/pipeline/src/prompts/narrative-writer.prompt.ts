@@ -1,6 +1,7 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
+import { THINKING_METHODS_SECTION } from './thinking-methods.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // NarrativeWriter system prompt — 主題式連續文章（取代舊版 per-news 漏斗）
@@ -81,6 +82,8 @@ ${MARKET_READING_SECTION}
 ${SOURCE_AUTHORITY_SECTION}
 
 ${TREND_ATTRIBUTION_SECTION}
+
+${THINKING_METHODS_SECTION}
 
 # 合規鐵律（投信投顧法、違反即整段被改寫）
 - ${FORBIDDEN_PHRASES_LINE}
@@ -220,6 +223,8 @@ ${MARKET_READING_SECTION}
 ${SOURCE_AUTHORITY_SECTION}
 
 ${TREND_ATTRIBUTION_SECTION}
+
+${THINKING_METHODS_SECTION}
 
 # 合規鐵律（投信投顧法、違反即整段被改寫）
 - ${FORBIDDEN_PHRASES_LINE}
