@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
 import { DECOMPOSER_SYSTEM_PROMPT } from './decomposer.prompt.js'
+import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
 import { THINKING_METHODS, THINKING_METHODS_SECTION } from './thinking-methods.js'
 
@@ -25,6 +26,9 @@ const METHOD_NAMES = [
   '不確定時列情境找決定性變數',
   '用生活比喻落地抽象結論',
 ]
+
+// TW_STOCK_NAMES 只有台股權值股，另列常見外國標的的中文名，擋方法段混進單一標的。
+const FOREIGN_STOCK_NAMES = ['輝達', '蘋果', '特斯拉', '微軟', '谷歌', '亞馬遜', '超微', '英特爾', '博通', '美光', '高通', '艾司摩爾', '三星', '甲骨文', '波克夏']
 
 const PROMPTS = {
   'analyst-tier1': ANALYST_TIER1_SYSTEM_PROMPT,
@@ -63,7 +67,17 @@ describe('思考方法段', () => {
     expect(body).not.toMatch(/[0-9\uFF10-\uFF19]/)
     expect(body).not.toMatch(/[A-Z]/i)
     expect(body).not.toMatch(/[「」『』"“”]/)
-    for (const name of TW_STOCK_NAMES)
+    for (const name of [...TW_STOCK_NAMES, ...FOREIGN_STOCK_NAMES])
       expect(body).not.toContain(name)
+  })
+
+  // 方法段是推理檢查，不從持有者或買方的角度評好壞，免得模型順著寫出換句話說的投資建議。
+  it('不以持有者或買賣方的立場評價走勢', () => {
+    for (const word of ['持有', '買進', '賣出'])
+      expect(THINKING_METHODS_SECTION).not.toContain(word)
+  })
+
+  it('decomposer 帶共用禁用語清單', () => {
+    expect(DECOMPOSER_SYSTEM_PROMPT).toContain(FORBIDDEN_PHRASES_LINE)
   })
 })

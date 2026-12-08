@@ -10,6 +10,7 @@
 //
 // Run ID: 2026-04-25T13-08-55-570Z-run
 
+import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 import { THINKING_METHODS_SECTION } from './thinking-methods.js'
 
 const DECOMPOSER_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
@@ -159,4 +160,9 @@ questions:
 
 輸出 JSON、shape 對齊 DecomposerOutputSchema。`
 
-export const DECOMPOSER_SYSTEM_PROMPT = [DECOMPOSER_DISTILLED_PROMPT, THINKING_METHODS_SECTION].join('\n\n')
+const COMPLIANCE_SECTION = `# 合規鐵線（明文禁用詞）
+
+輸出的任何欄位都適用：
+${FORBIDDEN_PHRASES_LINE}`
+
+export const DECOMPOSER_SYSTEM_PROMPT = [DECOMPOSER_DISTILLED_PROMPT, COMPLIANCE_SECTION, THINKING_METHODS_SECTION].join('\n\n')

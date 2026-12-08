@@ -1,6 +1,6 @@
 // analyst tier1／tier2、decomposer、synthesizer 共用的思考方法（#234）：baguanomics 從財經直播的思路軌跡歸納的跨題目轉折習慣，
 // 取自 run 2026-12-08T02-13-37-825Z 的 compiled/items 方法條目，只收方法名、做法與何時用；軌跡（逐字稿引句與影片連結）不進 repo。
-// 方法段不得含阿拉伯數字（編號除外）、英文、引號與單一標的名稱，thinking-methods.test.ts 守著。
+// 方法段不得含阿拉伯數字（編號除外）、英文、引號，也不得含 thinking-methods.test.ts 名單裡的標的名稱；M07 原文的持有者與買方立場已改寫成中性問法。
 
 export interface ThinkingMethod {
   /** baguanomics 方法條目編號，例 'M01' */
@@ -50,7 +50,7 @@ export const THINKING_METHODS: readonly ThinkingMethod[] = [
   {
     id: 'M07',
     name: '拉長時間尺度重看當下',
-    description: '當短期走勢讓人覺得難受或不合理，把時間軸拉到更久之後回頭看。問自己屆時這段走勢重不重要、對持有或買進的人是好是壞。',
+    description: '當短期走勢讓人覺得難受或不合理，把時間軸拉到更久之後回頭看。問自己屆時這段走勢還重不重要，放進更長的趨勢裡又代表什麼。',
     whenToUse: '短期漲跌或盤整讓人焦慮、懷疑自己判斷時。',
   },
   {
