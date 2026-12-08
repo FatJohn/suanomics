@@ -9,6 +9,8 @@
 //
 // Run ID: 2026-04-25T13-08-55-570Z-run
 
+import { THINKING_METHODS_SECTION } from './thinking-methods.js'
+
 const DECOMPOSER_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
 
 ## 用詞與可讀性
@@ -157,4 +159,4 @@ questions:
 輸出 JSON、shape 對齊 DecomposerOutputSchema。`
 
 // 手寫組合：regen 只換 DECOMPOSER_DISTILLED_PROMPT 的 template body，不要動這行。
-export const DECOMPOSER_SYSTEM_PROMPT = DECOMPOSER_DISTILLED_PROMPT
+export const DECOMPOSER_SYSTEM_PROMPT = [DECOMPOSER_DISTILLED_PROMPT, THINKING_METHODS_SECTION].join('\n\n')

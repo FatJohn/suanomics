@@ -1,4 +1,5 @@
 import type { AgentName } from '../agents/models.js'
+import type { ThinkingMethod } from './thinking-methods.js'
 import { readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +24,7 @@ import { NEWS_CATEGORIZER_SYSTEM_PROMPT } from './news-categorizer.prompt.js'
 import { NEWS_TAGGER_SYSTEM_PROMPT } from './news-tagger.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
+import { THINKING_METHODS } from './thinking-methods.js'
 import { NET_READ_PROMPT, RISK_PROMPT, SUPPORT_PROMPT } from './viewpoints-debate.prompt.js'
 
 // 產生 docs/prompt-specs/agents/<agent>.md：baguanomics 讀的「目標 prompt 規格」（ADR 0008）。
@@ -39,6 +41,8 @@ interface AgentSpec {
   appendices?: Record<string, string>
   schemas: Record<string, z.ZodType>
   garnishTerms?: readonly string[]
+  /** 已併入 prompt 全文的思考方法，另列成獨立一段讓 baguanomics 逐條辨識。 */
+  thinkingMethods?: readonly ThinkingMethod[]
 }
 
 // v0 packages/prompt-research 的 GARNISH_DENYLIST 原樣：不得當固定收尾的抽象評價詞。v0 對被編譯的
@@ -60,16 +64,17 @@ const SPECS: Record<AgentName, AgentSpec> = {
   'news-tagger': { frameStyle: 'none', prompts: { NEWS_TAGGER_SYSTEM_PROMPT }, schemas: { NewsTaggerResponse: schemas.NewsTaggerResponse } },
   'chain-grouper': { frameStyle: 'none', prompts: { CHAIN_GROUPER_SYSTEM_PROMPT }, schemas: { ChainGrouperResponse: schemas.ChainGrouperResponse } },
   'corpus-entity-summary': { frameStyle: 'none', prompts: { 'buildEntitySummaryPrompt()': buildEntitySummaryPrompt() }, schemas: { CorpusEntitySummaryResponse: schemas.CorpusEntitySummaryResponse } },
-  'decomposer': { frameStyle: 'decomposer', prompts: { DECOMPOSER_SYSTEM_PROMPT }, schemas: { DecomposerResponse: schemas.DecomposerResponse }, garnishTerms: GARNISH_TERMS },
+  'decomposer': { frameStyle: 'decomposer', prompts: { DECOMPOSER_SYSTEM_PROMPT }, schemas: { DecomposerResponse: schemas.DecomposerResponse }, garnishTerms: GARNISH_TERMS, thinkingMethods: THINKING_METHODS },
   'analyst-tier1': {
     frameStyle: 'analyst',
     prompts: { ANALYST_TIER1_SYSTEM_PROMPT },
     appendices: { CLAIMS_PROMPT_SECTION },
     schemas: { AnalystTier1Response: schemas.AnalystTier1Response, AnalystTier1WithClaimsResponse: schemas.AnalystTier1WithClaimsResponse },
     garnishTerms: GARNISH_TERMS,
+    thinkingMethods: THINKING_METHODS,
   },
-  'analyst-tier2': { frameStyle: 'analyst', prompts: { ANALYST_TIER2_SYSTEM_PROMPT }, schemas: { AnalystTier2Response: schemas.AnalystTier2Response }, garnishTerms: GARNISH_TERMS },
-  'synthesizer': { frameStyle: 'synthesizer', prompts: { SYNTHESIZER_SYSTEM_PROMPT }, schemas: { SynthesizerResponse: schemas.SynthesizerResponse }, garnishTerms: GARNISH_TERMS },
+  'analyst-tier2': { frameStyle: 'analyst', prompts: { ANALYST_TIER2_SYSTEM_PROMPT }, schemas: { AnalystTier2Response: schemas.AnalystTier2Response }, garnishTerms: GARNISH_TERMS, thinkingMethods: THINKING_METHODS },
+  'synthesizer': { frameStyle: 'synthesizer', prompts: { SYNTHESIZER_SYSTEM_PROMPT }, schemas: { SynthesizerResponse: schemas.SynthesizerResponse }, garnishTerms: GARNISH_TERMS, thinkingMethods: THINKING_METHODS },
   'editor': { frameStyle: 'none', prompts: { EDITOR_SYSTEM_PROMPT }, schemas: { EditorResponse: schemas.EditorResponse } },
   'viewpoints-debate': {
     frameStyle: 'none',
@@ -126,6 +131,11 @@ function renderSpec(agent: AgentName, spec: AgentSpec): string {
   ]
   if (spec.appendices) {
     lines.push('', '## 條件附加段', '', '下列段落只在特定條件接在上面的 prompt 之後。', ...textBlocks(spec.appendices))
+  }
+  if (spec.thinkingMethods) {
+    lines.push('', '## 思考方法', '', '下列方法已併入上面的 prompt 全文，這裡逐條列出供比對。')
+    for (const m of spec.thinkingMethods)
+      lines.push('', `### ${m.id} ${m.name}`, '', `- 做法：${m.description}`, `- 何時用：${m.whenToUse}`)
   }
   lines.push('', '## 輸出 schema')
   for (const [name, schema] of Object.entries(spec.schemas)) {
