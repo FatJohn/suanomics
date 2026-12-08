@@ -127,3 +127,10 @@ function renderThinkingMethodsSection(methods: readonly ThinkingMethod[]): strin
 }
 
 export const THINKING_METHODS_SECTION = renderThinkingMethodsSection(THINKING_METHODS)
+
+// editor、narrative-writer、podcast-writer 寫的是讀者看得到的文字、工作是轉述上游推論：方法若被拿來生出新因果、
+// 已反映程度或拉長看的安撫句，這類換句話說的走向判斷不含禁用語，compliance gate 擋不到（#234 fresh review）。
+export const WRITER_THINKING_METHODS_GUARD = `# 思考方法的使用界線
+你寫的是讀者看得到的文字：下面的思考方法只用來檢查輸入材料裡已有的推論與因果站不站得住，不據此新增輸入材料沒有的因果，也不把方法的結論寫成走向、已反映程度、時點或安撫讀者的說法。`
+
+export const WRITER_THINKING_METHODS_SECTION = [WRITER_THINKING_METHODS_GUARD, THINKING_METHODS_SECTION].join('\n\n')

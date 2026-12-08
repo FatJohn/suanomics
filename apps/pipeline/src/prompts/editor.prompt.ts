@@ -1,7 +1,7 @@
 import { FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { MAX_TITLE_ONLY_NEWS } from '../orchestrator/title-only-quota.js'
 import { DATA_DATE_SECTION } from './data-reading.js'
-import { THINKING_METHODS_SECTION } from './thinking-methods.js'
+import { WRITER_THINKING_METHODS_SECTION } from './thinking-methods.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // 手寫 editor prompt。選稿平衡對齊 ADR 0007 的六類（總經/地緣/產業/能源/天災公衛/其他）。
@@ -54,8 +54,8 @@ export const EDITOR_SYSTEM_PROMPT = `你是財經日報的執行主編。每天�
 
 ${DATA_DATE_SECTION}
 
-${TREND_ATTRIBUTION_SECTION}
+${WRITER_THINKING_METHODS_SECTION}
 
-${THINKING_METHODS_SECTION}
+${TREND_ATTRIBUTION_SECTION}
 
 輸出 JSON、shape 對齊 EditorOutputSchema。`
