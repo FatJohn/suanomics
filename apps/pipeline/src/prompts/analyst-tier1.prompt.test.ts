@@ -47,53 +47,21 @@ describe('analyst tier1 system prompt macro frames wiring', () => {
   })
 })
 
-// 2026-12-05 從財經直播 10 集蒸餾的框架與中性用詞。
-describe('yt-finance-live 2026-12-05 frames and neutral terms', () => {
-  const frameBlock = (name: string): string => {
-    const start = ANALYST_TIER1_SYSTEM_PROMPT.indexOf(`### [from: yt-finance-live] ${name}`)
-    if (start === -1)
-      return ''
-    const next = ANALYST_TIER1_SYSTEM_PROMPT.slice(start + 1).search(/\n(?:### |輸出 JSON)/)
-    return ANALYST_TIER1_SYSTEM_PROMPT.slice(start, start + 1 + next)
-  }
-  const names = [
+// PR #230 從財經直播 12/5 蒸餾併進的六條題目型框架已撤回（#235），中性用詞保留。
+describe('yt-finance-live 2026-12-05 frames withdrawn, neutral terms kept', () => {
+  it.each([
     '恐慌指數急跌後的「歷史報酬樣本可比性」檢查',
     '估值指標的「分子分母口徑」核對',
     '避險基金的「淨槓桿與總槓桿去化」判讀',
     'AI 資料中心的「建置與電力供給落差」框架',
     '供應鏈訂單的「長鞭效應」逐層比對',
     '外資買賣超的「20 日累計與日均」拆解',
-  ]
-
-  it.each(names)('includes frame %s with questions, passing the compliance check', (name) => {
-    const block = frameBlock(name)
-    expect(block).toContain('description: ')
-    expect(block).toContain('questions:')
-    expect(checkCompliance(block)).toBeNull()
+  ])('no longer includes frame %s', (name) => {
+    expect(ANALYST_TIER1_SYSTEM_PROMPT).not.toContain(name)
   })
 
-  it('keeps the 長鞭效應 frame free of figures, whose source is unknown', () => {
-    const block = frameBlock('供應鏈訂單的「長鞭效應」逐層比對')
-    expect(block).not.toBe('')
-    expect(block).not.toMatch(/\d/)
-  })
-
-  it('tells the 歷史報酬 frame not to treat the sample as a basis for later moves', () => {
-    const block = frameBlock('恐慌指數急跌後的「歷史報酬樣本可比性」檢查')
-    expect(block).toContain('不當成後續走勢的依據')
-    expect(block).toContain('同一句寫明歷史報酬不代表未來表現')
-  })
-
-  it('does not describe foreign selling as 提款', () => {
-    const block = frameBlock('外資買賣超的「20 日累計與日均」拆解')
-    expect(block).not.toBe('')
-    expect(block).not.toContain('提款')
-  })
-
-  it('does not presume 投信 and 自營商 are net buyers', () => {
-    const block = frameBlock('外資買賣超的「20 日累計與日均」拆解')
-    expect(block).toContain('各自的買賣超方向與金額')
-    expect(block).not.toContain('同期的買超金額')
+  it('keeps the 16 distilled frames from before PR #230', () => {
+    expect(ANALYST_TIER1_SYSTEM_PROMPT.match(/^### \[from: /gm)?.length).toBe(16)
   })
 
   it('lists the neutral term replacements in 用詞與可讀性', () => {

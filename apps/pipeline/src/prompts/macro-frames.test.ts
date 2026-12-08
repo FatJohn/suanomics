@@ -74,18 +74,15 @@ describe('macro frames data integrity', () => {
     )
     expect(frame?.questions.length ?? 0, 'has depth questions').toBeGreaterThanOrEqual(3)
   })
-  // 短端資金鏈的問題沒有對應的快照序列，只在素材有資料時才答；snapshotRefs 不因此增加。
-  it('extends the liquidity frame to short-end funding without new snapshot refs', () => {
+  // PR #230 加的短端資金鏈套用條件與題目已撤回（#235），回到之前的內容。
+  it('keeps the liquidity frame as it was before PR #230', () => {
     const frame = MACRO_FRAMES.find(f => f.id === 'liquidity-monetary')
-    for (const cue of ['公債買回', 'SOFR', '逆回購'])
-      expect(frame?.whenToApply, cue).toContain(cue)
-    const questions = frame?.questions.join('\n') ?? ''
-    for (const cue of ['應賣申請的倍數', '準備金利率', '逆回購'])
-      expect(questions, cue).toContain(cue)
-    expect(questions.match(/素材有/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
-    // 附買回與逆回購方向相反，題目要寫明哪個注入、哪個回收，不合成一句「吸收緊張」。
-    expect(questions).toContain('常備附買回（央行注入資金）')
-    expect(questions).toContain('隔夜逆回購（央行回收資金）')
+    expect(frame?.whenToApply).toBe('出現 M2、貨幣供給、流動性、Fed 資產負債表時')
+    expect(frame?.questions).toEqual([
+      'M2 年增率的方向反映貨幣環境寬鬆還是緊縮？與政策利率方向是否一致？',
+      '當前行情較像資金驅動（流動性充沛推升估值）還是基本面驅動（獲利成長）？',
+      '流動性收縮對高估值/投機性資產的領先風險為何？',
+    ])
     expect(frame?.snapshotRefs).toEqual(['us-m2-yoy', 'us-fed-funds'])
   })
 })

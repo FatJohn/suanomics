@@ -6,14 +6,13 @@
 // 與 skill-saas-metrics-coach 兩條（對總經 brief 相關性低）；新增 3 條數據解讀型 yt frames
 // （物流韌性結構性通膨、單核經濟 GDP 拆解、信貸脈衝信用風險）。frames 總量 16。
 //
-// 2026-12-05 promote：新增 6 條 yt frames（歷史報酬樣本可比性、估值口徑、避險基金槓桿、
-// 資料中心電力、長鞭效應、外資 20 日日均）與一行中性用詞替換。frames 總量 22。
+// 2026-12-05 promote 的 6 條 yt frames 已撤回（#235：題目型清單不是思考脈絡），只留一行中性用詞替換。
+// frames 總量 16。
 //
 // Frames derived from:
 //   - skill-financial-analyst                  (https://raw.githubusercontent.com/alirezarezvani/claude-skills/main/finance/financial-analyst/SKILL.md)
 //   - yt-finance-live                          (run 2026-04-25T13-08-55-570Z)
 //   - yt-finance-live                          (run 2026-06-13T02-17-09-428Z)
-//   - yt-finance-live                          (run 2026-12-05T13-09-13-870Z)
 
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { renderMacroFramesSection } from './macro-frames.js'
@@ -21,7 +20,7 @@ import { MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
-// 結構：ANALYST_TIER1_SYSTEM_PROMPT = TIER1_DISTILLED_PROMPT（蒸餾來的 22 條 frame）
+// 結構：ANALYST_TIER1_SYSTEM_PROMPT = TIER1_DISTILLED_PROMPT（蒸餾來的 16 條 frame）
 // + 手寫段落（時間框架、資料日、利率路徑、市場判讀檢查、論據來源、轉述走向說法）+ renderMacroFramesSection()（手寫 macro pack、放最後）。
 
 const TIER1_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
@@ -165,48 +164,6 @@ questions:
   - 相關企業的債務增長率是否與其產能與獲利擴張速度匹配、還是脫節？
   - 相關企業或行業的 CDS 價格是否出現異常波動？
   - 銀行對該產業信貸擴張時是否同步增加避險、暗示風險定價上升？
-
-### [from: yt-finance-live] 恐慌指數急跌後的「歷史報酬樣本可比性」檢查
-description: 素材引用恐慌指數（VIX）短期急跌後的歷史報酬統計時，先看樣本怎麼篩（幾天內跌幅多少、歷史上有幾次），再以目前的基本面與流動性條件檢查樣本是否可比。統計只描述歷史樣本，不當成後續走勢的依據；寫出這類報酬數字時，同一句寫明歷史報酬不代表未來表現；素材沒有這類統計時不套用、不自行計算。
-questions:
-  - 這次恐慌指數的跌幅用什麼天數計算、在歷史樣本中排第幾？
-  - 同條件樣本有幾次、之後三個月、半年、一年報酬的平均值與中位數各是多少？
-  - 目前的回檔頻率、基本面與流動性條件和樣本期間相比是否可比？不可比的地方在哪？
-
-### [from: yt-finance-live] 估值指標的「分子分母口徑」核對
-description: 引用總市值占 GDP（巴菲特指標）或跨國、跨期比較估值時，先確認分子與分母的統計範圍：分子可能因境外投資人持股而放大，分母 GDP 採屬地主義、不含企業境外收益。總市值占 GDP 與本益比方向相反時，兩者分母不同（GDP 與企業盈餘），可以同時成立，寫出各自的分母，不擇一當結論。
-questions:
-  - 總市值中境外投資人持有的比重多高？跨國比較時各國境外資金參與程度是否相近？
-  - 分母 GDP 是否排除企業的境外收益，使指標對海外營收占比高的市場偏高？
-  - 總市值占 GDP 與本益比的變化方向是否相反？盈餘上修是否快於股價漲幅，使本益比下降？
-
-### [from: yt-finance-live] 避險基金的「淨槓桿與總槓桿去化」判讀
-description: 行情反彈或下跌途中要判斷機構是否還有被迫賣出的壓力時，看避險基金淨槓桿比率的回落幅度與目前水位，並和總槓桿分開看（淨槓桿是多空部位相抵後的曝險、總槓桿是多空部位合計）。素材沒有槓桿數據時不套用。
-questions:
-  - 淨槓桿比率自高點回落多少、目前水位在歷史區間的什麼位置？
-  - 總槓桿是否同步下降，還是只有淨槓桿下降？
-  - 和過去關稅衝擊或地緣衝突時期相比，這次去槓桿的速度是否相近？
-
-### [from: yt-finance-live] AI 資料中心的「建置與電力供給落差」框架
-description: 資料中心建置規模的成長速度高於發電量成長時，下一階段的瓶頸可能從晶片移到電力。比較兩者成長率，並以住宅電價變化與新增發電裝置容量檢查供給是否跟得上。
-questions:
-  - 資料中心建置成長率與總發電量成長率相差幾倍？
-  - 住宅電價年增幅是否已反映電力供需缺口？
-  - 是否有已完工的資料中心因供電未到位而無法啟用？
-
-### [from: yt-finance-live] 供應鏈訂單的「長鞭效應」逐層比對
-description: 供應鏈訂單大幅增加或放緩時，從終端需求的變化率出發，逐層比對雲端服務商、伺服器廠、晶片與記憶體廠的採購增幅，檢查上游的採購與擴產是否大於終端實際需求（超額備貨），並看各層庫存天數與訂單能見度。各層數字只用素材提供的，素材沒有就寫資料未涵蓋。
-questions:
-  - 終端需求的實際變化率是多少？
-  - 各層採購的放大倍數和終端需求變化是否相符？
-  - 各層庫存天數與訂單能見度是否已開始反轉？
-
-### [from: yt-finance-live] 外資買賣超的「20 日累計與日均」拆解
-description: 外資連續多日賣超時，把過去 20 個交易日的累計買賣超換算成日均值、統計買超與賣超天數，並和投信、自營商同期的買賣方向並列，判斷賣超規模是擴大還是收斂。只在素材有逐日或累計法人買賣超時套用，不自行補數字。
-questions:
-  - 過去 20 個交易日外資買賣超的日均金額是多少、近日單日金額相比是擴大還是收斂？
-  - 這 20 個交易日中買超與賣超各幾天？
-  - 投信與自營商同期各自的買賣超方向與金額為何？為買超時，相對外資賣超的比例是多少？
 
 輸出 JSON、shape 對齊 AnalystOutputSchema。
 
