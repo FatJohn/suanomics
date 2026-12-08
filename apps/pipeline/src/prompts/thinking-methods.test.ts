@@ -2,10 +2,15 @@ import { checkCompliance, containsForbiddenPhrase, TW_STOCK_NAMES } from '@suano
 import { describe, expect, it } from 'vitest'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
+import { DATA_DATE_SECTION } from './data-reading.js'
 import { DECOMPOSER_SYSTEM_PROMPT } from './decomposer.prompt.js'
+import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
+import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
+import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
-import { THINKING_METHODS, THINKING_METHODS_SECTION } from './thinking-methods.js'
+import { THINKING_METHODS, THINKING_METHODS_SECTION, WRITER_THINKING_METHODS_GUARD, WRITER_THINKING_METHODS_SECTION } from './thinking-methods.js'
+import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 const METHOD_NAMES = [
   '拆開內部結構辨輪動或全面撤退',
@@ -35,6 +40,10 @@ const PROMPTS = {
   'analyst-tier2': ANALYST_TIER2_SYSTEM_PROMPT,
   'decomposer': DECOMPOSER_SYSTEM_PROMPT,
   'synthesizer': SYNTHESIZER_SYSTEM_PROMPT,
+  'editor': EDITOR_SYSTEM_PROMPT,
+  'narrative-writer 日報': NARRATIVE_WRITER_SYSTEM_PROMPT,
+  'narrative-writer 週報': NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT,
+  'podcast-writer': PODCAST_WRITER_SYSTEM_PROMPT,
 }
 
 describe('思考方法段', () => {
@@ -51,6 +60,33 @@ describe('思考方法段', () => {
     expect(prompt).toContain(THINKING_METHODS_SECTION)
     for (const name of METHOD_NAMES)
       expect(prompt).toContain(name)
+  })
+
+  // 寫讀者文字的 agent 轉述上游推論，方法只能拿來檢查，不能生出新因果或走向說法；分析 agent 不受這條限制。
+  describe('寫讀者文字的 agent', () => {
+    const writers = [EDITOR_SYSTEM_PROMPT, NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT, PODCAST_WRITER_SYSTEM_PROMPT]
+    const analysts = [ANALYST_TIER1_SYSTEM_PROMPT, ANALYST_TIER2_SYSTEM_PROMPT, DECOMPOSER_SYSTEM_PROMPT, SYNTHESIZER_SYSTEM_PROMPT]
+
+    it('方法段前面帶使用界線：只檢查已有的推論、不新增因果、不寫成走向或安撫讀者', () => {
+      expect(WRITER_THINKING_METHODS_GUARD).toContain('不據此新增輸入材料沒有的因果')
+      expect(WRITER_THINKING_METHODS_GUARD).toContain('不把方法的結論寫成走向、已反映程度、時點或安撫讀者的說法')
+      for (const prompt of writers)
+        expect(prompt).toContain(WRITER_THINKING_METHODS_SECTION)
+      for (const prompt of analysts)
+        expect(prompt).not.toContain(WRITER_THINKING_METHODS_GUARD)
+    })
+
+    it('使用界線通過 checkCompliance', () => {
+      expect(checkCompliance(WRITER_THINKING_METHODS_GUARD)).toBeNull()
+    })
+
+    it('editor 的方法段夾在資料日與轉述走向兩段之間，輸出格式指示不落在方法段底下', () => {
+      const methods = EDITOR_SYSTEM_PROMPT.indexOf(WRITER_THINKING_METHODS_SECTION)
+      expect(methods).toBeGreaterThan(-1)
+      expect(methods).toBeGreaterThan(EDITOR_SYSTEM_PROMPT.indexOf(DATA_DATE_SECTION))
+      expect(methods).toBeLessThan(EDITOR_SYSTEM_PROMPT.indexOf(TREND_ATTRIBUTION_SECTION))
+      expect(EDITOR_SYSTEM_PROMPT.trimEnd().endsWith(`${TREND_ATTRIBUTION_SECTION}\n\n輸出 JSON、shape 對齊 EditorOutputSchema。`)).toBe(true)
+    })
   })
 
   it('通過 checkCompliance 與共用禁用語清單', () => {

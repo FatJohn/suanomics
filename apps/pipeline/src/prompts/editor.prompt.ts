@@ -1,6 +1,7 @@
 import { FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { MAX_TITLE_ONLY_NEWS } from '../orchestrator/title-only-quota.js'
 import { DATA_DATE_SECTION } from './data-reading.js'
+import { WRITER_THINKING_METHODS_SECTION } from './thinking-methods.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // 手寫 editor prompt。選稿平衡對齊 ADR 0007 的六類（總經/地緣/產業/能源/天災公衛/其他）。
@@ -52,6 +53,8 @@ export const EDITOR_SYSTEM_PROMPT = `你是財經日報的執行主編。每天�
 - dailyThesis 與 mainThemes 引用市場數據或評價某個市場的行情時，守下列資料日規則；台股最近收盤是哪一天，看「市場收盤時間框架」。
 
 ${DATA_DATE_SECTION}
+
+${WRITER_THINKING_METHODS_SECTION}
 
 ${TREND_ATTRIBUTION_SECTION}
 

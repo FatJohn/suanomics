@@ -1,4 +1,4 @@
-// analyst tier1／tier2、decomposer、synthesizer 共用的思考方法（#234）：baguanomics 從財經直播的思路軌跡歸納的跨題目轉折習慣，
+// analyst tier1／tier2、decomposer、synthesizer、editor、narrative-writer、podcast-writer 共用的思考方法（#234）：baguanomics 從財經直播的思路軌跡歸納的跨題目轉折習慣，
 // 取自 run 2026-12-08T02-13-37-825Z 的 compiled/items 方法條目，只收方法名、做法與何時用；軌跡（逐字稿引句與影片連結）不進 repo。
 // 方法段不得含阿拉伯數字（編號除外）、英文、引號，也不得含 thinking-methods.test.ts 名單裡的標的名稱；M07 原文的持有者與買方立場已改寫成中性問法。
 
@@ -127,3 +127,10 @@ function renderThinkingMethodsSection(methods: readonly ThinkingMethod[]): strin
 }
 
 export const THINKING_METHODS_SECTION = renderThinkingMethodsSection(THINKING_METHODS)
+
+// editor、narrative-writer、podcast-writer 寫的是讀者看得到的文字、工作是轉述上游推論：方法若被拿來生出新因果、
+// 已反映程度或拉長看的安撫句，這類換句話說的走向判斷不含禁用語，compliance gate 擋不到（#234 fresh review）。
+export const WRITER_THINKING_METHODS_GUARD = `# 思考方法的使用界線
+你寫的是讀者看得到的文字：下面的思考方法只用來檢查輸入材料裡已有的推論與因果站不站得住，不據此新增輸入材料沒有的因果，也不把方法的結論寫成走向、已反映程度、時點或安撫讀者的說法。`
+
+export const WRITER_THINKING_METHODS_SECTION = [WRITER_THINKING_METHODS_GUARD, THINKING_METHODS_SECTION].join('\n\n')
