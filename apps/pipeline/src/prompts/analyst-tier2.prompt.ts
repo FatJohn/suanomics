@@ -1,6 +1,7 @@
 import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
+import { THINKING_METHODS_SECTION } from './thinking-methods.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // Tier 2 Analyst system prompt
@@ -40,6 +41,8 @@ ${MARKET_READING_SECTION}
 ${SOURCE_AUTHORITY_SECTION}
 
 ${TREND_ATTRIBUTION_SECTION}
+
+${THINKING_METHODS_SECTION}
 
 # 合規鐵線（明文禁用詞、會被 post-hoc gate 攔下）
 
