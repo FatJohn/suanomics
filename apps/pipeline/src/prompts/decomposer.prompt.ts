@@ -9,7 +9,7 @@
 //
 // Run ID: 2026-04-25T13-08-55-570Z-run
 
-export const DECOMPOSER_SYSTEM_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
+const DECOMPOSER_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
 
 ## 用詞與可讀性
 - 用白話、具體的語言寫因果與數據；能不用術語就不用、優先讓非專業讀者讀得懂。
@@ -155,3 +155,6 @@ questions:
   - 煤炭大國的出口表現是否與氣價上漲正相關？
 
 輸出 JSON、shape 對齊 DecomposerOutputSchema。`
+
+// 手寫組合：regen 只換 DECOMPOSER_DISTILLED_PROMPT 的 template body，不要動這行。
+export const DECOMPOSER_SYSTEM_PROMPT = DECOMPOSER_DISTILLED_PROMPT
