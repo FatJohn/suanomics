@@ -135,7 +135,6 @@ function emitSynthAudit(onCall: ((r: LlmCallRecord) => void) | undefined, synthF
 // throw 整個 job、不如截斷取前 N 字、保留 prose 連續性。
 // reasoning / rationale 上限同步拉到 600。
 // 解耦後：不再 force disclaimer 常數、也不 clamp citations（那是組裝層的職責）。
-// truncate 實作在 _truncate.ts：prose 欄位（reasoning/rationale）走句界截斷 truncateAtSentence、summary 走 truncateSummary（另丟結尾導引句）、headline 仍 truncateString。
 function normalizeForSynthesizerSchema(raw: unknown): unknown {
   if (!raw || typeof raw !== 'object')
     return raw
