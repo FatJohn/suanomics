@@ -126,3 +126,43 @@ describe('finalizeBriefSafety summary clamp (#239)', () => {
     expect(out.summary).toBe(body)
   })
 })
+
+// #240：連動鏈從 2 年期殖利率與政策利率的差距推出政策方向，素材沒有這個判斷的來源。
+describe('finalizeBriefSafety rate-gap policy inference in cascade chains', () => {
+  const chain = (mechanism: string): NonNullable<MarketBrief['cascadeChains']>[number] => ({
+    industry: '金融',
+    mechanism,
+    affectedTickers: [],
+    direction: 'neutral',
+    citations: [],
+  })
+  const brief = (mechanism: string): MarketBrief => ({
+    headline: 'h',
+    summary: 's',
+    relatedNews: [],
+    affectedIndustries: [],
+    relatedETFs: [],
+    reasoningChain: ['步驟一', '步驟二'],
+    citations: [{ title: 't', url: 'https://real/1', quote: 'q' }],
+    disclaimer: MarketBriefDisclaimer,
+    cascadeChains: [chain(mechanism)],
+  })
+  const LEVELS = '美債 2 年期殖利率 4.61%（12/4），聯邦資金利率目標區間 3.50%–3.75%（10/30）。'
+  const INFERENCE = '兩者期限與資料日不同，相減差距 0.86 個百分點，與政策利率走高的預期方向一致。'
+
+  it('drops the inference sentence and keeps the level sentence', () => {
+    const out = finalizeBriefSafety(brief(`${LEVELS}${INFERENCE}`))
+    expect(out.cascadeChains?.[0]?.mechanism).toBe(LEVELS)
+  })
+
+  it('falls back to the placeholder when the whole mechanism is the inference', () => {
+    const out = finalizeBriefSafety(brief(INFERENCE))
+    expect(out.cascadeChains?.[0]?.mechanism).toBe('（內容因合規調整已移除）')
+  })
+
+  it('leaves a FedWatch-sourced direction alone', () => {
+    const sourced = 'FedWatch 顯示 12 月降息機率升至 70%，美債 2 年期殖利率同步回落，聯邦資金利率目標區間仍為 3.50%–3.75%。'
+    const out = finalizeBriefSafety(brief(sourced))
+    expect(out.cascadeChains?.[0]?.mechanism).toBe(sourced)
+  })
+})

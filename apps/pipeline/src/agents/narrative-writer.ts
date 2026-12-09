@@ -16,6 +16,7 @@ import { callAgent } from './call-agent.js'
 import { CostGateError } from './cost-gate.js'
 import { READER_SNAPSHOT_HEADING } from './market-snapshot-section.js'
 import { checkNarrativeClaimBinding, warnClaimBindingIssues } from './narrative-claim-binding.js'
+import { stripNarrativeFactSentences } from './narrative-fact-sentences.js'
 import { stripNarrativeGapSentences, warnGapSentences } from './narrative-gap-sentences.js'
 import {
   clampString,
@@ -177,7 +178,7 @@ export async function callNarrativeWriter(
       const { sanitized, count } = sanitizeNarrativeForbidden(narrative)
       const gap = stripNarrativeGapSentences(clampNarrativeStringFields(sanitized))
       warnGapSentences(gap)
-      const clamped = gap.narrative
+      const clamped = stripNarrativeFactSentences(gap.narrative)
       // sanity re-parse（sanitize+clamp+刪缺口句後仍然合 schema）
       const reCandidate = { ...p.brief, narrative: clamped }
       const reParsed = MarketBriefSchema.parse(reCandidate)

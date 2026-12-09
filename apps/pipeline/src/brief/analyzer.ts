@@ -1,5 +1,5 @@
 import type { MarketBrief, MarketBriefCitation } from '@suanomics/shared'
-import { checkCompliance, MarketBriefCitationSchema, MarketBriefSchema, stripViolatingProse } from '@suanomics/shared'
+import { checkCompliance, isRateGapPolicyInference, MarketBriefCitationSchema, MarketBriefSchema, stripViolatingProse, stripViolatingProseBy } from '@suanomics/shared'
 import { clampString, truncateAtSentence, truncateSummary } from '../agents/_truncate.js'
 import { rewriteText } from '../agents/narrative-shared.js'
 
@@ -144,12 +144,25 @@ function keepParsableCitationUrls(brief: MarketBrief, stats?: BriefSafetyStats):
 
 // sanitize forbidden phrases → 合規 gate：違規 → sentence-strip graceful degrade（不 throw）→ clamp → schema parse。
 export function finalizeBriefSafety(brief: MarketBrief, stats?: BriefSafetyStats): MarketBrief {
-  const sanitized = sanitizeAnalystForbiddenPhrases(keepParsableCitationUrls(brief, stats))
+  const sanitized = stripRateGapPolicyInChains(sanitizeAnalystForbiddenPhrases(keepParsableCitationUrls(brief, stats)))
   const safe = briefHasViolation(sanitized)
     ? stripBriefViolatingSentences(sanitized)
     : sanitized
   const clamped = clampMarketBriefStringFields(safe)
   return MarketBriefSchema.parse(clamped)
+}
+
+// #240：連動鏈從 2 年期殖利率與政策利率的差距推出政策方向，素材沒有這個判斷的來源，整句刪掉。
+function stripRateGapPolicyInChains(brief: MarketBrief): MarketBrief {
+  if (!brief.cascadeChains)
+    return brief
+  return {
+    ...brief,
+    cascadeChains: brief.cascadeChains.map(c => ({
+      ...c,
+      mechanism: stripViolatingProseBy(c.mechanism, isRateGapPolicyInference) || COMPLIANCE_STRIPPED_PLACEHOLDER,
+    })),
+  }
 }
 
 function clampMarketBriefStringFields(brief: MarketBrief): MarketBrief {
