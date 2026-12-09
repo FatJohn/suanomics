@@ -139,6 +139,19 @@ describe('twse-news-json 的 fetchBody', () => {
     ])
     assertBody(body)
     expect(destroy).toHaveBeenCalledTimes(1)
+    // 在 extractText 之前就 destroy 的話，真實環境下每份正文都抽不到；mock 的 extractText 不碰 proxy，只能看呼叫順序。
+    if (vi.mocked(extractText).mock.invocationCallOrder.length > 0)
+      expect(destroy.mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(extractText).mock.invocationCallOrder.at(-1) ?? Infinity)
+  })
+
+  it('釋放 proxy 失敗時，已抽到的正文照樣回傳', async () => {
+    vi.mocked(getDocumentProxy).mockResolvedValueOnce({ loadingTask: { destroy: vi.fn(async () => Promise.reject(new Error('worker gone'))) } } as never)
+    const body = await firstBody([
+      ['newsList', () => new Response(LIST, { status: 200 })],
+      ['newsDetail', () => new Response(DETAIL_WITH_PDF, { status: 200 })],
+      ['/staticFiles/', () => pdfResponse()],
+    ])
+    expect(body).toContain('45,224.29')
   })
 
   // ★ 這條釘的是「用 fields 對位」而不是「寫死 index」。少了它，把

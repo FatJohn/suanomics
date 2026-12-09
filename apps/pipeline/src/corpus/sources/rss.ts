@@ -143,7 +143,10 @@ async function fetchTwseAnnouncementBody(newsId: string, timeoutMs: number): Pro
       }
       finally {
         // unpdf 的抽取函式不會關掉傳進去的 proxy，不釋放會一路留到 process 結束（#244）。
-        await pdf.loadingTask.destroy()
+        // 釋放失敗不能蓋掉已抽到的正文，也不能被記成抓取失敗。
+        await pdf.loadingTask.destroy().catch((err: unknown) => {
+          console.warn(`[corpus] twse announcement pdf destroy failed newsId=${newsId}:`, (err as Error).message)
+        })
       }
     }
     finally {
