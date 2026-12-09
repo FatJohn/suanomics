@@ -109,3 +109,20 @@ describe('finalizeBriefSafety citation url gate', () => {
     })).toThrow()
   })
 })
+
+describe('finalizeBriefSafety summary clamp (#239)', () => {
+  it('does not leave a trailing lead-in when the summary is over 300', () => {
+    const body = `${'甲'.repeat(270)}。`
+    const out = finalizeBriefSafety({
+      headline: 'h',
+      summary: `${body}政策面有三則消息。一是聯準會${'乙'.repeat(40)}。`,
+      relatedNews: [],
+      affectedIndustries: [],
+      relatedETFs: [],
+      reasoningChain: ['步驟一', '步驟二'],
+      citations: [{ title: 't', url: 'https://real/1', quote: 'q' }],
+      disclaimer: MarketBriefDisclaimer,
+    })
+    expect(out.summary).toBe(body)
+  })
+})

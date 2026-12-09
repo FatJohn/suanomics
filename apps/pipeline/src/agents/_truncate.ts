@@ -43,3 +43,32 @@ export function truncateAtSentence(s: unknown, max: number, minLen = 0): string 
   }
   return s.slice(0, max)
 }
+
+// 摘要截斷專用（#239）：句界截斷可能剛好留下「政策面有三則消息。」這類導引句、把它要帶出的內容切掉。
+// 只在真的截斷時才丟結尾導引句，未超限的摘要原樣回傳；全部都是導引句時保留，不回空字串。
+const LEAD_IN_PATTERNS = [
+  /如下[。！？]$|以下[是為分幾0-9一二兩三四五六七八九十]|下列/,
+  /有[0-9一二兩三四五六七八九十幾數]+[則項個點件條大][^。！？，、]{0,6}[。！？]$/,
+]
+
+function lastSentenceStart(s: string): number {
+  for (let i = s.length - 2; i >= 0; i--) {
+    const ch = s[i]
+    if (ch !== undefined && SENTENCE_ENDERS.has(ch))
+      return i + 1
+  }
+  return 0
+}
+
+export function truncateSummary(s: string, max: number): string {
+  if (s.length <= max)
+    return s
+  let out = truncateAtSentence(s, max) as string
+  for (;;) {
+    const start = lastSentenceStart(out)
+    const last = out.slice(start)
+    if (start === 0 || !LEAD_IN_PATTERNS.some(p => p.test(last)))
+      return out
+    out = out.slice(0, start)
+  }
+}

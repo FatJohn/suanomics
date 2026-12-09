@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampString, truncateAtSentence, truncateString } from './_truncate.js'
+import { clampString, truncateAtSentence, truncateString, truncateSummary } from './_truncate.js'
 
 describe('clampString', () => {
   it('returns input unchanged when within max', () => {
@@ -88,5 +88,46 @@ describe('truncateAtSentence', () => {
     expect(out.length).toBeGreaterThanOrEqual(250)
     expect(out.endsWith('。')).toBe(true)
     expect(out).not.toContain('…')
+  })
+})
+
+describe('truncateSummary', () => {
+  const body = `${'甲'.repeat(80)}。`
+
+  it('returns a summary within max unchanged, even if it ends on a lead-in', () => {
+    const s = `${body}政策面有三則消息。`
+    expect(truncateSummary(s, 100)).toBe(s)
+  })
+
+  it('drops a trailing 「有 N 則…」 lead-in left by truncation', () => {
+    const s = `${body}政策面有三則消息。一是${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('drops a trailing 「如下／以下」 lead-in left by truncation', () => {
+    const s = `${body}重點整理如下。${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('drops consecutive trailing lead-ins', () => {
+    const s = `${body}以下分述。政策面有兩項變化。${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('keeps a trailing sentence that only mentions a count with content', () => {
+    const tail = '美國公布的三項數據都高於市場預期。'
+    const s = `${body}${tail}${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(`${body}${tail}`)
+  })
+
+  it('keeps a trailing sentence where 以下 means below', () => {
+    const tail = '台股跌幅收斂到1%以下。'
+    const s = `${body}${tail}${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(`${body}${tail}`)
+  })
+
+  it('keeps the lead-in when it is the only sentence left', () => {
+    const s = `政策面有三則消息。${'乙'.repeat(120)}。`
+    expect(truncateSummary(s, 100)).toBe('政策面有三則消息。')
   })
 })
