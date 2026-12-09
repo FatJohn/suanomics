@@ -46,7 +46,7 @@ describe('2026-11-26 輸入：資料日與利率方向的指示（#113 G1、G5�
 
   it('system prompt 帶資料日一致與利率方向規則（G5、G3）', () => {
     expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('不得用「同期」「同日」「同時」「當天」')
-    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('與政策利率走高的預期方向一致')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('只描述水準，不拿來判讀政策利率方向')
     expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('不得沿用降息框架')
   })
 
