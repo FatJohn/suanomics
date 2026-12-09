@@ -18,29 +18,38 @@ export function foreignFlowFromSnapshot(snapshot: string | null | undefined): Fo
   return { latest: toNumber(m[1]), previous: toNumber(m[2]) }
 }
 
-const PREVIOUS = '(?:前一?(?:個交易)?[日天筆]|前值|先前|上一?[日筆])'
-// 子句寫出「前一筆是賣」的說法；「賣壓收斂」「連續賣超」也預設了前一筆是賣。
-const IMPLIES_PREVIOUS_SELL = new RegExp(`由賣轉買|連續賣超|${PREVIOUS}[^，。；]{0,6}?(?:賣壓|賣超)|賣(?:壓|超)[^，。；]{0,4}?(?:收斂|縮小|減輕|趨緩|反轉)`)
-const IMPLIES_PREVIOUS_BUY = new RegExp(`由買轉賣|連續買超|${PREVIOUS}[^，。；]{0,6}?(?:買盤|買超)|買(?:盤|超)[^，。；]{0,4}?(?:收斂|縮小|減少|趨緩|反轉)`)
-const OTHER_SUBJECT = /投信|自營商|三大法人|法人合計|台指期|期貨|淨部位|融資|融券/
+const PREVIOUS = '(?:前一?(?:個交易)?[日天筆]|前值|上一?[日筆])'
+// 只認直接講前一筆是賣或是買的說法：「前一日的賣壓」「由賣轉買」「連續賣超 412 億元」。
+// 「賣壓收斂」「前一日美股大跌造成賣壓」時態與主詞都不確定，不判（#240 fresh review 的誤擋例）。
+// 連續買賣超後面直接接受詞（「連續賣超台積電」）是講個股，不判。
+const IMPLIES_PREVIOUS_SELL = new RegExp(`由賣轉買|連續賣超(?=\\s*[\\d，。；、]|$)|${PREVIOUS}的?(?:賣壓|賣超)`)
+const IMPLIES_PREVIOUS_BUY = new RegExp(`由買轉賣|連續買超(?=\\s*[\\d，。；、]|$)|${PREVIOUS}的?(?:買盤|買超)`)
+// 外資台指期是未平倉部位，不是現股買賣超。
+const FUTURES = /台指期|期貨|淨部位/
+const OTHER_SUBJECT = /投信|自營商|三大法人|法人合計|融資|融券/
+// 多日或週回顧講的不是快照的前一筆。
+// 「週五」「4 日」是日期，不算；「一日」不列，避免「前一日」被當成多日。
+const MULTI_DAY = /本週|上週|[兩二三四五六七八九十]+\s*(?:個交易日|日|天)|\d+\s*(?:個交易日|天)/
 
 function foreignClauses(sentence: string): string[] {
   const clauses: string[] = []
   let foreign = false
   for (const clause of sentence.split(/[，,；;]/)) {
-    if (OTHER_SUBJECT.test(clause))
+    if (FUTURES.test(clause))
       foreign = false
     else if (clause.includes('外資'))
       foreign = true
+    else if (OTHER_SUBJECT.test(clause))
+      foreign = false
     if (foreign)
       clauses.push(clause)
   }
   return clauses
 }
 
-/** 這一句描述的外資前一筆方向，是否與快照的前值正負相反。前值為 0 時不判。 */
+/** 這一句描述的外資前一筆方向，是否與快照的前值正負相反。前值為 0 或句子講多日時不判；寧可漏抓，也不刪掉正確的句子。 */
 export function contradictsForeignFlow(sentence: string, flow: ForeignFlow): boolean {
-  if (flow.previous === 0)
+  if (flow.previous === 0 || MULTI_DAY.test(sentence))
     return false
   const wrong = flow.previous > 0 ? IMPLIES_PREVIOUS_SELL : IMPLIES_PREVIOUS_BUY
   return foreignClauses(sentence).some(c => wrong.test(c))

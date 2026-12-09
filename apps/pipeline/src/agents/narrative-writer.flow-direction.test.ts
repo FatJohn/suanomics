@@ -68,4 +68,15 @@ describe('callNarrativeWriter 外資前一筆方向寫反（#240）', () => {
     const result = await callNarrativeWriter(noSnapshot)
     expect(result.narrative?.sections[0]?.takeaway).toBe(WRONG)
   })
+
+  // 週報回顧整週，句子裡的「前一日」「連續賣超」不一定是快照的前一筆。
+  it('週報不檢查', async () => {
+    vi.mocked(callAgent).mockResolvedValueOnce({
+      intro: `${'甲'.repeat(150)}。`,
+      sections: [{ heading: '外資', takeaway: WRONG, body: `${BODY_KEEP}。`, relatedNewsIds: ['n1'], citationUrls: [URL_A] }, { heading: '二', body: `${BODY_KEEP}。`, relatedNewsIds: ['n1'], citationUrls: [URL_A] }],
+      outro: `${'丁'.repeat(150)}。`,
+    })
+    const result = await callNarrativeWriter({ ...PARAMS, reportKind: 'weekend' })
+    expect(result.narrative?.sections[0]?.takeaway).toBe(WRONG)
+  })
 })

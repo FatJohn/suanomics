@@ -160,6 +160,30 @@ describe('finalizeBriefSafety rate-gap policy inference in cascade chains', () =
     expect(out.cascadeChains?.[0]?.mechanism).toBe('（內容因合規調整已移除）')
   })
 
+  // fresh review：整段判斷再從尾端逐句丟，會刪錯句也會漏刪。
+  it('drops only the inference sentence, wherever it sits', () => {
+    // 各句單看都不是推論，合起來才湊齊關鍵字。
+    const clean = '美債 2 年期殖利率高於 3.5%。聯邦資金利率目標區間仍為 3.50%–3.75%。市場對降息的討論升溫，金融股評價隨之調整。'
+    expect(finalizeBriefSafety(brief(clean)).cascadeChains?.[0]?.mechanism).toBe(clean)
+    const first = '美債 2 年期殖利率高於聯邦資金利率目標區間上限，暗示升息機率仍在。'
+    const rest = '原油期貨同步走高，航運成本上升。'
+    expect(finalizeBriefSafety(brief(`${first}${rest}`)).cascadeChains?.[0]?.mechanism).toBe(rest)
+  })
+
+  // 12/7 影子報告的這一句在 reasoningChain（網站上的「連動鏈」）。
+  it('drops the inference from reasoningChain, summary and dailyThesis', () => {
+    const shadow = '美國聯邦資金利率目標區間 3.75% 至 4%（12/6）、美債 2 年期殖利率 4.86%（12/3），兩者期限與資料日不同，高於區間上限 0.86 個百分點，與政策利率走高的預期方向一致；10 年期實質利率 2.95%（12/3）上升，折現率偏高對高估值資產形成壓力。'
+    const out = finalizeBriefSafety({
+      ...brief(LEVELS),
+      summary: `台股承壓。${INFERENCE}`,
+      dailyThesis: `今日觀察主軸在於外資動向。${INFERENCE}`,
+      reasoningChain: ['步驟一', shadow, '步驟二'],
+    })
+    expect(out.reasoningChain).toEqual(['步驟一', '步驟二'])
+    expect(out.summary).toBe('台股承壓。')
+    expect(out.dailyThesis).toBe('今日觀察主軸在於外資動向。')
+  })
+
   it('leaves a FedWatch-sourced direction alone', () => {
     const sourced = 'FedWatch 顯示 12 月降息機率升至 70%，美債 2 年期殖利率同步回落，聯邦資金利率目標區間仍為 3.50%–3.75%。'
     const out = finalizeBriefSafety(brief(sourced))
