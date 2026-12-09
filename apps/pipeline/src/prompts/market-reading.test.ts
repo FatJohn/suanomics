@@ -155,3 +155,19 @@ describe('中性用詞與歷史報酬提醒的共用行', () => {
     expect(prompt).toContain(HISTORICAL_RETURN_CAVEAT_LINE)
   })
 })
+
+// #240：12/7 影子報告把前一筆買超寫成「前一日的賣壓」，快照那一行明明寫著「由買轉賣」。
+describe('法人買賣超前一筆方向（#240）', () => {
+  it.each([
+    ...PROMPTS,
+    ['narrative', NARRATIVE_WRITER_SYSTEM_PROMPT],
+    ['narrative-weekend', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
+    ['podcast', PODCAST_WRITER_SYSTEM_PROMPT],
+    ['support', SUPPORT_PROMPT],
+    ['risk', RISK_PROMPT],
+    ['net-read', NET_READ_PROMPT],
+  ] as const)('%s 要求前一筆方向照快照的前值正負與轉向標籤', (_, prompt) => {
+    expect(prompt).toContain('寫法人買賣超前一筆的方向時，照市場數據段落該行的前值正負與轉向標籤（由買轉賣、由賣轉買、連續買超、連續賣超）')
+    expect(prompt).toContain('前一筆是買超時不寫成賣壓或賣超收斂，前一筆是賣超時不寫成買盤')
+  })
+})
