@@ -258,8 +258,8 @@ importers:
         specifier: ^3.4.10
         version: 3.4.10
       undici:
-        specifier: ^7.30.5
-        version: 7.30.5
+        specifier: ^8.14.1
+        version: 8.14.1
       unpdf:
         specifier: ^3.0.0
         version: 3.0.0
