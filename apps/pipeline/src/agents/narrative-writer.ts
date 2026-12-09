@@ -178,7 +178,7 @@ export async function callNarrativeWriter(
       const { sanitized, count } = sanitizeNarrativeForbidden(narrative)
       const gap = stripNarrativeGapSentences(clampNarrativeStringFields(sanitized))
       warnGapSentences(gap)
-      const clamped = stripNarrativeFactSentences(gap.narrative)
+      const clamped = stripNarrativeFactSentences(gap.narrative, p.marketSnapshot)
       // sanity re-parse（sanitize+clamp+刪缺口句後仍然合 schema）
       const reCandidate = { ...p.brief, narrative: clamped }
       const reParsed = MarketBriefSchema.parse(reCandidate)
