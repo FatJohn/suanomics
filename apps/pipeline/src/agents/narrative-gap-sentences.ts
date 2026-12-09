@@ -22,9 +22,13 @@ function isGapSentence(sentence: string): boolean {
 }
 
 export function stripGapSentences(text: string): { text: string, removed: string[] } {
+  return stripSentencesBy(text, isGapSentence)
+}
+
+export function stripSentencesBy(text: string, isBad: (sentence: string) => boolean): { text: string, removed: string[] } {
   const removed: string[] = []
   const kept = (text.match(SENTENCE) ?? []).filter((s) => {
-    if (!isGapSentence(s))
+    if (!isBad(s))
       return true
     removed.push(s.trim())
     return false
@@ -40,16 +44,21 @@ export interface StripNarrativeGapResult {
   skipped: string[]
 }
 
+/** 刪掉 narrative 讀者面文字裡交代素材缺口的句子。 */
+export function stripNarrativeGapSentences(n: Narrative): StripNarrativeGapResult {
+  return stripNarrativeSentencesBy(n, isGapSentence)
+}
+
 /**
- * 刪掉 narrative 讀者面文字裡交代素材缺口的句子。只動句子：citationUrls、claimIds、
+ * 刪掉 narrative 讀者面文字裡 isBad 判中的句子。只動句子：citationUrls、claimIds、
  * relatedNewsIds 是 section 層級、內文沒有行內引用標號，刪句不會留下懸空引用，所以照留。
  * 輸出的每個欄位長度不低於 schema 下限（輸入本來就合 schema 時）。
  */
-export function stripNarrativeGapSentences(n: Narrative): StripNarrativeGapResult {
+export function stripNarrativeSentencesBy(n: Narrative, isBad: (sentence: string) => boolean): StripNarrativeGapResult {
   const removed: string[] = []
   const skipped: string[] = []
   const strip = (s: string, min: number): string => {
-    const r = stripGapSentences(s)
+    const r = stripSentencesBy(s, isBad)
     if (r.removed.length > 0 && r.text.length < min) {
       skipped.push(...r.removed)
       return s
