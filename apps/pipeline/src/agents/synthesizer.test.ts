@@ -83,6 +83,17 @@ describe('callSynthesizer', () => {
     expect(out.summary).not.toContain('…')
   })
 
+  it('does not end a truncated summary on a lead-in sentence whose follow-up was cut (#239)', async () => {
+    const body = `${'甲'.repeat(270)}。`
+    const leadIn = '政策面有三則消息。'
+    const longSummary = `${body}${leadIn}一是聯準會${'乙'.repeat(40)}。二是央行${'丙'.repeat(40)}。`
+    vi.mocked(wrapper.callAgent).mockResolvedValue({ ...validSynth, summary: longSummary })
+    const out = await callSynthesizer({ analystOutputs: [], date: '2026-12-07' })
+    expect(out.summary.length).toBeLessThanOrEqual(300)
+    expect(out.summary.endsWith(leadIn)).toBe(false)
+    expect(out.summary.endsWith('。')).toBe(true)
+  })
+
   it('drops affected industries whose name is not a TWSE listed industry', async () => {
     const industry = { direction: 'negative', confidence: 'medium', reasoning: '費半重挫' } as const
     vi.mocked(wrapper.callAgent).mockResolvedValue({

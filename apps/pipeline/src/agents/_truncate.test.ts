@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampString, truncateAtSentence, truncateString } from './_truncate.js'
+import { clampString, truncateAtSentence, truncateString, truncateSummary } from './_truncate.js'
 
 describe('clampString', () => {
   it('returns input unchanged when within max', () => {
@@ -88,5 +88,78 @@ describe('truncateAtSentence', () => {
     expect(out.length).toBeGreaterThanOrEqual(250)
     expect(out.endsWith('。')).toBe(true)
     expect(out).not.toContain('…')
+  })
+})
+
+describe('truncateSummary', () => {
+  const body = `${'甲'.repeat(80)}。`
+
+  it('returns a summary within max unchanged, even if it ends on a lead-in', () => {
+    const s = `${body}政策面有三則消息。`
+    expect(truncateSummary(s, 100)).toBe(s)
+  })
+
+  it('drops a trailing 「有 N 則…」 lead-in left by truncation', () => {
+    const s = `${body}政策面有三則消息。一是${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('drops a trailing 「如下／以下」 lead-in left by truncation', () => {
+    const s = `${body}重點整理如下。${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('drops consecutive trailing lead-ins', () => {
+    const s = `${body}以下分述。政策面有兩項變化。${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('keeps a trailing sentence that only mentions a count with content', () => {
+    const tail = '美國公布的三項數據都高於市場預期。'
+    const s = `${body}${tail}${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(`${body}${tail}`)
+  })
+
+  it('keeps a trailing sentence where 以下 means below', () => {
+    const tail = '台股跌幅收斂到1%以下。'
+    const s = `${body}${tail}${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(`${body}${tail}`)
+  })
+
+  it.each([
+    '外資賣超，有三大權值股重挫。',
+    '美國有兩項數據超出預期。',
+    '共有五個產業上漲。',
+    '目前仍有兩項疑慮未解。',
+    '外資連續賣超已有五個交易日。',
+    '美國有十個州放假。',
+    '通膨降至2%以下為聯準會所樂見。',
+    '失業率維持在4%以下兩個月。',
+    '指數守在兩萬點以下幾乎不可能。',
+    '受惠標的以下三檔ETF：0050、0056、00878。',
+  ])('keeps a content sentence that only looks like a lead-in: %s', (tail) => {
+    const s = `${body}${tail}${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, body.length + tail.length + 10)).toBe(`${body}${tail}`)
+  })
+
+  it.each(['政策面有 3 則消息。', '政策面有３則消息。', '今天有三大重點。'])('drops lead-in variant: %s', (tail) => {
+    const s = `${body}${tail}${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('treats a closing quote after a sentence ender as part of the previous sentence', () => {
+    const head = `${'甲'.repeat(70)}他說「降息。」`
+    const s = `${head}政策面有三則消息。${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(head)
+  })
+
+  it('drops a lead-in that ends with a closing quote', () => {
+    const s = `${body}「政策面有三則消息。」${'乙'.repeat(30)}。`
+    expect(truncateSummary(s, 100)).toBe(body)
+  })
+
+  it('keeps the lead-in when it is the only sentence left', () => {
+    const s = `政策面有三則消息。${'乙'.repeat(120)}。`
+    expect(truncateSummary(s, 100)).toBe('政策面有三則消息。')
   })
 })

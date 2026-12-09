@@ -43,3 +43,41 @@ export function truncateAtSentence(s: unknown, max: number, minLen = 0): string 
   }
   return s.slice(0, max)
 }
+
+// 摘要截斷專用（#239）：句界截斷可能剛好留下「政策面有三則消息。」這類導引句、把它要帶出的內容切掉。
+// 只在真的截斷時才丟結尾導引句，未超限的摘要原樣回傳；全部都是導引句時保留，不回空字串。
+// 只認整句都是導引的短句：「以下／下列」開頭、「如下」結尾，或「（主詞）有 N 則消息」這類量詞接列舉名詞就結束的句子；
+// 「有兩項數據超出預期」「4%以下為…」是內容句，寬鬆比對會在截斷時把它們誤刪（#239 驗收實測）。
+const LEAD_IN_PATTERNS = [
+  /^(?:以下|下列)|如下[。！？]$/,
+  /^[^，、：；。！？]{0,8}有\s*[0-9０１２３４５６７８９一二兩三四五六七八九十幾數]+\s*[則項個點件條]?大?(?:消息|新聞|重點|變化|面向|方面|層面|事件|訊號|因素|議題|主軸|主線|動向|發展|看點|觀察)[。！？]$/,
+]
+
+// 最後一句的範圍 [start, end)：end 不含句尾的收尾符號，start 跳過前一句句末後的收尾符號。
+function lastSentenceRange(s: string): { start: number, end: number } {
+  let end = s.length
+  while (end > 0 && TRAILING_CLOSERS.has(s[end - 1] ?? ''))
+    end--
+  let start = 0
+  for (let i = end - 2; i >= 0; i--) {
+    if (SENTENCE_ENDERS.has(s[i] ?? '')) {
+      start = i + 1
+      break
+    }
+  }
+  while (start < end && TRAILING_CLOSERS.has(s[start] ?? ''))
+    start++
+  return { start, end }
+}
+
+export function truncateSummary(s: string, max: number): string {
+  if (s.length <= max)
+    return s
+  let out = truncateAtSentence(s, max) as string
+  for (;;) {
+    const { start, end } = lastSentenceRange(out)
+    if (start === 0 || !LEAD_IN_PATTERNS.some(p => p.test(out.slice(start, end))))
+      return out
+    out = out.slice(0, start)
+  }
+}

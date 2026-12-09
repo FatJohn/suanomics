@@ -1,6 +1,6 @@
 import type { MarketBrief, MarketBriefCitation } from '@suanomics/shared'
 import { checkCompliance, MarketBriefCitationSchema, MarketBriefSchema, stripViolatingProse } from '@suanomics/shared'
-import { clampString, truncateAtSentence } from '../agents/_truncate.js'
+import { clampString, truncateAtSentence, truncateSummary } from '../agents/_truncate.js'
 import { rewriteText } from '../agents/narrative-shared.js'
 
 // finalizeBriefSafety 的可選觀測出口。閘是純函式、拿不到 audit，所以照這個 repo 既有的
@@ -159,7 +159,7 @@ function clampMarketBriefStringFields(brief: MarketBrief): MarketBrief {
   return withOptionalDailyThesis({
     ...brief,
     headline: clampString(brief.headline, 80),
-    summary: truncateAtSentence(brief.summary, 300) as string,
+    summary: truncateSummary(brief.summary, 300),
     reasoningChain: brief.reasoningChain.map(s => truncateAtSentence(s, 150) as string),
     relatedNews: brief.relatedNews.map(n => ({ ...n, reasoning: truncateAtSentence(n.reasoning, 600) as string })),
     affectedIndustries: brief.affectedIndustries.map(i => ({ ...i, reasoning: truncateAtSentence(i.reasoning, 600) as string })),
