@@ -173,9 +173,6 @@ settings:
 
 overrides:
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
-  '@eslint/config-array>minimatch': ^11.0.1
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.1
-  eslint>minimatch: ^11.0.1
   micromark-extension-math>katex: 0.18.10
   oxfmt>tinypool: 2.1.2
 
