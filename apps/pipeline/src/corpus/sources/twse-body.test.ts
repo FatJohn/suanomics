@@ -1,4 +1,4 @@
-import { extractText } from 'unpdf'
+import { extractText, getDocumentProxy } from 'unpdf'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchRssSource } from './rss.js'
 
@@ -6,7 +6,7 @@ import { fetchRssSource } from './rss.js'
 // 真實解析能力用一次性實測確認過（見 PR 描述），不放進單元測試——那需要一份 290KB 的
 // PDF fixture，而它驗的是別人家的函式庫。
 vi.mock('unpdf', () => ({
-  getDocumentProxy: vi.fn(async () => ({ mocked: true })),
+  getDocumentProxy: vi.fn(async () => ({ loadingTask: { destroy: vi.fn(async () => {}) } })),
   extractText: vi.fn(async () => ({ text: '頁 1\n加權股價指數收盤為 45,224.29 點', totalPages: 1 })),
 }))
 
@@ -121,6 +121,24 @@ describe('twse-news-json 的 fetchBody', () => {
       ['/staticFiles/', () => pdfResponse()],
     ])
     expect(body).toBeNull()
+  })
+
+  // proxy 不釋放的話，大批重抓時每份 PDF 都留在記憶體直到 process 結束（#244）。
+  it.each([
+    ['抽取成功', () => {}, (body: string | null) => expect(body).toContain('45,224.29')],
+    ['抽不出字', () => vi.mocked(extractText).mockResolvedValueOnce({ text: '  ', totalPages: 1 } as never), (body: string | null) => expect(body).toBeNull()],
+    ['抽取拋錯', () => vi.mocked(extractText).mockRejectedValueOnce(new Error('bad xref')), (body: string | null) => expect(body).toBeNull()],
+  ])('%s時都會釋放 PDF document proxy', async (_label, arrange, assertBody) => {
+    const destroy = vi.fn(async () => {})
+    vi.mocked(getDocumentProxy).mockResolvedValueOnce({ loadingTask: { destroy } } as never)
+    arrange()
+    const body = await firstBody([
+      ['newsList', () => new Response(LIST, { status: 200 })],
+      ['newsDetail', () => new Response(DETAIL_WITH_PDF, { status: 200 })],
+      ['/staticFiles/', () => pdfResponse()],
+    ])
+    assertBody(body)
+    expect(destroy).toHaveBeenCalledTimes(1)
   })
 
   // ★ 這條釘的是「用 fields 對位」而不是「寫死 index」。少了它，把
