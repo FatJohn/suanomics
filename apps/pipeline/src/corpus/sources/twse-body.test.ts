@@ -1,5 +1,6 @@
 import { extractText, getDocumentProxy } from 'unpdf'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BODY_FETCH_TIMEOUT_MS } from './_body-fetch.js'
 import { fetchRssSource } from './rss.js'
 
 // mock unpdf：這裡要驗的是「怎麼找到那份 PDF、拿不到時怎麼降級」，不是 pdf.js 的解析能力。
@@ -31,6 +32,15 @@ function routeFetch(routes: Array<[string, () => Response]>): void {
     const hit = routes.find(([frag]) => url.includes(frag))
     return hit ? hit[1]() : new Response('', { status: 404 })
   }) as never
+}
+
+// tsconfig 的 lib 沒有 ES2024，不能用 Promise.withResolvers。
+function deferred<T>(): { promise: Promise<T>, resolve: (value: T) => void } {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
 }
 
 async function firstBody(routes: Array<[string, () => Response]>): Promise<string | null> {
@@ -152,6 +162,79 @@ describe('twse-news-json 的 fetchBody', () => {
       ['/staticFiles/', () => pdfResponse()],
     ])
     expect(body).toContain('45,224.29')
+  })
+
+  // 畸形 PDF 讓解析一直跑不完時，不能讓整輪 corpus refresh 卡到 job 逾時（#246）。
+  // 只假 setTimeout：fetch 與 Response stream 照真的跑，時間只在解析開始後才推進。
+  describe('解析 PDF 逾時', () => {
+    const ROUTES: Array<[string, () => Response]> = [
+      ['newsList', () => new Response(LIST, { status: 200 })],
+      ['newsDetail', () => new Response(DETAIL_WITH_PDF, { status: 200 })],
+      ['/staticFiles/', () => pdfResponse()],
+    ]
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('抽取一直不結束時，在上限內回 null、記警告，並釋放 PDF', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      // pdf.js 的 destroy 會等進行中的 task 自己結束，抽取卡住時 destroy 也跟著不回來。
+      const destroy = vi.fn(() => new Promise<void>(() => {}))
+      vi.mocked(getDocumentProxy).mockResolvedValueOnce({ loadingTask: { destroy } } as never)
+      const { promise: started, resolve: markStarted } = deferred<void>()
+      vi.mocked(extractText).mockImplementationOnce(() => {
+        markStarted()
+        return new Promise(() => {}) as never
+      })
+      const body = firstBody(ROUTES)
+      await started
+      await vi.advanceTimersByTimeAsync(BODY_FETCH_TIMEOUT_MS)
+      expect(await body).toBeNull()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('twse announcement body failed'), expect.stringContaining('deadline'))
+      expect(destroy).toHaveBeenCalledTimes(1)
+    })
+
+    // 逾時當下 proxy 還沒拿到手，沒有東西可以 destroy；它之後才回來的話仍要釋放。
+    it('載入 PDF 一直不結束時，在上限內回 null，proxy 晚到也會釋放', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const destroy = vi.fn(async () => {})
+      const { promise: proxy, resolve: deliverProxy } = deferred<never>()
+      const { promise: started, resolve: markStarted } = deferred<void>()
+      vi.mocked(getDocumentProxy).mockImplementationOnce(() => {
+        markStarted()
+        return proxy
+      })
+      const body = firstBody(ROUTES)
+      await started
+      await vi.advanceTimersByTimeAsync(BODY_FETCH_TIMEOUT_MS)
+      expect(await body).toBeNull()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('twse announcement body failed'), expect.stringContaining('deadline'))
+      expect(vi.mocked(extractText)).not.toHaveBeenCalled()
+      deliverProxy({ loadingTask: { destroy } } as never)
+      await vi.waitFor(() => expect(destroy).toHaveBeenCalledTimes(1))
+    })
+
+    // 逾時後已經沒人在等這個載入；它之後才失敗也不能變成 unhandled rejection 讓 process 掛掉。
+    it('載入在逾時之後才失敗時，不留下 unhandled rejection', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { promise: started, resolve: markStarted } = deferred<void>()
+      let failLoad: (err: Error) => void = () => {}
+      vi.mocked(getDocumentProxy).mockImplementationOnce(() => {
+        markStarted()
+        return new Promise<never>((_, reject) => {
+          failLoad = reject
+        })
+      })
+      const body = firstBody(ROUTES)
+      await started
+      await vi.advanceTimersByTimeAsync(BODY_FETCH_TIMEOUT_MS)
+      expect(await body).toBeNull()
+      failLoad(new Error('late load failure'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
   })
 
   // ★ 這條釘的是「用 fields 對位」而不是「寫死 index」。少了它，把
