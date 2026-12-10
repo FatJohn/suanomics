@@ -134,11 +134,20 @@ async function fetchTwseAnnouncementBody(newsId: string, timeoutMs: number): Pro
       if (buf[0] !== 0x25 || buf[1] !== 0x50 || buf[2] !== 0x44 || buf[3] !== 0x46)
         return null
       const pdf = await getDocumentProxy(buf)
-      const { text } = await extractText(pdf, { mergePages: true })
-      const merged = (Array.isArray(text) ? text.join('\n') : text).trim()
-      // 抽不出任何字＝這份 PDF 是掃描影像，不是文字型。回 null 走不 enrich 那條路，
-      // 不要讓一份空字串進 corpus 假裝有內容。
-      return merged === '' ? null : merged
+      try {
+        const { text } = await extractText(pdf, { mergePages: true })
+        const merged = (Array.isArray(text) ? text.join('\n') : text).trim()
+        // 抽不出任何字＝這份 PDF 是掃描影像，不是文字型。回 null 走不 enrich 那條路，
+        // 不要讓一份空字串進 corpus 假裝有內容。
+        return merged === '' ? null : merged
+      }
+      finally {
+        // unpdf 的抽取函式不會關掉傳進去的 proxy，不釋放會一路留到 process 結束（#244）。
+        // 釋放失敗不能蓋掉已抽到的正文，也不能被記成抓取失敗。
+        await pdf.loadingTask.destroy().catch((err: unknown) => {
+          console.warn(`[corpus] twse announcement pdf destroy failed newsId=${newsId}:`, (err as Error).message)
+        })
+      }
     }
     finally {
       clearTimeout(t)
