@@ -89,6 +89,25 @@ const TWSE_ORIGIN = 'https://www.twse.com.tw'
  */
 const MAX_PDF_BYTES = 20 * 1024 * 1024
 
+type PDFDocumentProxy = Awaited<ReturnType<typeof getDocumentProxy>>
+
+/**
+ * 等 work 完成，signal 先 abort 就以逾時 reject；work 本身不會被停下，呼叫端要自己收拾。
+ *
+ * ★ 只擋得住「在等某件事」的卡住。unpdf 在 Node 裡沒有開 worker，pdf.js 的解析全程跑在
+ *   microtask 上：實測解析進行中 setTimeout 與 setImmediate 都不會觸發，所以一個純 CPU
+ *   的無窮迴圈會整個卡住 event loop，這裡的 abort 永遠輪不到（#246）。
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal, timeoutMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => reject(new Error(`pdf parse timed out after ${timeoutMs}ms`))
+    if (signal.aborted)
+      onAbort()
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
 /**
  * 抓一則 TWSE 公告的正文。
  *
@@ -133,9 +152,15 @@ async function fetchTwseAnnouncementBody(newsId: string, timeoutMs: number): Pro
       // 第二道：%PDF magic bytes。content-type 可以被錯設，檔案開頭不會。
       if (buf[0] !== 0x25 || buf[1] !== 0x50 || buf[2] !== 0x44 || buf[3] !== 0x46)
         return null
-      const pdf = await getDocumentProxy(buf)
+      // 解析與抽取跟下載共用同一個 deadline（ctrl），單篇最壞時間仍是兩段請求的預算（#246）。
+      const loading = getDocumentProxy(buf)
+      const release = (pdf: PDFDocumentProxy): Promise<void> => pdf.loadingTask.destroy().catch((err: unknown) => {
+        console.warn(`[corpus] twse announcement pdf destroy failed newsId=${newsId}:`, (err as Error).message)
+      })
+      let pdf: PDFDocumentProxy | undefined
       try {
-        const { text } = await extractText(pdf, { mergePages: true })
+        pdf = await untilAborted(loading, ctrl.signal, timeoutMs)
+        const { text } = await untilAborted(extractText(pdf, { mergePages: true }), ctrl.signal, timeoutMs)
         const merged = (Array.isArray(text) ? text.join('\n') : text).trim()
         // 抽不出任何字＝這份 PDF 是掃描影像，不是文字型。回 null 走不 enrich 那條路，
         // 不要讓一份空字串進 corpus 假裝有內容。
@@ -144,9 +169,11 @@ async function fetchTwseAnnouncementBody(newsId: string, timeoutMs: number): Pro
       finally {
         // unpdf 的抽取函式不會關掉傳進去的 proxy，不釋放會一路留到 process 結束（#244）。
         // 釋放失敗不能蓋掉已抽到的正文，也不能被記成抓取失敗。
-        await pdf.loadingTask.destroy().catch((err: unknown) => {
-          console.warn(`[corpus] twse announcement pdf destroy failed newsId=${newsId}:`, (err as Error).message)
-        })
+        // 逾時時 destroy 也會讓還在跑的抽取 reject，停掉它。
+        if (pdf)
+          await release(pdf)
+        else
+          void loading.then(release, () => {})
       }
     }
     finally {
