@@ -100,7 +100,7 @@ type PDFDocumentProxy = Awaited<ReturnType<typeof getDocumentProxy>>
  */
 function untilAborted<T>(work: Promise<T>, signal: AbortSignal, timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
-    const onAbort = (): void => reject(new Error(`pdf parse timed out after ${timeoutMs}ms`))
+    const onAbort = (): void => reject(new Error(`pdf fetch+parse exceeded the ${timeoutMs}ms deadline`))
     if (signal.aborted)
       onAbort()
     signal.addEventListener('abort', onAbort, { once: true })
@@ -152,7 +152,8 @@ async function fetchTwseAnnouncementBody(newsId: string, timeoutMs: number): Pro
       // 第二道：%PDF magic bytes。content-type 可以被錯設，檔案開頭不會。
       if (buf[0] !== 0x25 || buf[1] !== 0x50 || buf[2] !== 0x44 || buf[3] !== 0x46)
         return null
-      // 解析與抽取跟下載共用同一個 deadline（ctrl），單篇最壞時間仍是兩段請求的預算（#246）。
+      // 解析與抽取跟下載共用同一個 deadline（ctrl），等待型的卡住不會讓單篇超過兩段請求的預算；
+      // 純 CPU 的解析不受這個 deadline 約束，見 untilAborted（#246）。
       const loading = getDocumentProxy(buf)
       const release = (pdf: PDFDocumentProxy): Promise<void> => pdf.loadingTask.destroy().catch((err: unknown) => {
         console.warn(`[corpus] twse announcement pdf destroy failed newsId=${newsId}:`, (err as Error).message)
@@ -169,11 +170,13 @@ async function fetchTwseAnnouncementBody(newsId: string, timeoutMs: number): Pro
       finally {
         // unpdf 的抽取函式不會關掉傳進去的 proxy，不釋放會一路留到 process 結束（#244）。
         // 釋放失敗不能蓋掉已抽到的正文，也不能被記成抓取失敗。
-        // 逾時時 destroy 也會讓還在跑的抽取 reject，停掉它。
-        if (pdf)
-          await release(pdf)
-        else
+        // 逾時時不 await：pdf.js 的 destroy 會等進行中的 task 自己結束，抽取卡住時 destroy 也不會回來。
+        if (!pdf)
           void loading.then(release, () => {})
+        else if (ctrl.signal.aborted)
+          void release(pdf)
+        else
+          await release(pdf)
       }
     }
     finally {

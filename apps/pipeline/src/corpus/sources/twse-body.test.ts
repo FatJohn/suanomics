@@ -181,7 +181,8 @@ describe('twse-news-json 的 fetchBody', () => {
 
     it('抽取一直不結束時，在上限內回 null、記警告，並釋放 PDF', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const destroy = vi.fn(async () => {})
+      // pdf.js 的 destroy 會等進行中的 task 自己結束，抽取卡住時 destroy 也跟著不回來。
+      const destroy = vi.fn(() => new Promise<void>(() => {}))
       vi.mocked(getDocumentProxy).mockResolvedValueOnce({ loadingTask: { destroy } } as never)
       const { promise: started, resolve: markStarted } = deferred<void>()
       vi.mocked(extractText).mockImplementationOnce(() => {
@@ -192,13 +193,13 @@ describe('twse-news-json 的 fetchBody', () => {
       await started
       await vi.advanceTimersByTimeAsync(BODY_FETCH_TIMEOUT_MS)
       expect(await body).toBeNull()
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('twse announcement body failed'), expect.stringContaining('timed out'))
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('twse announcement body failed'), expect.stringContaining('deadline'))
       expect(destroy).toHaveBeenCalledTimes(1)
     })
 
     // 逾時當下 proxy 還沒拿到手，沒有東西可以 destroy；它之後才回來的話仍要釋放。
     it('載入 PDF 一直不結束時，在上限內回 null，proxy 晚到也會釋放', async () => {
-      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const destroy = vi.fn(async () => {})
       const { promise: proxy, resolve: deliverProxy } = deferred<never>()
       const { promise: started, resolve: markStarted } = deferred<void>()
@@ -210,9 +211,29 @@ describe('twse-news-json 的 fetchBody', () => {
       await started
       await vi.advanceTimersByTimeAsync(BODY_FETCH_TIMEOUT_MS)
       expect(await body).toBeNull()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('twse announcement body failed'), expect.stringContaining('deadline'))
       expect(vi.mocked(extractText)).not.toHaveBeenCalled()
       deliverProxy({ loadingTask: { destroy } } as never)
       await vi.waitFor(() => expect(destroy).toHaveBeenCalledTimes(1))
+    })
+
+    // 逾時後已經沒人在等這個載入；它之後才失敗也不能變成 unhandled rejection 讓 process 掛掉。
+    it('載入在逾時之後才失敗時，不留下 unhandled rejection', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { promise: started, resolve: markStarted } = deferred<void>()
+      let failLoad: (err: Error) => void = () => {}
+      vi.mocked(getDocumentProxy).mockImplementationOnce(() => {
+        markStarted()
+        return new Promise<never>((_, reject) => {
+          failLoad = reject
+        })
+      })
+      const body = firstBody(ROUTES)
+      await started
+      await vi.advanceTimersByTimeAsync(BODY_FETCH_TIMEOUT_MS)
+      expect(await body).toBeNull()
+      failLoad(new Error('late load failure'))
+      await vi.advanceTimersByTimeAsync(0)
     })
   })
 
