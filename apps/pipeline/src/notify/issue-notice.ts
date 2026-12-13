@@ -1,4 +1,4 @@
-// 需要維護者處理的狀況開成 GitHub issue，已有開著的就留言（#248）：`node src/notify/issue-notice.ts llm-account`。
+// 需要維護者處理的狀況開成 GitHub issue，已有開著的就留言（#248）：`node src/notify/issue-notice.ts <llm-account|schema-behind>`。
 // 通知 job 不跑 pnpm install，直接用 Node 執行：本檔只能 import node: 模組，也不能用需要轉譯的 TypeScript 語法。
 import process from 'node:process'
 
@@ -61,6 +61,23 @@ export function llmAccountNotice(runUrl: string): Notice {
   }
 }
 
+export function schemaBehindNotice(runUrl: string, missingMigrations: string, repoUrl: string): Notice {
+  return {
+    marker: '<!-- suanomics:schema-behind -->',
+    title: 'production 資料庫少套用 migration',
+    body: `\`main\` 的程式需要的資料表、欄位或索引，production 資料庫裡沒有。少套用的 migration：${missingMigrations}
+
+發現的 run：${runUrl}
+
+套用之前早報照常產出，但讀寫這些資料的步驟會失敗，報告會少內容。
+
+1. 照 [對 production 套用 migration](${repoUrl}/blob/main/docs/operations/production-migration.md) 套用並確認。
+2. 關閉這張 issue。開著的期間再檢查到只會留言，不會另開一張。
+`,
+    comment: `仍然少套用 migration：${missingMigrations}\n\n${runUrl}`,
+  }
+}
+
 export async function openOrComment(p: NotifyParams, notice: Notice): Promise<{ action: 'opened' | 'commented' }> {
   const existing = await findOpenNotice(p, notice.marker)
   if (existing !== undefined) {
@@ -78,22 +95,24 @@ function requiredEnv(name: string): string {
   return value
 }
 
-function noticeFor(kind: string | undefined, runUrl: string): Notice {
+function noticeFor(kind: string | undefined, runUrl: string, repoUrl: string): Notice {
   if (kind === 'llm-account')
     return llmAccountNotice(runUrl)
+  if (kind === 'schema-behind')
+    return schemaBehindNotice(runUrl, requiredEnv('MISSING_MIGRATIONS'), repoUrl)
   throw new Error(`不認得的通知種類：${kind}`)
 }
 
 async function main(): Promise<void> {
   const repo = requiredEnv('GITHUB_REPOSITORY')
+  const repoUrl = `${requiredEnv('GITHUB_SERVER_URL')}/${repo}`
   const kind = process.argv[2]
-  const notice = noticeFor(kind, `${requiredEnv('GITHUB_SERVER_URL')}/${repo}/actions/runs/${requiredEnv('GITHUB_RUN_ID')}`)
   const result = await openOrComment({
     apiUrl: requiredEnv('GITHUB_API_URL'),
     repo,
     owner: requiredEnv('GITHUB_REPOSITORY_OWNER'),
     token: requiredEnv('GITHUB_TOKEN'),
-  }, notice)
+  }, noticeFor(kind, `${repoUrl}/actions/runs/${requiredEnv('GITHUB_RUN_ID')}`, repoUrl))
   console.warn(JSON.stringify({ event: 'issue_notice', kind, ...result }))
 }
 

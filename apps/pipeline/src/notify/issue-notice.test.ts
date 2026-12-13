@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net'
 import { Buffer } from 'node:buffer'
 import { createServer } from 'node:http'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { llmAccountNotice, openOrComment } from './issue-notice.js'
+import { llmAccountNotice, openOrComment, schemaBehindNotice } from './issue-notice.js'
 
 interface Issue { number: number, state: string, user: { login: string }, title: string, body: string | null, assignees?: string[], comments: string[], pull_request?: object }
 
@@ -105,5 +105,21 @@ describe('openOrComment', () => {
     failWith = 403
     await expect(notify('1')).rejects.toThrow('403')
     expect(requests).toHaveLength(1)
+  })
+
+  it('資料庫結構落後的通知寫出缺哪幾支，與開著的帳務通知互不影響', async () => {
+    const schemaBehind = (runId: string, missing: string): Promise<unknown> => openOrComment(
+      { apiUrl: api, repo: 'o/r', owner: 'o', token: 't' },
+      schemaBehindNotice(`https://github.com/o/r/actions/runs/${runId}`, missing, 'https://github.com/o/r'),
+    )
+    await notify('1')
+    await schemaBehind('2', '0021_sec_filings')
+    await schemaBehind('3', '0021_sec_filings, 0022_market_data_gaps')
+    expect(issues).toHaveLength(2)
+    expect(issues[0]?.comments).toEqual([])
+    expect(issues[1]?.body).toContain('0021_sec_filings')
+    expect(issues[1]?.body).toContain('https://github.com/o/r/actions/runs/2')
+    expect(issues[1]?.body).toContain('https://github.com/o/r/blob/main/docs/operations/production-migration.md')
+    expect(issues[1]?.comments).toEqual([expect.stringMatching(/0022_market_data_gaps[\s\S]*runs\/3/)])
   })
 })
