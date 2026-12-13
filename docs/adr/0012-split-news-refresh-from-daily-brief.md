@@ -14,11 +14,11 @@ date: 2026-12-13
 | News Refresh | 04:40、10:40、16:40、22:40 | Actions `schedule` 排在 09:10、21:10，實際會延遲數小時 |
 | Daily Brief | 05:00 | Worker 05:40、Actions `schedule` 05:20，見 [觸發器決策](0009-cron-trigger-via-cloudflare-worker.md) |
 
-04:40 那次要趕在 05:00 之前寫完。本機實測一輪約一分鐘，不含 runner 安裝相依套件的時間。corpus refresh 維持在 Daily Brief 裡，不併進來：它要呼叫 LLM，而且當天的文章要趕上當天的檢索。
+04:40 那次要趕在 05:00 之前寫完。本機實測，全部是新文章的一輪約 3 分鐘，沒有新文章時約 25 秒，不含 runner 安裝相依套件的時間。corpus refresh 維持在 Daily Brief 裡，不併進來：它要呼叫 LLM，而且當天的文章要趕上當天的檢索。
 
 ## 失敗時的行為
 
-- **單一 feed 失敗**：記進 job summary，其他來源照抓，run 仍是成功。
+- **單一 feed 失敗**：記進 job summary，其他來源照抓，run 仍是成功。全部來源都失敗時 run 失敗。
 - **LLM 帳務或認證錯誤**：Daily Brief 失敗，新聞照常進資料庫。通知 job 開一張 issue 指派給 repo owner；已有開著的就在上面留言，所以主跑、備援與 `schedule` 各失敗一次也只有一張。修好後由維護者關閉，關閉後再失敗會開新的。
 - **分類沒做完**：新聞先進資料庫、分類留空。下一次 Daily Brief 補上候選窗內還空著的，每批各自寫回，已完成的批次不重做。非交易日也會補分類，連假後第一個交易日才不會一次分類全部，key 失效也能提早發現。
 - **News Refresh 自己失敗或沒跑**：早報照常用資料庫裡現有的新聞產出，內容可能偏舊。這種情況目前沒有通知，只看得到 Actions 的失敗紀錄。

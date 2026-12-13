@@ -43,12 +43,12 @@ async function findOpenNotice(p: NotifyParams): Promise<number | undefined> {
 // repo 是公開的，錯誤原文只留在 run log，這裡只放連結。
 function issueBody(runUrl: string): string {
   return `${ISSUE_MARKER}
-早報因為 LLM 帳務或認證錯誤失敗，沒有產出報告：${runUrl}
+Daily Brief 因為 LLM 帳務或認證錯誤失敗：${runUrl}
 
 抓新聞是另一個 workflow，不受影響。
 
 1. 從上面的 run log 看錯誤訊息，檢查 \`ANTHROPIC_API_KEY\` 是否過期、額度是否用完、是否撞到 spend limit。
-2. 修好後手動重跑 Daily Brief；漏掉的日期用 \`date\` 輸入補跑。
+2. 修好後手動重跑 Daily Brief；漏掉的交易日用 \`date\` 輸入補跑。
 3. 關閉這張 issue。開著的期間再失敗只會留言，不會另開一張。
 `
 }

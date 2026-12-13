@@ -13,6 +13,9 @@ async function main(): Promise<void> {
   await appendSourceFailureSummary(process.env.GITHUB_STEP_SUMMARY, news.perSource)
   console.warn(JSON.stringify({ event: 'news_refresh', date, sources: news.sourcesProcessed, failed: news.perSource.filter(s => s.failed).map(s => s.slug), inserted: news.totalInserted }))
   await reportSourceFailures(date, news)
+  // 單一來源失敗不算 run 失敗；一個都沒抓到（網路不通、沒有啟用的來源）要讓 Actions 變紅。
+  if (news.sourcesFailed === news.sourcesProcessed)
+    throw new Error(`${news.sourcesProcessed} 個來源全部失敗`)
 }
 
 main()
