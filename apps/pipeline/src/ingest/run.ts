@@ -4,12 +4,11 @@ import process from 'node:process'
 import { isTwseTradingDay, taipeiDateOf } from '@suanomics/shared'
 import { CostGateError } from '../agents/cost-gate.js'
 import { getRelevanceCandidates } from '../db/repos/news-repo.js'
-import { getSourceFetchHistory, recordSourceFetchResults } from '../db/repos/source-fetch-repo.js'
 import { refreshMarketData } from './market-data/refresh.js'
 import { candidateWindowDays, selectAcrossClosure } from './news/candidate-window.js'
 import { runNewsRefresh } from './news/refresh.js'
+import { reportSourceFailures } from './news/report-source-failures.js'
 import { DEFAULT_SELECTION_TOTAL, parseCategoryFloors } from './news/selection.js'
-import { CONSECUTIVE_FAILURE_THRESHOLD, findConsecutiveFailures, formatSourceAlert } from './news/source-failure-alert.js'
 import { appendSourceFailureSummary } from './news/source-failure-summary.js'
 import { ingestSec8k } from './sec/ingest-8k.js'
 import { ingestEconCalendar, ingestMaterialAnnouncements, refreshTwseOpenapi } from './structured.js'
@@ -17,16 +16,6 @@ import { ingestEconCalendar, ingestMaterialAnnouncements, refreshTwseOpenapi } f
 export type IngestResult
   = | { status: 'skipped', date: string }
     | { status: 'done', date: string, news: RunNewsRefreshResult, selected: RelevanceCandidate[], failures: string[] }
-
-// 歷史窗只要涵蓋門檻天數；來源可能中間幾天沒跑（週末），多抓一週。
-const ALERT_HISTORY_DAYS = CONSECUTIVE_FAILURE_THRESHOLD + 7
-
-async function reportSourceFailures(date: string, news: RunNewsRefreshResult): Promise<void> {
-  await recordSourceFetchResults(date, news.perSource.map(s => ({ slug: s.slug, failed: s.failed, httpStatus: s.httpStatus })))
-  const since = new Date(Date.parse(`${date}T00:00:00Z`) - ALERT_HISTORY_DAYS * 864e5).toISOString().slice(0, 10)
-  for (const alert of findConsecutiveFailures(await getSourceFetchHistory(since), CONSECUTIVE_FAILURE_THRESHOLD))
-    console.warn(formatSourceAlert(alert))
-}
 
 export async function runIngest(options: { now?: Date, date?: string, force?: boolean } = {}): Promise<IngestResult> {
   const now = options.now ?? new Date()
