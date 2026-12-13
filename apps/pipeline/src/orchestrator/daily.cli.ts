@@ -4,6 +4,7 @@ import { currentRunId } from '../agents/cost-gate.js'
 import { installSharedDailyCostGate } from '../agents/daily-budget.js'
 import { closeDb } from '../db/client.js'
 import { getRunUsage } from '../db/repos/llm-calls-repo.js'
+import { appendAccountErrorOutput } from './account-error-output.js'
 import { appendDailySummary, dailyWarning, renderDailySummary } from './daily-summary.js'
 import { exitCodeFor, parseDailyArgs } from './daily.cli-args.js'
 import { createDailyDeps } from './daily.deps.js'
@@ -24,9 +25,10 @@ async function main(): Promise<void> {
 }
 
 main()
-  .catch((err: unknown) => {
+  .catch(async (err: unknown) => {
     console.error('[daily] failed:', err)
     process.exitCode = 1
+    await appendAccountErrorOutput(process.env.GITHUB_OUTPUT, err)
   })
   .finally(async () => {
     await appendRunSummary({ runId: currentRunId(), path: process.env.GITHUB_STEP_SUMMARY, getUsage: getRunUsage })
