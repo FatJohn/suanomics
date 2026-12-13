@@ -1,0 +1,84 @@
+name: Schema Check
+
+# migration 進 main 時檢查 production 資料庫套用了沒，少套用就失敗並開 GitHub issue，讓維護者在下一份
+# 早報之前知道。只讀不寫，套用由維護者在本機做，見 docs/operations/production-migration.md。
+# daily.yml 每次執行也做同一個檢查，補上這裡沒跑到或通知後沒處理的情況。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/pipeline/migrations/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schema-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    outputs:
+      missing_migrations: ${{ steps.schema.outputs.missing_migrations }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pnpm 版本取自 package.json 的 packageManager 欄位
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check database schema
+        id: schema
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm --filter @suanomics/pipeline run db:check
+
+  # issues: write 只給這個 job；它不掛 production environment，拿不到其他 secret。
+  notify:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.missing_migrations != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 與 daily.yml 的通知 job 排隊：先查有沒有開著的 issue 再開單，同時跑會各開一張。
+    concurrency:
+      group: schema-notice
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # 腳本沒有相依套件，不用 pnpm install。
+      - name: Open or update issue
+        working-directory: apps/pipeline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MISSING_MIGRATIONS: ${{ needs.check.outputs.missing_migrations }}
+        run: node --run notify:schema-behind

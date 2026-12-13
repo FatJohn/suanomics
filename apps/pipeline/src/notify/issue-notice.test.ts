@@ -2,11 +2,12 @@ import type { AddressInfo } from 'node:net'
 import { Buffer } from 'node:buffer'
 import { createServer } from 'node:http'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ISSUE_MARKER, notifyLlmAccountError } from './llm-account-issue.js'
+import { llmAccountNotice, openOrComment, schemaBehindNotice } from './issue-notice.js'
 
 interface Issue { number: number, state: string, user: { login: string }, title: string, body: string | null, assignees?: string[], comments: string[], pull_request?: object }
 
 const BOT = 'github-actions[bot]'
+const MARKER = '<!-- suanomics:llm-account-error -->'
 let issues: Issue[]
 let requests: { method: string, path: string, auth: string | undefined }[]
 let failWith: number | null
@@ -55,15 +56,15 @@ beforeEach(async () => {
 afterEach(() => close())
 
 function notify(runId: string): Promise<unknown> {
-  return notifyLlmAccountError({ apiUrl: api, repo: 'o/r', owner: 'o', token: 't', runUrl: `https://github.com/o/r/actions/runs/${runId}` })
+  return openOrComment({ apiUrl: api, repo: 'o/r', owner: 'o', token: 't' }, llmAccountNotice(`https://github.com/o/r/actions/runs/${runId}`))
 }
 
-describe('notifyLlmAccountError', () => {
+describe('openOrComment', () => {
   it('沒有開著的通知時開一張，指派 owner 並附 run 連結', async () => {
     await notify('1')
     expect(issues).toHaveLength(1)
     expect(issues[0]?.assignees).toEqual(['o'])
-    expect(issues[0]?.body).toContain(ISSUE_MARKER)
+    expect(issues[0]?.body).toContain(MARKER)
     expect(issues[0]?.body).toContain('https://github.com/o/r/actions/runs/1')
     expect(requests.every(r => r.auth === 'Bearer t')).toBe(true)
   })
@@ -89,10 +90,10 @@ describe('notifyLlmAccountError', () => {
   })
 
   it.each([
-    ['別人開的同標記 issue', { user: { login: 'someone' }, body: ISSUE_MARKER }],
+    ['別人開的同標記 issue', { user: { login: 'someone' }, body: MARKER }],
     ['bot 開的其他 issue', { user: { login: BOT }, body: '別的事' }],
     ['bot 開的空白 issue', { user: { login: BOT }, body: null }],
-    ['bot 開的同標記 PR', { user: { login: BOT }, body: ISSUE_MARKER, pull_request: {} }],
+    ['bot 開的同標記 PR', { user: { login: BOT }, body: MARKER, pull_request: {} }],
   ])('%s不算，照樣開新的', async (_label, existing) => {
     issues.push({ number: 1, state: 'open', title: 'x', comments: [], ...existing })
     await notify('1')
@@ -104,5 +105,21 @@ describe('notifyLlmAccountError', () => {
     failWith = 403
     await expect(notify('1')).rejects.toThrow('403')
     expect(requests).toHaveLength(1)
+  })
+
+  it('資料庫結構落後的通知寫出缺哪幾支，與開著的帳務通知互不影響', async () => {
+    const schemaBehind = (runId: string, missing: string): Promise<unknown> => openOrComment(
+      { apiUrl: api, repo: 'o/r', owner: 'o', token: 't' },
+      schemaBehindNotice(`https://github.com/o/r/actions/runs/${runId}`, missing, 'https://github.com/o/r'),
+    )
+    await notify('1')
+    await schemaBehind('2', '0021_sec_filings')
+    await schemaBehind('3', '0021_sec_filings, 0022_market_data_gaps')
+    expect(issues).toHaveLength(2)
+    expect(issues[0]?.comments).toEqual([])
+    expect(issues[1]?.body).toContain('0021_sec_filings')
+    expect(issues[1]?.body).toContain('https://github.com/o/r/actions/runs/2')
+    expect(issues[1]?.body).toContain('https://github.com/o/r/blob/main/docs/operations/production-migration.md')
+    expect(issues[1]?.comments).toEqual([expect.stringMatching(/0022_market_data_gaps[\s\S]*runs\/3/)])
   })
 })
