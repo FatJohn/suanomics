@@ -49,7 +49,7 @@ pnpm -r test
 pnpm knip
 ```
 
-碰到 drizzle schema 或 migration 時，再對本機 Postgres container 跑一次 `db:migrate`，步驟見 [本機開發](docs/operations/local-dev.md)。
+碰到 drizzle schema 或 migration 時，再對本機 Postgres container 跑一次 `db:migrate`，步驟見 [本機開發](docs/operations/local-dev.md)。merge 之後由維護者套用到 production，步驟見 [對 production 套用 migration](docs/operations/production-migration.md)。
 
 ## 文件
 

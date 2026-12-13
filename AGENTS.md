@@ -114,5 +114,6 @@ CI（`.github/workflows/ci.yml`）跑上面全部指令，資料庫是 Postgres 
 | 規則的理由、待 lint 化的檢查 | [程式碼規則](docs/rules/coding.md) |
 | 分支、commit、PR 流程與文件檢查 | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | 本機環境與資料庫 | [本機開發](docs/operations/local-dev.md) |
+| 對 production 套用 migration、資料庫角色 | [對 production 套用 migration](docs/operations/production-migration.md) |
 | v0 的變更紀錄、實驗與產品假設（歷史，不描述現況） | [v0 歷史文件](docs/history/README.md) |
 | 進度與待辦 | GitHub Issues 的 milestone |

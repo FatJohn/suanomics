@@ -17,3 +17,9 @@ pipeline 改成批次後仍有跨日要讀回的狀態：storylines（敘事連�
 
 - `background_jobs` 表與 audio storage 抽象從 schema 移除。
 - CI 的真資料庫測試用 Postgres service container，與 v0 相同；Neon 只有 production 一個專案。
+
+## 後續
+
+2026-12-13（#249）：production 少套用兩支 migration，早報照常顯示成功，八天後才發現。決定由 GitHub Actions 檢查並開 issue 通知，套用仍由維護者在本機手動做。自動套用要把能建表、刪表與改權限的 owner role 放進 Actions，外流的後果比 `suanomics_pipeline` 大得多。
+
+檢查直接比對資料庫裡的資料表、欄位、索引與唯一鍵，不讀 drizzle 的 migration 紀錄表：Actions 用的 role 讀不到那張表，而且紀錄表寫著已套用不代表東西真的在。代價是只改 CHECK、欄位型別或資料的 migration 認不出來。少套用時早報照常產出，因為多數 migration 只影響報告的一部分。步驟見 [對 production 套用 migration](../operations/production-migration.md)。
