@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import wranglerToml from '../wrangler.toml?raw'
 import worker from './index.js'
 
 const env = { GITHUB_DISPATCH_TOKEN: 'test-token' }
 const DISPATCH_URL = 'https://api.github.com/repos/FatJohn/suanomics/actions/workflows/daily.yml/dispatches'
 const RUNS_URL = 'https://api.github.com/repos/FatJohn/suanomics/actions/workflows/daily.yml/runs'
+const NEWS_DISPATCH_URL = 'https://api.github.com/repos/FatJohn/suanomics/actions/workflows/news-refresh.yml/dispatches'
 const headers = {
   'Accept': 'application/vnd.github+json',
   'Authorization': 'Bearer test-token',
@@ -14,6 +16,7 @@ const headers = {
 // 2026-11-25 21:00Z 與 21:40Z，即台北 11/26 05:00 與 05:40。
 const primary = { cron: '0 21 * * *', scheduledTime: Date.UTC(2026, 10, 25, 21, 0) }
 const backup = { cron: '40 21 * * *', scheduledTime: Date.UTC(2026, 10, 25, 21, 40) }
+const news = { cron: '40 2,8,14,20 * * *', scheduledTime: Date.UTC(2026, 10, 25, 20, 40) }
 
 function runsResponse(runs: { status: string, conclusion: string | null }[]): Response {
   return Response.json({ total_count: runs.length, workflow_runs: runs })
@@ -78,6 +81,25 @@ describe('scheduled 主觸發（05:00）', () => {
 
     await expect(worker.scheduled(primary, env)).rejects.toThrow('404')
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('scheduled 抓新聞（台北 04:40、10:40、16:40、22:40）', () => {
+  it('對 news-refresh.yml 發出 workflow_dispatch，不碰 daily.yml', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await worker.scheduled(news, env)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(NEWS_DISPATCH_URL, { method: 'POST', headers, body: '{"ref":"main"}' })
+  })
+})
+
+describe('wrangler.toml', () => {
+  it('排程的 cron 與程式分派用的一致', () => {
+    const crons = [...wranglerToml.matchAll(/^ {2}"(.+)",$/gm)].map(m => m[1])
+    expect(crons).toEqual([primary.cron, backup.cron, news.cron])
   })
 })
 
