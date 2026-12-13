@@ -7,12 +7,14 @@ migration 由維護者在本機用 owner role 手動套用，GitHub Actions 只�
 
 ## 何時要做
 
-帶 migration 的 PR merge 進 `main` 之後就要做，趕在下一個台北 05:00 早報之前。漏掉時有兩處會發現：
+帶 migration 的 PR merge 進 `main` 之後立刻做，趕在下一次 News Refresh 或 Daily Brief 之前。兩者都用 `main` 的程式寫 production：News Refresh 在台北 04:40、10:40、16:40、22:40，Daily Brief 在 05:00。少了它們要寫的欄位時，那一輪的新聞進不了資料庫。
+
+漏掉時有兩處會發現：
 
 - Schema Check workflow：`apps/pipeline/migrations/` 的改動進 `main` 時執行，少套用就失敗。
-- Daily Brief workflow：每次執行都先檢查，少套用時早報照常產出，run 頁面有錯誤標註。
+- Daily Brief workflow：每次執行都先檢查，少套用時 run 頁面有錯誤標註。檢查不會擋下早報，但缺的是核心資料表或欄位時，早報自己會失敗。
 
-兩處都會開一張標題是「production 資料庫少套用 migration」的 GitHub issue 並指派給 repo owner，內文列出少了哪幾支。已有開著的就在上面留言。
+兩處都會開一張標題是「production 資料庫少套用 migration」的 GitHub issue 並指派給 repo owner，內文列出檢查到少了哪幾支。已有開著的就在上面留言。
 
 ## 資料庫角色
 
@@ -71,4 +73,4 @@ migration 由維護者在本機用 owner role 手動套用，GitHub Actions 只�
 
 ## 檢查認不出的 migration
 
-`db:check` 比對資料表、欄位、索引與唯一鍵存不存在。只改 CHECK 條件、欄位型別、資料內容，或只做刪除的 migration，沒套用時檢查仍會通過。這類 migration 要以步驟 4 印出 `[db:migrate] done` 為準；`db:migrate` 重複執行不會重套已套用的。
+`db:check` 只看資料表、欄位、索引與唯一鍵的名稱存不存在。沒有新增這四種東西的 migration，沒套用時檢查仍會通過，例如只改 CHECK、NOT NULL、預設值、外鍵、欄位型別或資料內容，以及只做刪除的。這類 migration 要以步驟 4 印出 `[db:migrate] done` 為準；`db:migrate` 重複執行不會重套已套用的。

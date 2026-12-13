@@ -69,7 +69,7 @@ export function schemaBehindNotice(runUrl: string, missingMigrations: string, re
 
 發現的 run：${runUrl}
 
-套用之前早報照常產出，但讀寫這些資料的步驟會失敗，報告會少內容。
+檢查不會擋下早報，但讀寫這些資料的步驟會失敗：輕則報告少內容，缺的是核心資料表或欄位時整份早報或抓新聞都會失敗。
 
 1. 照 [對 production 套用 migration](${repoUrl}/blob/main/docs/operations/production-migration.md) 套用並確認。
 2. 關閉這張 issue。開著的期間再檢查到只會留言，不會另開一張。

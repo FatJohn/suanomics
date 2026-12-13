@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 /**
  * 找出資料庫少套用哪幾支 migration。比對的是實際的資料表、欄位、索引與唯一鍵，不讀 drizzle 的 migration 紀錄表：
- * production 的 pipeline role 讀不到那張表。只改 CHECK、欄位型別、資料或只做刪除的 migration 因此認不出來。
+ * production 的 pipeline role 讀不到那張表。只看名稱存不存在，沒有新增這四種東西的 migration 因此認不出來。
  */
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../migrations', import.meta.url))
