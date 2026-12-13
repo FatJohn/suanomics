@@ -1,30 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LlmAccountError } from '../agents/cost-gate.js'
 import { runIngest } from './run.js'
 
-vi.mock('./news/refresh.js')
+vi.mock('./news/classify.js')
 vi.mock('./structured.js')
 vi.mock('./market-data/refresh.js')
 vi.mock('../db/repos/news-repo.js')
-vi.mock('../db/repos/source-fetch-repo.js')
-vi.mock('./news/source-failure-summary.js')
 vi.mock('./sec/ingest-8k.js')
 
 const SATURDAY = new Date('2026-11-07T00:00:00Z')
 const MONDAY = new Date('2026-11-08T21:00:00Z') // 台北 11-09 週一 05:00
 
 async function mocks(): Promise<{
-  news: typeof import('./news/refresh.js')
+  classify: typeof import('./news/classify.js')
   structured: typeof import('./structured.js')
   repo: typeof import('../db/repos/news-repo.js')
   market: typeof import('./market-data/refresh.js')
 }> {
-  const news = await import('./news/refresh.js')
+  const classify = await import('./news/classify.js')
   const structured = await import('./structured.js')
   const repo = await import('../db/repos/news-repo.js')
   const market = await import('./market-data/refresh.js')
-  const sourceFetch = await import('../db/repos/source-fetch-repo.js')
-  vi.mocked(sourceFetch.getSourceFetchHistory).mockResolvedValue(new Map())
-  vi.mocked(news.runNewsRefresh).mockResolvedValue({ sourcesProcessed: 1, sourcesFailed: 0, totalInserted: 2, perSource: [] })
+  vi.mocked(classify.classifyPendingNews).mockResolvedValue({ pending: 2, categorized: 2, tagged: 2 })
   vi.mocked(structured.refreshTwseOpenapi).mockResolvedValue({ pointsUpserted: 3, companies: [{ code: '2330', name: '台積電' }], topVolume: [{ code: '2317', name: '鴻海' }] })
   vi.mocked(structured.ingestMaterialAnnouncements).mockResolvedValue({ fetched: 5, kept: 1, inserted: 1 })
   vi.mocked(structured.ingestEconCalendar).mockResolvedValue({ manual: 20, fed: 2, upserted: 22 })
@@ -32,68 +29,50 @@ async function mocks(): Promise<{
   vi.mocked(repo.getRelevanceCandidates).mockResolvedValue([
     { id: 1, title: '台積電擴產', url: 'u', contentText: '內文', category: 'industry', publishedAt: null, fetchedAt: new Date(), sourceSlug: 'cna', topicTags: [] },
   ])
-  return { news, structured, repo, market }
+  return { classify, structured, repo, market }
 }
 
 describe('runIngest', () => {
   beforeEach(() => vi.resetAllMocks())
 
   it('非交易日直接結束，不抓任何來源', async () => {
-    const { news } = await mocks()
+    const { classify } = await mocks()
     const result = await runIngest({ now: SATURDAY })
     expect(result).toEqual({ status: 'skipped', date: '2026-11-07' })
-    expect(news.runNewsRefresh).not.toHaveBeenCalled()
+    expect(classify.classifyPendingNews).not.toHaveBeenCalled()
   })
 
-  it('帶 date 時以該日為報告日，不用執行當下的台北日期', async () => {
-    const { repo } = await mocks()
-    const result = await runIngest({ now: SATURDAY, date: '2026-11-10', force: true })
+  it('補跑舊日期：分類與候選都以發布時間篩', async () => {
+    const { repo, classify } = await mocks()
+    const result = await runIngest({ now: new Date('2026-11-13T02:00:00Z'), date: '2026-11-10' })
     expect(result).toMatchObject({ status: 'done', date: '2026-11-10' })
-    expect(repo.getRelevanceCandidates).toHaveBeenCalledWith('2026-11-10', 2)
-    const sourceFetch = await import('../db/repos/source-fetch-repo.js')
-    // 當下的 feed 狀態不代表該報告日，寫進去會竄改連續失敗的歷史。
-    expect(sourceFetch.recordSourceFetchResults).not.toHaveBeenCalled()
+    expect(classify.classifyPendingNews).toHaveBeenCalledWith('2026-11-10', 'published')
+    expect(repo.getRelevanceCandidates).toHaveBeenCalledWith('2026-11-10', 2, 'published')
   })
 
-  it('記錄逐來源狀態，連續失敗達門檻時輸出告警', async () => {
-    const { news } = await mocks()
-    const sourceFetch = await import('../db/repos/source-fetch-repo.js')
-    vi.mocked(news.runNewsRefresh).mockResolvedValue({ sourcesProcessed: 1, sourcesFailed: 1, totalInserted: 0, perSource: [{ slug: 'cna', inserted: 0, failed: true, httpStatus: 403 }] as never })
-    vi.mocked(sourceFetch.getSourceFetchHistory).mockResolvedValue(new Map([['cna', [
-      { runDate: '2026-11-09', failed: true, httpStatus: 403 },
-      { runDate: '2026-11-06', failed: true, httpStatus: 403 },
-      { runDate: '2026-11-05', failed: true, httpStatus: 500 },
-    ]]]))
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  it('先補分類再取候選，選稿才看得到剛補上的分類', async () => {
+    const { repo, classify } = await mocks()
     await runIngest({ now: MONDAY })
-    expect(sourceFetch.recordSourceFetchResults).toHaveBeenCalledWith('2026-11-09', [{ slug: 'cna', failed: true, httpStatus: 403 }])
-    expect(warn).toHaveBeenCalledWith('::warning title=新聞來源連續失敗::cna 連續 3 天失敗（HTTP 403）')
-    warn.mockRestore()
+    expect(vi.mocked(classify.classifyPendingNews).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(repo.getRelevanceCandidates).mock.invocationCallOrder[0] ?? 0)
   })
 
-  it('抓完新聞就寫來源失敗 summary，之後的步驟 throw 也不漏', async () => {
-    const { news, repo } = await mocks()
-    const summary = await import('./news/source-failure-summary.js')
-    const perSource = [{ slug: 'fed-press', inserted: 0, failed: true, httpStatus: 404, error: 'HTTP 404' }] as never
-    vi.mocked(news.runNewsRefresh).mockResolvedValue({ sourcesProcessed: 1, sourcesFailed: 1, totalInserted: 0, perSource })
-    vi.mocked(repo.getRelevanceCandidates).mockRejectedValue(new Error('db down'))
-    vi.stubEnv('GITHUB_STEP_SUMMARY', '/tmp/summary.md')
-    await expect(runIngest({ now: MONDAY })).rejects.toThrow('db down')
-    expect(summary.appendSourceFailureSummary).toHaveBeenCalledWith('/tmp/summary.md', perSource)
-    vi.unstubAllEnvs()
+  it('分類遇到帳務錯誤往外丟，不產缺分類的報告', async () => {
+    const { classify } = await mocks()
+    vi.mocked(classify.classifyPendingNews).mockRejectedValue(new LlmAccountError('401'))
+    await expect(runIngest({ now: MONDAY })).rejects.toBeInstanceOf(LlmAccountError)
   })
 
   it('force 時非交易日也跑（本機驗證用）', async () => {
-    const { news } = await mocks()
+    const { classify } = await mocks()
     await runIngest({ now: SATURDAY, force: true })
-    expect(news.runNewsRefresh).toHaveBeenCalled()
+    expect(classify.classifyPendingNews).toHaveBeenCalled()
   })
 
   it('交易日依台北日期取候選，並把入選新聞與成交量前段的公司交給重訊過濾', async () => {
     const { repo, structured } = await mocks()
     const result = await runIngest({ now: MONDAY })
     // 週一往回涵蓋到上週五那次執行（candidate-window.ts）。
-    expect(repo.getRelevanceCandidates).toHaveBeenCalledWith('2026-11-09', 4)
+    expect(repo.getRelevanceCandidates).toHaveBeenCalledWith('2026-11-09', 4, 'fetched')
     expect(structured.ingestMaterialAnnouncements).toHaveBeenCalledWith(['台積電擴產\n內文'], [{ code: '2330', name: '台積電' }], [{ code: '2317', name: '鴻海' }])
     expect(result).toMatchObject({ status: 'done', date: '2026-11-09', failures: [] })
   })

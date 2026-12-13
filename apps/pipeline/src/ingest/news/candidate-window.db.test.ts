@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { inArray, like } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { closeDb, getDb } from '../../db/client.js'
-import { getRelevanceCandidates } from '../../db/repos/news-repo.js'
+import { getRelevanceCandidates, getUnclassifiedNewsItems, selectNewsForBrief, updateNewsItemCategories, updateNewsItemTopicTags } from '../../db/repos/news-repo.js'
 import { newsItems, newsSources } from '../../db/schema.js'
 import { candidateWindowDays } from './candidate-window.js'
 
@@ -44,7 +44,7 @@ async function seed(fetched: Record<string, string>): Promise<number> {
 }
 
 async function titlesInWindow(briefDate: string): Promise<string[]> {
-  const rows = await getRelevanceCandidates(briefDate, candidateWindowDays(briefDate))
+  const rows = await getRelevanceCandidates(briefDate, candidateWindowDays(briefDate), 'fetched')
   return rows.filter(r => r.sourceSlug.startsWith(PREFIX)).map(r => r.title).sort()
 }
 
@@ -77,5 +77,79 @@ describe('休市後第一個交易日的候選窗（real DB）', () => {
       'wed-late': '2026-09-30T00:00:00Z',
     })
     expect(await titlesInWindow('2026-09-29')).toEqual(['holiday-mid', 'thu-run', 'tue-run'])
+  })
+})
+
+interface Seed { title: string, publishedAt: string | null, fetchedAt: string }
+
+async function seedPublished(items: readonly Seed[]): Promise<void> {
+  const db = getDb()
+  const sourceId = await seed({ placeholder: '2000-01-01T00:00:00Z' })
+  await db.insert(newsItems).values(items.map(i => ({
+    sourceId,
+    externalId: randomUUID(),
+    title: i.title,
+    url: `https://example.invalid/${randomUUID()}`,
+    publishedAt: i.publishedAt === null ? null : new Date(i.publishedAt),
+    fetchedAt: new Date(i.fetchedAt),
+    contentSource: 'rss-excerpt' as const,
+  })))
+}
+
+// 補跑 2026-09-16（週三）：當天正常開跑是台北 05:00＝09-15 21:00 UTC。
+// 全部在兩天後才抓到，模擬抓新聞中斷後補進來的情況。
+const LATE_FETCH = '2026-09-18T01:00:00Z'
+const BACKFILL: readonly Seed[] = [
+  { title: 'too-old', publishedAt: '2026-09-13T23:59:59Z', fetchedAt: LATE_FETCH },
+  { title: 'oldest-edge', publishedAt: '2026-09-14T00:00:00Z', fetchedAt: LATE_FETCH },
+  { title: 'in-window', publishedAt: '2026-09-15T12:00:00Z', fetchedAt: LATE_FETCH },
+  { title: 'date-only-previous-day', publishedAt: '2026-09-15T00:00:00Z', fetchedAt: LATE_FETCH },
+  { title: 'just-before-run', publishedAt: '2026-09-15T20:59:59Z', fetchedAt: LATE_FETCH },
+  { title: 'at-run', publishedAt: '2026-09-15T21:00:00Z', fetchedAt: LATE_FETCH },
+  { title: 'date-only-report-day', publishedAt: '2026-09-16T00:00:00Z', fetchedAt: LATE_FETCH },
+  { title: 'null-fetched-before-run', publishedAt: null, fetchedAt: '2026-09-15T14:00:00Z' },
+  { title: 'null-fetched-late', publishedAt: null, fetchedAt: LATE_FETCH },
+]
+const BACKFILL_EXPECTED = ['date-only-previous-day', 'in-window', 'just-before-run', 'null-fetched-before-run', 'oldest-edge']
+
+describe('補跑舊日期的候選窗（real DB）', () => {
+  beforeEach(cleanup)
+  afterEach(cleanup)
+
+  it('以發布時間篩，上界是報告日台北 05:00；沒有發布時間的改看抓取時間', async () => {
+    await seedPublished(BACKFILL)
+    const rows = await getRelevanceCandidates('2026-09-16', 2, 'published')
+    expect(rows.filter(r => r.sourceSlug.startsWith(PREFIX)).map(r => r.title).sort()).toEqual(BACKFILL_EXPECTED)
+  })
+
+  it('對照：同一批資料用抓取時間篩時，晚抓到的全部進不來', async () => {
+    await seedPublished(BACKFILL)
+    const rows = await getRelevanceCandidates('2026-09-16', 2, 'fetched')
+    expect(rows.filter(r => r.sourceSlug.startsWith(PREFIX)).map(r => r.title)).toEqual(['null-fetched-before-run'])
+  })
+
+  it('editor 失敗時的備援選稿用同一個窗', async () => {
+    await seedPublished(BACKFILL)
+    const titles = (await selectNewsForBrief('2026-09-16', 'published')).map(n => n.title)
+    expect(titles).toContain('just-before-run')
+    expect(titles).not.toContain('at-run')
+    expect(titles).not.toContain('date-only-report-day')
+  })
+
+  it('待分類清單與候選同窗，分類與 tag 都補完才離開清單', async () => {
+    await seedPublished(BACKFILL)
+    const mine = async (): Promise<{ id: number, title: string }[]> =>
+      (await getUnclassifiedNewsItems('2026-09-16', 2, 'published')).filter(i => BACKFILL.some(b => b.title === i.title))
+    const first = await mine()
+    expect(first.map(i => i.title).sort()).toEqual(BACKFILL_EXPECTED)
+
+    const [a, b, c] = first
+    if (!a || !b || !c)
+      throw new Error('待分類清單不足三則')
+    await updateNewsItemCategories([{ id: a.id, category: 'macro' }, { id: b.id, category: 'macro' }])
+    await updateNewsItemTopicTags([{ id: a.id, topicTags: [] }, { id: c.id, topicTags: [] }])
+    const left = (await mine()).map(i => i.id)
+    expect(left).not.toContain(a.id)
+    expect(left).toEqual(expect.arrayContaining([b.id, c.id]))
   })
 })

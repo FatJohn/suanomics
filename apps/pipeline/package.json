@@ -11,6 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
+    "news:refresh": "tsx --env-file-if-exists=.env src/ingest/news/refresh.cli.ts",
     "ingest:run": "tsx --env-file-if-exists=.env src/ingest/run.cli.ts",
     "daily": "tsx --env-file-if-exists=.env src/orchestrator/daily.cli.ts",
     "daily:shadow": "tsx --env-file-if-exists=.env src/orchestrator/shadow.cli.ts",

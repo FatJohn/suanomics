@@ -1,6 +1,6 @@
 import type { LlmCallRecord } from '../agents/call-agent.js'
 import type { EditorStorylineState, SanitizedSelection } from '../agents/editor-output.js'
-import type { RelevanceCandidate } from '../db/repos/news-repo.js'
+import type { CandidateBasis, RelevanceCandidate } from '../db/repos/news-repo.js'
 import type { MarketContext } from '../ingest/market-data/context.js'
 import { CostGateError } from '../agents/cost-gate.js'
 import { sanitizeSelection, sanitizeStoryline } from '../agents/editor-output.js'
@@ -35,6 +35,7 @@ interface SelectNewsParams {
   date: string
   selected: RelevanceCandidate[]
   market: MarketContext
+  basis: CandidateBasis
   onCallRecord?: (r: LlmCallRecord) => void
 }
 
@@ -86,7 +87,7 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
       throw err
     console.warn('[editor] 失敗，退回 recency selection：', err instanceof Error ? err.message : String(err))
   }
-  const fallback = await selectNewsForBrief(p.date)
+  const fallback = await selectNewsForBrief(p.date, p.basis)
   // storylineBlock／continuityHint 描述的是 editor 選的那批新聞，與 fallback 選稿對不上，不餵給 narrative。
   return { news: fallback.map(n => ({ ...n, publishedAt: n.publishedAt?.toISOString() ?? null })), selection: null, storyline, storylineBlock: null, continuityHint: null }
 }

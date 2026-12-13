@@ -1,6 +1,5 @@
 import type { ParsedEntry } from '../external/rss-fetcher.js'
 import process from 'node:process'
-import { CostGateError } from '../../agents/cost-gate.js'
 import {
   buildUpsertRows,
   getActiveSources,
@@ -17,12 +16,10 @@ import { scrapeWithFirecrawl } from '../external/firecrawl.js'
 import { dedupByExternalId, fetchRss } from '../external/rss-fetcher.js'
 import { scrapeArticle } from '../external/scraper.js'
 import { isBodyFetchDenied } from './body-fetch-policy.js'
-import { categorizeAndStore } from './categorize.js'
 import { fetchFederalRegisterBodies, sleep } from './federal-register-bodies.js'
 import { parseSourceFeed } from './feed-parse.js'
 import { FEED_WINDOW_HOURS, filterRecentEntries } from './recency.js'
 import { describeSourceError } from './source-failure-summary.js'
-import { tagAndStore } from './tag.js'
 
 // 逐篇失敗只印這麼多筆，其餘靠彙總行。理由見呼叫處。
 const SCRAPE_FAILURE_LOG_SAMPLE = 3
@@ -186,6 +183,7 @@ function logTally(slug: string, attempted: number, tally: SourceTally): void {
     console.warn(`[runNewsRefresh] ${slug}: ${tally.scrapeEmpty}/${attempted} 篇 scrape 成功但沒有正文${omitted(tally.scrapeEmpty)}`)
 }
 
+// 這條路徑不呼叫 LLM：LLM 的 key 或額度出錯時原始新聞仍要進 DB（#248），分類由 classify.ts 在報告前補做。
 export async function runNewsRefresh(): Promise<RunNewsRefreshResult> {
   const concurrency = defaultConcurrency()
   const sources = await getActiveSources()
@@ -241,30 +239,8 @@ export async function runNewsRefresh(): Promise<RunNewsRefreshResult> {
       await (federalRegister
         ? fetchFederalRegisterBodiesFor(src, parsed, current)
         : fetchArticleBodies(attempted, concurrency, src.slug, current))
-
-      // 批次分類新進 items（非阻擋；categorizer 失敗則 category 留 null、selection 退來源層）
-      try {
-        await categorizeAndStore(toScrape.map(it => ({ id: it.id, title: it.title, contentText: it.contentText })))
-      }
-      catch (catErr) {
-        if (catErr instanceof CostGateError)
-          throw catErr
-        console.warn(`[runNewsRefresh] ${src.slug} categorize failed (items stay null):`, catErr)
-      }
-
-      // 批次標 topic_tags（非阻擋；tagger 失敗則 taggedAt 留 null、selection 退 alias）
-      try {
-        await tagAndStore(toScrape.map(it => ({ id: it.id, title: it.title, contentText: it.contentText })))
-      }
-      catch (tagErr) {
-        if (tagErr instanceof CostGateError)
-          throw tagErr
-        console.warn(`[runNewsRefresh] ${src.slug} tagging failed (items stay untagged):`, tagErr)
-      }
     }
     catch (err) {
-      if (err instanceof CostGateError)
-        throw err
       sourcesFailed += 1
       // 已經有一筆就只補標記，不要再 push 第二筆。這樣「插入成功但抓正文途中
       // 失敗」那一列同時看得到真實的 inserted／計數與 failed。

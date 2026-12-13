@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DailyCostLimitExceededError } from '../../agents/cost-gate.js'
 import { runNewsRefresh } from './refresh.js'
 
 vi.mock('../../db/repos/news-repo.js')
@@ -10,8 +9,6 @@ vi.mock('../external/federal-register.js', async importOriginal => ({
   ...await importOriginal<typeof import('../external/federal-register.js')>(),
   fetchFederalRegisterEntries: vi.fn(),
 }))
-vi.mock('./categorize.js')
-vi.mock('./tag.js')
 vi.mock('./feed-parse.js')
 vi.mock('./federal-register-bodies.js')
 
@@ -95,18 +92,6 @@ describe('runNewsRefresh 對 scrape 結果的分流', () => {
     expect(result.perSource[0]?.failed).toBe(false)
     // 失敗次數掛在 perSource 回傳給呼叫端（v0 由 job runner 寫進 metadata；v1 的落地處由 #25 決定）。
     expect(result.perSource[0]?.scrapeFailed).toBe(1)
-  })
-
-  it.each([
-    ['categorize', './categorize.js'],
-    ['tag', './tag.js'],
-  ] as const)('%s 碰到花費閘超限時中止整輪 refresh，不只跳過該來源', async (kind, path) => {
-    const { scraper } = await setupOneSourceWithTwoItems()
-    vi.mocked(scraper.scrapeArticle).mockResolvedValue({ ok: true, text: '這是一篇抓得到正文的新聞、長度足夠通過門檻的內容。' })
-    const mod = await import(path) as Record<string, unknown>
-    const fn = mod[kind === 'categorize' ? 'categorizeAndStore' : 'tagAndStore']
-    vi.mocked(fn as () => Promise<void>).mockRejectedValue(new DailyCostLimitExceededError(1, 2))
-    await expect(runNewsRefresh()).rejects.toBeInstanceOf(DailyCostLimitExceededError)
   })
 
   it('解析失敗（parse_error）一樣只是單篇的事，不把整個來源標成失敗', async () => {
@@ -281,8 +266,7 @@ describe('runNewsRefresh 的 perSource 每個來源只有一列', () => {
       { id: 11, url: 'https://news.example/1', title: 't1', contentText: null },
       { id: 12, url: 'https://news.example/2', title: 't2', contentText: null },
     ] as never)
-    // 抓正文之後的那一步炸掉（categorize 是被 catch 的、tag 也是，所以挑 scrape 本身
-    // 之外會穿出去的：讓 updateScrapedContent throw）
+    // 單篇 scrape 失敗不會 throw，會穿出去的是寫回正文那一步。
     vi.mocked(scraper.scrapeArticle).mockResolvedValue({ ok: true, text: '正文'.repeat(20) })
     vi.mocked(repo.updateScrapedContent).mockRejectedValue(new Error('db write failed'))
 
