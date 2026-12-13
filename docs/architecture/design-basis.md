@@ -23,7 +23,8 @@ Suanomics 每個台股交易日開盤前產出一份總經報告，說明前一�
 
 ```mermaid
 flowchart LR
-  Cron["Cloudflare Worker<br/>Cron Trigger 05:00 台北<br/>05:40 備援"] -->|workflow_dispatch| GHA["GitHub Actions job"]
+  Cron["Cloudflare Worker<br/>Cron Trigger 05:00 台北<br/>05:40 備援"] -->|workflow_dispatch| GHA["Daily Brief job"]
+  NCron["Cloudflare Worker<br/>Cron Trigger 一天四次"] -->|workflow_dispatch| NR["News Refresh job<br/>抓新聞，不呼叫 LLM"]
   Sched["Actions schedule<br/>排 05:20，實際延到開盤後補救"] --> GHA
   subgraph GHA
     P["apps/pipeline<br/>ingest → agents → brief"] --> B["apps/web<br/>Astro build"]
@@ -32,7 +33,9 @@ flowchart LR
   P <-->|drizzle| PG[(Neon Postgres)]
   B -->|build 時讀| PG
   P -->|AI SDK| LLM["Anthropic"]
-  P -->|RSS / OpenAPI / 正文抽取| SRC["資料來源"]
+  P -->|OpenAPI / corpus 來源| SRC["資料來源"]
+  NR -->|RSS / 正文抽取| SRC
+  NR -->|drizzle| PG
   D --> CF["Cloudflare Pages<br/>suanomics.everbegin.net"]
   Push["網站程式碼 merge 進 main"] --> DS
   subgraph DS["Deploy Site job"]
@@ -44,27 +47,28 @@ flowchart LR
 
 | 部分 | 職責 | 託管 | 決策紀錄 |
 |---|---|---|---|
-| 觸發器 | Cloudflare Worker 的 Cron Trigger 每日 05:00（台北）呼叫 GitHub API `workflow_dispatch`，05:40 再查一次，當日沒有進行中或成功的 run 才 dispatch，這是開盤前的備援。Actions 自己的 `schedule` 排在 05:20，實際都延到台北 09 到 13 點才建立，只補開盤後的缺口（#107）。pipeline 開頭查當日已有產出就結束 | Cloudflare Workers 免費層 | [觸發器以 Cloudflare Worker 為主、Actions schedule 為備援](../adr/0009-cron-trigger-via-cloudflare-worker.md) |
-| Pipeline | TypeScript CLI：判斷交易日、抓資料、跑 agent、寫 brief 到 Postgres；非交易日（週末與 TWSE 休市日）只抓新聞、不產報告 | GitHub Actions（public repo 免費） | 同 0002 |
+| 觸發器 | Cloudflare Worker 的 Cron Trigger 每日 05:00（台北）呼叫 GitHub API `workflow_dispatch`，05:40 再查一次，當日沒有進行中或成功的 run 才 dispatch，這是開盤前的備援。Actions 自己的 `schedule` 排在 05:20，實際都延到台北 09 到 13 點才建立，只補開盤後的缺口（#107）。pipeline 開頭查當日已有產出就結束。同一個 Worker 另在 04:40、10:40、16:40、22:40 觸發抓新聞 | Cloudflare Workers 免費層 | [觸發器以 Cloudflare Worker 為主、Actions schedule 為備援](../adr/0009-cron-trigger-via-cloudflare-worker.md) |
+| 抓新聞 | `news:refresh` CLI 抓所有啟用的新聞來源寫進候選池，不呼叫 LLM，所以 LLM 出問題時新聞照樣進庫。由獨立的 News Refresh workflow 執行，不分交易日 | GitHub Actions | [抓新聞與寫早報分成兩個 workflow](../adr/0012-split-news-refresh-from-daily-brief.md) |
+| Pipeline | TypeScript CLI：判斷交易日、補上候選新聞的分類、抓市場資料、跑 agent、寫 brief 到 Postgres。新聞只讀候選池，不抓 feed；非交易日（週末與 TWSE 休市日）只補分類、不產報告 | GitHub Actions（public repo 免費） | 同 0002 |
 | 持久狀態 | storylines（跨日敘事線與週回顧）、近日 brief 摘要、market data 歷史、news 候選池；drizzle schema 與 repos | Neon Postgres 免費層 | [持久狀態放 Neon Postgres、沿用 drizzle](../adr/0003-neon-postgres.md) |
 | 網站 | Astro 在同一個 Actions job 內 build，直接讀 Postgres 產成純 HTML，`wrangler pages deploy` 上線。網站程式碼（`apps/web`、`packages/shared`、依賴與 build 設定）merge 進 `main` 時，Deploy Site workflow 用同樣的 build 與部署步驟立即上線，不跑 pipeline；它與 Daily Brief 共用 concurrency group，兩邊排隊、不同時部署 | Cloudflare Pages，自訂網域 `suanomics.everbegin.net` | [網站用 Astro 靜態產生](../adr/0005-astro-static-site.md) |
 | Corpus 背景庫 | `corpus:refresh` CLI 抓 `external_sources` 中啟用的來源，正文超出標題的文章由 `corpus-entity-summary` 產摘要、entities 與 topic tags 後寫進 `external_articles`；analyst 的 cascade 檢索以 jsonb containment 讀回報告日（含）以前抓進來的文章，窗長由 decomposer 指定、預設 7 天。單輪 enrich 有篇數上限，超過的文章不寫入、留給下一輪。Daily Brief workflow 在產報告前以獨立步驟執行，子上限 `DAILY_COST_LIMIT_USD` 0.50，與報告、podcast、judge 共用當日總額，失敗不擋報告 | pipeline 內 | [保留 corpus 背景庫](../adr/0011-keep-corpus.md) |
 | Podcast | `podcast` CLI 讀當日 brief，由 `podcast-writer` 寫稿、Azure Speech 轉 MP3、上傳 R2，公開網址寫回 `daily_briefs.podcast_audio_path`；當日沒有 brief 或已有音檔就略過，brief 重寫時清掉舊稿與音檔。Daily Brief workflow 在產報告之後、build 網站之前以獨立步驟執行，子上限 `DAILY_COST_LIMIT_USD` 0.40，與其他步驟共用當日總額，失敗不擋部署，沒音檔的日子網站不顯示播放器 | pipeline 內，音檔放 Cloudflare R2 | [Podcast 語音只用 Azure Speech](../adr/0010-azure-tts-only.md) |
 | 每日花費閘 | pipeline 累計每次 LLM 呼叫的 `totalCostUsd`，超過設定上限即停止並標記該日報告未完成 | pipeline 內 | — |
 | LLM 用量帳本 | 每次 LLM 呼叫寫一列 `llm_calls`（不含 provider 專屬欄位），Actions job summary 與 `llm:usage` CLI 由此取數；寫入失敗不擋 run，但留 annotation 與整列 log。每日路徑的 CLI 與 judge 建閘時讀一次帳本，取今天已花的金額扣在當日總額上。本機單篇分析 CLI（`analyze`）不寫資料庫，也不寫帳本，花費只印在輸出結尾 | pipeline 內 | — |
-| LLM 帳務錯誤 | 額度、帳務、認證錯誤穿透所有降級 catch 讓 run 失敗，不發佈殘缺報告；辨識不了的錯誤照一般錯誤重試與降級 | pipeline 內 | — |
+| LLM 帳務錯誤 | 額度、帳務、認證錯誤穿透所有降級 catch 讓 run 失敗，不發佈殘缺報告；辨識不了的錯誤照一般錯誤重試與降級。報告步驟因此失敗時，Daily Brief workflow 的通知 job 開一張 GitHub issue，已有開著的就留言 | pipeline 內，通知在 GitHub Actions | [抓新聞與寫早報分成兩個 workflow](../adr/0012-split-news-refresh-from-daily-brief.md) |
 
 Pipeline 的一次執行是固定順序的 DAG，不是 agent 自主迴圈：每個階段「給 system prompt 與結構化輸入，要一份符合 Zod schema 的 JSON」。
 
 ## 交易日與休市期間
 
-是否產報告只看 TWSE 開休市，美股休市不影響。週末與 TWSE 休市日都是非交易日，`daily` 回 `skipped: non-trading-day`，不產報告，但排程當天執行時先把新聞抓進候選池（補跑過去的日期不抓）：有些 feed 只留一定則數，撐不到下一個交易日，休市期間的新聞要在休市日就抓進來。週日特輯不在每日流程內。交易日判斷用 `packages/shared` 的手動休市表，表的涵蓋終點前 30 天由 time-bomb 測試轉紅，逼年度更新。
+是否產報告只看 TWSE 開休市，美股休市不影響。週末與 TWSE 休市日都是非交易日，`daily` 回 `skipped: non-trading-day`，不產報告，但排程當天執行時會補上候選新聞的分類（補跑過去的日期不補），不全部堆到下一個交易日。抓新聞的排程不分交易日：有些 feed 只留一定則數，撐不到下一個交易日，休市期間的新聞要在休市日就抓進來。週日特輯不在每日流程內。交易日判斷用 `packages/shared` 的手動休市表，表的涵蓋終點前 30 天由 time-bomb 測試轉紅，逼年度更新。
 
 距上一個交易日超過 1 個曆日的交易日是「休市後第一個交易日」，條件不寫死週一，連假後同樣適用。這天的報告統整上一個交易日收盤後到當日開盤前的整段休市期間：
 
 | 環節 | 規則 | 理由 |
 |---|---|---|
-| 候選窗 | 往回涵蓋到上一個交易日那次執行抓到的新聞：曆日差加 1 天，上限 14 天。一般交易日仍是 2 天 | 窗以上一個交易日為錨，非交易日抓到的新聞都落在窗內 |
+| 候選窗 | 往回涵蓋到上一個交易日那次執行抓到的新聞：曆日差加 1 天，上限 14 天。一般交易日仍是 2 天。補跑過去的日期時改用發布時間篩選，上界是報告日台北 05:00 | 窗以上一個交易日為錨，非交易日抓到的新聞都落在窗內 |
 | 選稿名額 | 總數維持 36、各類保底不變，不隨天數放大；休市期間逐日輪流入選，上一個交易日之前的舊聞排最後 | 名額放大會讓 editor 輸入與花費跟著連假長度漲；逐日輪流就足以避免休市期間的新聞被當日新聞擠掉 |
 | prompt | editor 與 narrative-writer 的 user content 加一段統整指示：交代上一個交易日與休市區間、要求統整整段期間、事件一律寫出日期、不用「昨日收盤」「前夜美股」這類相對標籤，並帶入 compliance 禁用語清單。一般交易日不加 | 只進 editor 時主文仍會把多日事件講成一晚 |
 
@@ -151,3 +155,4 @@ Prompt 研究工具（從 YouTube 逐字稿等素材蒸餾分析框架、編成 
 | 0008 | [Prompt 研究工具拆成獨立 repo，介面是檔案](../adr/0008-split-prompt-research.md) |
 | 0009 | [觸發器以 Cloudflare Worker 為主、Actions schedule 為備援](../adr/0009-cron-trigger-via-cloudflare-worker.md) |
 | 0010 | [Podcast 語音只用 Azure Speech](../adr/0010-azure-tts-only.md) |
+| 0012 | [抓新聞與寫早報分成兩個 workflow](../adr/0012-split-news-refresh-from-daily-brief.md) |
