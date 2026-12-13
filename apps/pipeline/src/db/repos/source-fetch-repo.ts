@@ -5,13 +5,17 @@ import { sourceFetchResults } from '../schema.js'
 
 export interface SourceFetchInput { slug: string, failed: boolean, httpStatus: number | null }
 
-// 同日重跑（--force）覆寫同一列，否則一天跑兩次會被算成連續兩天失敗。
+// 一天抓多次，同日只留一列，有一輪成功就算成功：只看最後一輪的話，每晚固定維護的來源會被當成連續多天失敗。
 export async function recordSourceFetchResults(runDate: string, results: readonly SourceFetchInput[]): Promise<void> {
   if (results.length === 0)
     return
   await getDb().insert(sourceFetchResults).values(results.map(r => ({ runDate, slug: r.slug, failed: r.failed, httpStatus: r.httpStatus }))).onConflictDoUpdate({
     target: [sourceFetchResults.runDate, sourceFetchResults.slug],
-    set: { failed: sql`excluded.failed`, httpStatus: sql`excluded.http_status`, recordedAt: sql`now()` },
+    set: {
+      failed: sql`${sourceFetchResults.failed} and excluded.failed`,
+      httpStatus: sql`case when ${sourceFetchResults.failed} and excluded.failed then excluded.http_status end`,
+      recordedAt: sql`now()`,
+    },
   })
 }
 

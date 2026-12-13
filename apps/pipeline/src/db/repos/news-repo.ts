@@ -1,7 +1,8 @@
 import type { MarketBrief } from '@suanomics/shared'
+import type { SQL } from 'drizzle-orm'
 import type { ItemCategory } from '../news-categories.js'
 import type { UpsertRow } from './news-rows.js'
-import { and, count, desc, eq, gte, inArray, isNull, lt, lte, ne } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../client.js'
 import { partitionByCategory, resolveItemCategory } from '../news-categories.js'
@@ -63,15 +64,45 @@ export async function updateNewsItemTopicTags(updates: readonly { id: number, to
     await db.update(newsItems).set({ topicTags: u.topicTags, taggedAt: now }).where(eq(newsItems.id, u.id))
 }
 
-// backfill：近窗內尚未標（taggedAt IS NULL）的 items。只標會成為候選的、避免標到永不入選的舊聞。
-export async function getUntaggedNewsItems(sinceDays = 30): Promise<Array<{ id: number, title: string, contentText: string | null }>> {
-  const db = getDb()
-  const cutoff = new Date(Date.now() - sinceDays * 864e5)
-  return db
-    .select({ id: newsItems.id, title: newsItems.title, contentText: newsItems.contentText })
+/** fetched：當天正常跑，以抓取時間篩。published：補跑舊日期，以發布時間篩，事後才抓到的文章也進得來（#248）。 */
+export type CandidateBasis = 'fetched' | 'published'
+
+// 窗的兩端都從 briefDate 算，所以格式錯了不會炸、只會靜默算出一個
+// 不對的窗——而這條路徑選錯窗不影響 job 成敗（見 inCandidateWindow 的註解）。
+function assertBriefDate(fnName: string, briefDate: string): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(briefDate))
+    throw new Error(`${fnName}: invalid briefDate "${briefDate}"`)
+  // 正則擋不掉不存在的日期，而兩種壞法的症狀不一樣：'2026-13-01' 是 Invalid Date（NaN 進
+  // driver、會炸），'2026-02-30' 卻被 Date 靜默 roll 成 03-02——不炸，只是安靜地算出一個
+  // 差兩天的窗。後者比前者難發現，所以用「parse 回來要與輸入相符」一起擋掉。
+  const parsed = new Date(`${briefDate}T00:00:00Z`)
+  if (Number.isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(briefDate))
+    throw new Error(`${fnName}: invalid briefDate "${briefDate}"`)
+}
+
+// 窗以 briefDate 為基準、不是 Date.now()。排程情境下兩者只差幾小時、窗幾乎重疊，
+// 所以這個錯誤看不出來；補產（手動觸發、帶明確 date 參數）時 now() 可能差好幾天，
+// 會拿今天的新聞貼上舊日期——而且不影響 job 成敗，外部看到的是一份成功產出的報告。
+// briefDate 與 basis 必填而不是可選：這個 bug 的形狀就是參數被靜默丟棄，給預設值等於留著同一個洞。
+function inCandidateWindow(fnName: string, briefDate: string, sinceDays: number, basis: CandidateBasis): SQL | undefined {
+  assertBriefDate(fnName, briefDate)
+  const cutoff = new Date(new Date(`${briefDate}T00:00:00Z`).getTime() - sinceDays * 864e5)
+  if (basis === 'fetched')
+    return and(gte(newsItems.fetchedAt, cutoff), lte(newsItems.fetchedAt, new Date(`${briefDate}T23:59:59.999Z`)))
+  // 上界是當天正常開跑的台北 05:00，之後才發布的新聞那時還不存在。只有日期的來源（聯邦公報、金管會）
+  // 存成 UTC 零點＝台北 08:00，報告日當天的會被排除、前一天的留下。
+  // 沒有發布時間的（疾管署）只能看抓取時間：開跑後才抓到的無從判斷，不收。
+  const at = sql`coalesce(${newsItems.publishedAt}, ${newsItems.fetchedAt})`
+  return and(sql`${at} >= ${cutoff.toISOString()}::timestamptz`, sql`${at} < ${`${briefDate}T05:00:00+08:00`}::timestamptz`)
+}
+
+// 候選窗內還沒分類或還沒標 tag 的新聞。只取會成為候選的，避免花錢標永不入選的舊聞。
+export async function getUnclassifiedNewsItems(briefDate: string, sinceDays: number, basis: CandidateBasis): Promise<{ id: number, title: string, contentText: string | null, category: string | null, taggedAt: Date | null }[]> {
+  return getDb()
+    .select({ id: newsItems.id, title: newsItems.title, contentText: newsItems.contentText, category: newsItems.category, taggedAt: newsItems.taggedAt })
     .from(newsItems)
-    .where(and(gte(newsItems.fetchedAt, cutoff), isNull(newsItems.taggedAt)))
-    .orderBy(desc(newsItems.fetchedAt))
+    .where(and(inCandidateWindow('getUnclassifiedNewsItems', briefDate, sinceDays, basis), or(isNull(newsItems.category), isNull(newsItems.taggedAt))))
+    .orderBy(desc(newsItems.publishedAt))
 }
 
 export async function getRecentNewsItems(sinceDays = 7, limit = 50) {
@@ -91,20 +122,13 @@ export interface StratifiedCandidate {
 
 // 候選池分層取樣：近窗 news_items join 來源、按 item 層分類（null 退來源層）、每類取最近 perCategoryLimit 則。
 // 取代純 recency（高產量總經 feed 會灌爆候選池）。
-export async function getStratifiedCandidates(briefDate: string, sinceDays = 2, perCategoryLimit = 8): Promise<StratifiedCandidate[]> {
-  assertBriefDate('getStratifiedCandidates', briefDate)
+export async function getStratifiedCandidates(briefDate: string, basis: CandidateBasis, sinceDays = 2, perCategoryLimit = 8): Promise<StratifiedCandidate[]> {
   const db = getDb()
-  // 窗以 briefDate 為基準、不是 Date.now()。排程情境下兩者只差幾小時、窗幾乎重疊，
-  // 所以這個錯誤看不出來；補產（手動觸發、帶明確 date 參數）時 now() 可能差好幾天，
-  // 會拿今天的新聞貼上舊日期——而且不影響 job 成敗，外部看到的是一份成功產出的報告。
-  // briefDate 必填而不是可選：這個 bug 的形狀就是參數被靜默丟棄，給預設值等於留著同一個洞。
-  const cutoff = new Date(new Date(`${briefDate}T00:00:00Z`).getTime() - sinceDays * 864e5)
-  const upperBound = new Date(`${briefDate}T23:59:59.999Z`)
   const rows = await db
     .select({ publishedAt: newsItems.publishedAt, id: newsItems.id, title: newsItems.title, url: newsItems.url, contentText: newsItems.contentText, category: newsItems.category, slug: newsSources.slug })
     .from(newsItems)
     .innerJoin(newsSources, eq(newsItems.sourceId, newsSources.id))
-    .where(and(gte(newsItems.fetchedAt, cutoff), lte(newsItems.fetchedAt, upperBound)))
+    .where(inCandidateWindow('getStratifiedCandidates', briefDate, sinceDays, basis))
     .orderBy(desc(newsItems.publishedAt))
   const withCategory: StratifiedCandidate[] = rows.map(r => ({
     id: r.id,
@@ -132,26 +156,8 @@ export interface RelevanceCandidate {
   topicTags: string[]
 }
 
-// 兩條候選查詢共用。窗的兩端都從 briefDate 算，所以格式錯了不會炸、只會靜默算出一個
-// 不對的窗——而這條路徑選錯窗不影響 job 成敗（見 getStratifiedCandidates 的註解）。
-function assertBriefDate(fnName: string, briefDate: string): void {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(briefDate))
-    throw new Error(`${fnName}: invalid briefDate "${briefDate}"`)
-  // 正則擋不掉不存在的日期，而兩種壞法的症狀不一樣：'2026-13-01' 是 Invalid Date（NaN 進
-  // driver、會炸），'2026-02-30' 卻被 Date 靜默 roll 成 03-02——不炸，只是安靜地算出一個
-  // 差兩天的窗。後者比前者難發現，所以用「parse 回來要與輸入相符」一起擋掉。
-  const parsed = new Date(`${briefDate}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(briefDate))
-    throw new Error(`${fnName}: invalid briefDate "${briefDate}"`)
-}
-
-export async function getRelevanceCandidates(briefDate: string, sinceDays = 14): Promise<RelevanceCandidate[]> {
-  assertBriefDate('getRelevanceCandidates', briefDate)
+export async function getRelevanceCandidates(briefDate: string, sinceDays: number, basis: CandidateBasis): Promise<RelevanceCandidate[]> {
   const db = getDb()
-  // 以 briefDate 為基準（非 Date.now()）→ 重生歷史簡報可重現
-  const cutoff = new Date(new Date(`${briefDate}T00:00:00Z`).getTime() - sinceDays * 864e5)
-  // 上界鎖在 briefDate 當天結束（UTC）→ 防止重生歷史簡報時拉入 briefDate 之後才抓到的新聞
-  const upperBound = new Date(`${briefDate}T23:59:59.999Z`)
   const rows = await db
     .select({
       id: newsItems.id,
@@ -166,7 +172,7 @@ export async function getRelevanceCandidates(briefDate: string, sinceDays = 14):
     })
     .from(newsItems)
     .innerJoin(newsSources, eq(newsItems.sourceId, newsSources.id))
-    .where(and(gte(newsItems.fetchedAt, cutoff), lte(newsItems.fetchedAt, upperBound)))
+    .where(inCandidateWindow('getRelevanceCandidates', briefDate, sinceDays, basis))
     .orderBy(desc(newsItems.publishedAt))
   return rows.map(r => ({
     id: r.id,
@@ -342,9 +348,9 @@ export async function countNewsFetchedBetween(from: Date, to: Date): Promise<num
 
 export interface BriefNewsItem { id: number, title: string, url: string, text: string, publishedAt: Date | null }
 
-export async function selectNewsForBrief(date: string): Promise<BriefNewsItem[]> {
+export async function selectNewsForBrief(date: string, basis: CandidateBasis): Promise<BriefNewsItem[]> {
   // fallback 也走分層，避免高產量總經 feed 在 degraded 路徑 over-rotate
-  const recent = await getStratifiedCandidates(date, 7, 3)
+  const recent = await getStratifiedCandidates(date, basis, 7, 3)
   return recent.map(r => ({
     id: r.id,
     title: r.title,

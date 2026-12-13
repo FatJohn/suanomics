@@ -1,9 +1,10 @@
 import type { ItemCategory } from '../../db/news-categories.js'
+import type { CandidateBasis } from '../../db/repos/news-repo.js'
 import type { CategoryFloors } from './selection.js'
 import { marketClosureBefore } from '../../agents/market-closure.js'
 import { selectWithCategoryFloors } from './selection.js'
 
-// 與 getRelevanceCandidates 的預設 sanity cap 相同；最長的春節連假也在這之內。
+// 最長的春節連假也在這之內。
 export const MAX_CANDIDATE_WINDOW_DAYS = 14
 
 // 窗往回涵蓋到上一個交易日那次執行（台北 05:00＝前一天 21:00 UTC）抓到的新聞：
@@ -14,6 +15,11 @@ export function windowDaysForGap(calendarDays: number): number {
 
 export function candidateWindowDays(briefDate: string): number {
   return windowDaysForGap(marketClosureBefore(briefDate)?.calendarDays ?? 1)
+}
+
+// 早於今天的報告日是補跑：那天的新聞可能事後才抓到，用抓取時間篩會漏（#248）。
+export function candidateBasis(briefDate: string, today: string): CandidateBasis {
+  return briefDate < today ? 'published' : 'fetched'
 }
 
 interface Dated { publishedAt: Date | null, fetchedAt: Date }

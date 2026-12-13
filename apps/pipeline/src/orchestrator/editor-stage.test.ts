@@ -11,7 +11,7 @@ vi.mock('../db/repos/news-repo.js')
 vi.mock('../db/repos/storylines-repo.js')
 
 const selected = [{ id: 1, title: 't', url: 'u', contentText: 'x', category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [] }]
-const params = { date: '2026-11-09', selected, market: EMPTY_MARKET_CONTEXT }
+const params = { date: '2026-11-09', selected, market: EMPTY_MARKET_CONTEXT, basis: 'published' as const }
 
 describe('selectNewsViaEditor', () => {
   beforeEach(() => {
@@ -36,6 +36,8 @@ describe('selectNewsViaEditor', () => {
   it('一般錯誤退回 recency', async () => {
     vi.mocked(callEditor).mockRejectedValue(new Error('bad'))
     expect((await selectNewsViaEditor(params)).news.map(n => n.id)).toEqual([9, 10])
+    // 備援選稿要沿用同一個候選窗，補跑時才不會退回抓取時間。
+    expect(selectNewsForBrief).toHaveBeenCalledWith('2026-11-09', 'published')
   })
 
   it('退回 recency 時保留發布時間，narrative 才標得出相對日期', async () => {

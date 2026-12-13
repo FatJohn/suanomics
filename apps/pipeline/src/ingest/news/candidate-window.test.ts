@@ -1,6 +1,6 @@
 import type { ItemCategory } from '../../db/news-categories.js'
 import { describe, expect, it } from 'vitest'
-import { candidateWindowDays, MAX_CANDIDATE_WINDOW_DAYS, selectAcrossClosure, spreadAcrossClosure, windowDaysForGap } from './candidate-window.js'
+import { candidateBasis, candidateWindowDays, MAX_CANDIDATE_WINDOW_DAYS, selectAcrossClosure, spreadAcrossClosure, windowDaysForGap } from './candidate-window.js'
 import { selectWithCategoryFloors } from './selection.js'
 
 describe('candidateWindowDays', () => {
@@ -16,11 +16,19 @@ describe('candidateWindowDays', () => {
     expect(candidateWindowDays('2026-09-29')).toBe(6)
   })
 
-  it('超長休市時窗有上限，與 getRelevanceCandidates 的預設 sanity cap 相同', () => {
+  it('超長休市時窗有上限', () => {
     expect(MAX_CANDIDATE_WINDOW_DAYS).toBe(14)
     expect(windowDaysForGap(20)).toBe(14)
     expect(windowDaysForGap(13)).toBe(14)
     expect(windowDaysForGap(1)).toBe(2)
+  })
+})
+
+describe('candidateBasis', () => {
+  it('早於今天的報告日是補跑，以發布時間篩；當天以抓取時間篩', () => {
+    expect(candidateBasis('2026-12-09', '2026-12-13')).toBe('published')
+    expect(candidateBasis('2026-12-13', '2026-12-13')).toBe('fetched')
+    expect(candidateBasis('2026-12-14', '2026-12-13')).toBe('fetched')
   })
 })
 

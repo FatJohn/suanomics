@@ -1,0 +1,51 @@
+name: News Refresh
+
+# 抓新聞寫進候選池，不呼叫 LLM，所以 Anthropic 出問題時照樣進 DB。早報（daily.yml）自己不抓新聞，
+# 只讀這裡寫好的。主觸發是 apps/trigger 的 Worker（台北 04:40、10:40、16:40、22:40），04:40 那次
+# 趕在 05:00 早報之前。schedule 是 Worker 失效時的備援：GitHub 排程會延遲數小時，排在台北 21:10
+# 才有機會在隔天 05:00 前跑到。重複跑只會多抓到新文章。見 ADR 0012。
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '10 1,13 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: news-refresh
+  cancel-in-progress: false
+
+jobs:
+  news-refresh:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pnpm 版本取自 package.json 的 packageManager 欄位
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # 只用到 shared 的 dist，不 build 網站。
+      - name: Build shared
+        run: pnpm --filter @suanomics/shared run build
+
+      - name: Refresh news
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm --filter @suanomics/pipeline run news:refresh

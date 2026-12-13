@@ -19,7 +19,7 @@ export type DailyLogEvent
     | { event: 'storylines_failed', message: string }
     | { event: 'storylines_new_skipped', date: string, count: number }
     | { event: 'run_end', date: string, status: DailyResult['status'], calls: number, usd: number }
-    | { event: 'non_trading_refresh', date: string, inserted: number, calls: number, usd: number }
+    | { event: 'non_trading_classify', date: string, pending: number, categorized: number, tagged: number, calls: number, usd: number }
 
 /** complete 時與 brief 一起存下的 generateBrief 輸入，影子報告拿它重跑。storyline 是寫回用的，重跑不需要。 */
 export interface BriefRunInputs {
@@ -52,9 +52,9 @@ export interface DailyDeps {
   log: (event: DailyLogEvent) => void
   isTradingDay: (date: string) => boolean
   findExistingBrief: (date: string) => Promise<{ status: string, progress?: unknown } | null>
-  // 只抓新聞進候選池，回傳新增則數。
-  refreshNews: () => Promise<number>
-  // 台北今天的日期；補跑舊日期時用來判斷 feed 是否還代表那一天。
+  // 補上候選窗內還沒分類的新聞；抓新聞是另一個 workflow（#248）。
+  classifyNews: (date: string) => Promise<{ pending: number, categorized: number, tagged: number }>
+  // 台北今天的日期。
   today: () => string
   hasCompleteBriefOnOrAfter: (date: string) => Promise<boolean>
   ingest: (date: string) => Promise<RelevanceCandidate[]>
@@ -140,13 +140,13 @@ function failedStageOf(progress: unknown): StageName | null {
 export async function runDaily(options: { date: string, force: boolean }, deps: DailyDeps): Promise<DailyResult> {
   const { date, force } = options
   if (!deps.isTradingDay(date)) {
-    // 補跑舊日期時抓到的是今天的 feed，花費會記到那個舊日期名下，所以只在當天抓。
+    // 舊的非交易日不會有報告，補分類沒有用處。
     if (date !== deps.today())
       return { status: 'skipped', reason: 'non-trading-day', date }
-    // 有些 feed 只留一定則數，撐不到下一個交易日，休市期間的新聞當天就要進候選池。
+    // 休市期間每天先分類，不全部堆到下一個交易日；LLM 認證出錯也能提早發現。
     deps.gate.setReportDate(date)
-    const inserted = await deps.refreshNews()
-    deps.log({ event: 'non_trading_refresh', date, inserted, calls: deps.gate.callCount, usd: roundUsd(deps.gate.totalUsd) })
+    const classified = await deps.classifyNews(date)
+    deps.log({ event: 'non_trading_classify', date, ...classified, calls: deps.gate.callCount, usd: roundUsd(deps.gate.totalUsd) })
     return { status: 'skipped', reason: 'non-trading-day', date }
   }
   if (!force) {

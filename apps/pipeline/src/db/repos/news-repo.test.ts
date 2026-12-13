@@ -146,7 +146,7 @@ describe('getStratifiedCandidates', () => {
     await insertStratItems(tweId, `${STRAT_PREFIX}twe`, 6) // 高產量、6 > cap 4
     await insertStratItems(macroId, `${STRAT_PREFIX}macro`, 2) // 稀疏
 
-    const result = await getStratifiedCandidates(todayIso(), 2, 4)
+    const result = await getStratifiedCandidates(todayIso(), 'fetched', 2, 4)
     const ours = result.filter(c => c.title.startsWith(STRAT_PREFIX))
 
     expect(ours.filter(c => c.category === 'industry').length).toBe(4) // 6 → capped 4（null category 退來源層→industry）
@@ -172,7 +172,7 @@ describe('selectNewsForBrief 的候選窗吃 briefDate', () => {
     // 補產情境：這批是「執行補產的今天」才抓到的，對 BRIEF_DATE 那天而言是未來的新聞
     await insertStratItems(tweId, `${STRAT_PREFIX}win-late`, 2, new Date())
 
-    const titles = (await selectNewsForBrief(BRIEF_DATE)).map(n => n.title)
+    const titles = (await selectNewsForBrief(BRIEF_DATE, 'fetched')).map(n => n.title)
     expect(titles.some(t => t.includes('win-in')), '窗內的應該被選到').toBe(true)
     expect(titles.some(t => t.includes('win-late')), 'briefDate 之後抓到的不該被選到').toBe(false)
   })
@@ -185,20 +185,20 @@ describe('selectNewsForBrief 的候選窗吃 briefDate', () => {
     //   這條測試原本就是這樣寫的，驗收時被指出對「下界有沒有吃 briefDate」零鑑別力。
     await insertStratItems(tweId, `${STRAT_PREFIX}win-near`, 2, new Date('2026-06-10T00:00:00Z'))
 
-    const titles = (await selectNewsForBrief(BRIEF_DATE)).map(n => n.title)
+    const titles = (await selectNewsForBrief(BRIEF_DATE, 'fetched')).map(n => n.title)
     expect(titles.some(t => t.includes('win-near')), 'positive control：窗內的應該被選到').toBe(true)
     expect(titles.some(t => t.includes('win-old')), '超出下界的不該被選到').toBe(false)
   })
 
   it('briefDate 格式不合法就丟錯，不要靜默退回某個預設窗', async () => {
-    await expect(selectNewsForBrief('2026/06/13')).rejects.toThrow(/invalid/i)
+    await expect(selectNewsForBrief('2026/06/13', 'fetched')).rejects.toThrow(/invalid/i)
   })
 
   // 這兩種壞法的症狀不同：13 月是 Invalid Date（NaN 會炸），2 月 30 日卻被 Date 靜默
   // roll 成 3 月 2 日——不炸，只是窗差兩天。後者才是這條測試真正要擋的。
   it('不存在的日期也要擋，不能讓 Date 靜默 roll 過去', async () => {
-    await expect(selectNewsForBrief('2026-02-30')).rejects.toThrow(/invalid/i)
-    await expect(selectNewsForBrief('2026-13-01')).rejects.toThrow(/invalid/i)
+    await expect(selectNewsForBrief('2026-02-30', 'fetched')).rejects.toThrow(/invalid/i)
+    await expect(selectNewsForBrief('2026-13-01', 'fetched')).rejects.toThrow(/invalid/i)
   })
 })
 
@@ -212,7 +212,7 @@ describe('selectNewsForBrief（fallback 分層）', () => {
     await insertStratItems(tweId, `${STRAT_PREFIX}fb-twe`, 7) // 高產量類別、7 > 4
     await insertStratItems(macroId, `${STRAT_PREFIX}fb-macro`, 2) // 稀疏類別
 
-    const news = await selectNewsForBrief(todayIso())
+    const news = await selectNewsForBrief(todayIso(), 'fetched')
     const ours = news.filter(n => n.title.startsWith(STRAT_PREFIX))
 
     // 純 recency(7,8) 會回 7 twe + 1 macro（twe=7 > 3）；分層(7,3) cap 在 3

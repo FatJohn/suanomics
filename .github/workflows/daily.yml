@@ -4,6 +4,9 @@ name: Daily Brief
 # 備援是同一個 Worker 05:40 的第二個 Cron。schedule 排在 05:20，但 GitHub 排程延遲，實際都到
 # 台北 09 到 13 點才跑，只補開盤後的缺口（#107）；當日已有 brief 時 pipeline 以 exit 0 結束。
 # 見 ADR 0009。
+#
+# 新聞由 news-refresh.yml 另外抓，這裡只讀 DB。LLM 帳務或認證錯誤讓 run 失敗時，notify job 開
+# GitHub issue；已有開著的就留言，所以主跑、備援、schedule 各失敗一次也只有一張。見 ADR 0012。
 
 on:
   workflow_dispatch:
@@ -33,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 60
+    outputs:
+      llm_account_error: ${{ steps.pipeline.outputs.llm_account_error }}
     # 每日 LLM 總額（#131）：各步驟建閘時扣掉 llm_calls 今天已花的金額（含 judge、備援與重跑），
     # 各步的 DAILY_COST_LIMIT_USD 是子上限。judge.yml 用同一個值，要改兩邊一起改。
     env:
@@ -72,6 +77,7 @@ jobs:
         run: pnpm --filter @suanomics/pipeline run corpus:refresh
 
       - name: Run pipeline
+        id: pipeline
         env:
           INPUT_DATE: ${{ inputs.date }}
           INPUT_FORCE: ${{ inputs.force }}
@@ -130,3 +136,31 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4.158.0 pages deploy apps/web/dist --project-name suanomics --branch main
+
+  # issues: write 只給這個 job；它不掛 production environment，拿不到其他 secret。
+  notify:
+    needs: daily
+    if: failure() && needs.daily.outputs.llm_account_error == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # 腳本沒有相依套件，不用 pnpm install。
+      - name: Open or update issue
+        working-directory: apps/pipeline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --run notify:llm-account

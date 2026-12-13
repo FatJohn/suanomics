@@ -13,7 +13,7 @@ export interface BodyDeps {
   sleep: (ms: number) => Promise<void>
 }
 
-// maxTotalWaitMs：一輪 429 等待的總預算。daily job 上限 60 分鐘，ingest 在報告的關鍵路徑上。
+// maxTotalWaitMs：一輪 429 等待的總預算。news-refresh job 上限 15 分鐘。
 export interface BodyLimits { gapMs: number, defaultWaitMs: number, maxWaitMs: number, maxRetries: number, maxTotalWaitMs: number }
 
 export interface BodyTally { stored: number, failed: number, empty: number, deferred: number }

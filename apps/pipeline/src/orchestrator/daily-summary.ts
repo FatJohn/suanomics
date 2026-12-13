@@ -13,7 +13,7 @@ function lineFor(r: DailyResult): string {
     return `${r.date} 撞到花費上限，停在 ${r.failedStage}，已存成 incomplete。`
   if (r.reason === 'incomplete-exists')
     return incompleteExistsText(r)
-  return r.reason === 'already-exists' ? `${r.date} 已有完整報告，略過。` : `${r.date} 非交易日，只抓新聞。`
+  return r.reason === 'already-exists' ? `${r.date} 已有完整報告，略過。` : `${r.date} 非交易日，只補新聞分類。`
 }
 
 /** Actions job summary 用的 Markdown。 */

@@ -80,3 +80,20 @@ describe('daily brief status', () => {
     ])
   })
 })
+
+describe('recordSourceFetchResults 同一天多輪', () => {
+  beforeEach(cleanup)
+  afterAll(cleanup)
+
+  it.each([
+    ['先成功後失敗', [false, true], false, null],
+    ['先失敗後成功', [true, false], false, null],
+    ['成功夾在失敗中間', [true, false, true], false, null],
+    ['每輪都失敗', [true, true], true, 502],
+  ])('%s：有一輪成功就不算失敗', async (_label, rounds, failed, httpStatus) => {
+    for (const [i, f] of rounds.entries())
+      await recordSourceFetchResults(DATE_A, [{ slug: SLUG, failed: f, httpStatus: f ? 501 + i : null }])
+    const rows = await getDb().select().from(sourceFetchResults).where(eq(sourceFetchResults.slug, SLUG))
+    expect(rows.map(r => ({ failed: r.failed, httpStatus: r.httpStatus }))).toEqual([{ failed, httpStatus }])
+  })
+})
