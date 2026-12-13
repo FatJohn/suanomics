@@ -7,6 +7,7 @@ name: Daily Brief
 #
 # 新聞由 news-refresh.yml 另外抓，這裡只讀 DB。LLM 帳務或認證錯誤讓 run 失敗時，notify job 開
 # GitHub issue；已有開著的就留言，所以主跑、備援、schedule 各失敗一次也只有一張。見 ADR 0012。
+# 資料庫少套用 migration 時不擋早報，由 notify-schema job 用同樣方式通知，見 ADR 0003 的後續。
 
 on:
   workflow_dispatch:
@@ -38,6 +39,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       llm_account_error: ${{ steps.pipeline.outputs.llm_account_error }}
+      missing_migrations: ${{ steps.schema.outputs.missing_migrations }}
     # 每日 LLM 總額（#131）：各步驟建閘時扣掉 llm_calls 今天已花的金額（含 judge、備援與重跑），
     # 各步的 DAILY_COST_LIMIT_USD 是子上限。judge.yml 用同一個值，要改兩邊一起改。
     env:
@@ -63,6 +65,15 @@ jobs:
 
       - name: Build
         run: pnpm -r build
+
+      # 少套用時這一步失敗並留下 annotation，但不擋早報；缺核心資料表時早報步驟自己會失敗。
+      - name: Check database schema
+        id: schema
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm --filter @suanomics/pipeline run db:check
 
       # corpus 背景庫：新文章 enrich 後寫進 external_articles，供連動鏈的 cascade 檢索讀回（#34）。
       # 放在報告之前，當天抓到的文章趕得上當天的檢索。子上限 0.50，花掉的額度從當日總額扣；
@@ -164,3 +175,36 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --run notify:llm-account
+
+  # 與 notify 分開：早報成功時也要通知，兩種狀況同時發生時各開各的。
+  notify-schema:
+    needs: daily
+    if: ${{ !cancelled() && needs.daily.outputs.missing_migrations != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 與 schema-check.yml 的通知 job 排隊：先查有沒有開著的 issue 再開單，同時跑會各開一張。
+    concurrency:
+      group: schema-notice
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # 腳本沒有相依套件，不用 pnpm install。
+      - name: Open or update issue
+        working-directory: apps/pipeline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MISSING_MIGRATIONS: ${{ needs.daily.outputs.missing_migrations }}
+        run: node --run notify:schema-behind
