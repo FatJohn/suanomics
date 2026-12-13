@@ -15,7 +15,7 @@
     "ingest:run": "tsx --env-file-if-exists=.env src/ingest/run.cli.ts",
     "daily": "tsx --env-file-if-exists=.env src/orchestrator/daily.cli.ts",
     "daily:shadow": "tsx --env-file-if-exists=.env src/orchestrator/shadow.cli.ts",
-    "notify:llm-account": "node src/notify/llm-account-issue.ts",
+    "notify:llm-account": "node src/notify/issue-notice.ts llm-account",
     "podcast": "tsx --env-file-if-exists=.env src/podcast/podcast.cli.ts",
     "analyze": "tsx --env-file-if-exists=.env src/analyze/analyze.cli.ts",
     "corpus:refresh": "tsx --env-file-if-exists=.env src/corpus/corpus-refresh.cli.ts",

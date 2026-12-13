@@ -1,4 +1,4 @@
-// 早報因 LLM 帳務或認證錯誤失敗時開 GitHub issue（#248）：`node src/notify/llm-account-issue.ts`。
+// 需要維護者處理的狀況開成 GitHub issue，已有開著的就留言（#248）：`node src/notify/issue-notice.ts llm-account`。
 // 通知 job 不跑 pnpm install，直接用 Node 執行：本檔只能 import node: 模組，也不能用需要轉譯的 TypeScript 語法。
 import process from 'node:process'
 
@@ -7,11 +7,15 @@ export interface NotifyParams {
   repo: string
   owner: string
   token: string
-  runUrl: string
 }
 
-/** 辨認同一種通知用，藏在 issue 內文裡；改掉之後認不出已開著的通知，會多開一張。 */
-export const ISSUE_MARKER = '<!-- suanomics:llm-account-error -->'
+export interface Notice {
+  /** 辨認同一種通知用，藏在 issue 內文裡；改掉之後認不出已開著的通知，會多開一張。 */
+  marker: string
+  title: string
+  body: string
+  comment: string
+}
 
 const TIMEOUT_MS = 30_000
 
@@ -33,33 +37,37 @@ async function github(p: NotifyParams, method: 'GET' | 'POST', path: string, bod
   return response.json()
 }
 
-async function findOpenNotice(p: NotifyParams): Promise<number | undefined> {
+async function findOpenNotice(p: NotifyParams, marker: string): Promise<number | undefined> {
   const query = new URLSearchParams({ state: 'open', creator: 'github-actions[bot]', per_page: '100' })
   const issues = await github(p, 'GET', `issues?${query}`) as { number: number, body: string | null, pull_request?: object }[]
   // 這個端點也會列出 PR。
-  return issues.find(i => i.pull_request === undefined && i.body?.includes(ISSUE_MARKER))?.number
+  return issues.find(i => i.pull_request === undefined && i.body?.includes(marker))?.number
 }
 
 // repo 是公開的，錯誤原文只留在 run log，這裡只放連結。
-function issueBody(runUrl: string): string {
-  return `${ISSUE_MARKER}
-Daily Brief 因為 LLM 帳務或認證錯誤失敗：${runUrl}
+export function llmAccountNotice(runUrl: string): Notice {
+  return {
+    marker: '<!-- suanomics:llm-account-error -->',
+    title: '早報因 LLM 帳務或認證錯誤失敗',
+    body: `Daily Brief 因為 LLM 帳務或認證錯誤失敗：${runUrl}
 
 抓新聞是另一個 workflow，不受影響。
 
 1. 從上面的 run log 看錯誤訊息，檢查 \`ANTHROPIC_API_KEY\` 是否過期、額度是否用完、是否撞到 spend limit。
 2. 修好後手動重跑 Daily Brief；漏掉的交易日用 \`date\` 輸入補跑。
 3. 關閉這張 issue。開著的期間再失敗只會留言，不會另開一張。
-`
+`,
+    comment: `又因為 LLM 帳務或認證錯誤失敗：${runUrl}`,
+  }
 }
 
-export async function notifyLlmAccountError(p: NotifyParams): Promise<{ action: 'opened' | 'commented' }> {
-  const existing = await findOpenNotice(p)
+export async function openOrComment(p: NotifyParams, notice: Notice): Promise<{ action: 'opened' | 'commented' }> {
+  const existing = await findOpenNotice(p, notice.marker)
   if (existing !== undefined) {
-    await github(p, 'POST', `issues/${existing}/comments`, { body: `又因為 LLM 帳務或認證錯誤失敗：${p.runUrl}` })
+    await github(p, 'POST', `issues/${existing}/comments`, { body: notice.comment })
     return { action: 'commented' }
   }
-  await github(p, 'POST', 'issues', { title: '早報因 LLM 帳務或認證錯誤失敗', body: issueBody(p.runUrl), assignees: [p.owner] })
+  await github(p, 'POST', 'issues', { title: notice.title, body: `${notice.marker}\n${notice.body}`, assignees: [p.owner] })
   return { action: 'opened' }
 }
 
@@ -70,16 +78,23 @@ function requiredEnv(name: string): string {
   return value
 }
 
+function noticeFor(kind: string | undefined, runUrl: string): Notice {
+  if (kind === 'llm-account')
+    return llmAccountNotice(runUrl)
+  throw new Error(`不認得的通知種類：${kind}`)
+}
+
 async function main(): Promise<void> {
   const repo = requiredEnv('GITHUB_REPOSITORY')
-  const result = await notifyLlmAccountError({
+  const kind = process.argv[2]
+  const notice = noticeFor(kind, `${requiredEnv('GITHUB_SERVER_URL')}/${repo}/actions/runs/${requiredEnv('GITHUB_RUN_ID')}`)
+  const result = await openOrComment({
     apiUrl: requiredEnv('GITHUB_API_URL'),
     repo,
     owner: requiredEnv('GITHUB_REPOSITORY_OWNER'),
     token: requiredEnv('GITHUB_TOKEN'),
-    runUrl: `${requiredEnv('GITHUB_SERVER_URL')}/${repo}/actions/runs/${requiredEnv('GITHUB_RUN_ID')}`,
-  })
-  console.warn(JSON.stringify({ event: 'llm_account_notice', ...result }))
+  }, notice)
+  console.warn(JSON.stringify({ event: 'issue_notice', kind, ...result }))
 }
 
 if (import.meta.main) {
