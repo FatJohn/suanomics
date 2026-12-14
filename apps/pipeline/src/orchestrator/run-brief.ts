@@ -14,6 +14,7 @@ import { filterRelevantToEvent } from '../agents/event-relevance.js'
 import { buildMarketCloseFraming } from '../agents/market-close-framing.js'
 import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { callNarrativeWriter } from '../agents/narrative-writer.js'
+import { dropWrongRateSteps } from '../agents/rate-steps.js'
 import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
 import { runTier2Fanout, stampTier1 } from '../agents/tier2-fanout.js'
@@ -115,7 +116,7 @@ async function analyzeNews(
   retrieveCorpus: boolean,
 ): Promise<AnalystOutput[]> {
   const settled = await fanoutSettled(items, FANOUT.tier1, async ({ news, decomposed }, i) => {
-    const tier1 = await callAnalystTier1({
+    const tier1 = dropWrongRateSteps(await callAnalystTier1({
       newsTitle: news.title,
       newsText: news.text,
       newsId: news.id,
@@ -129,11 +130,11 @@ async function analyzeNews(
       marketCloseFraming,
       citableSeries: market.citableSeries,
       seriesAnchors: market.seriesAnchors,
-    })
+    }), market.snapshotBlock)
     const tier1Chains = stampTier1(tier1.cascadeChains)
     recordAnalyst(progress, { ...tier1, cascadeChains: tier1Chains, newsId: news.id })
     // tier2 的素材全靠 corpus 檢索，關掉 corpus 時整段不跑，否則對照組仍帶 corpus 產的鏈。
-    const tier2Chains = !retrieveCorpus ? [] : await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id, ...(news.titleOnly === true ? { titleOnly: true } : {}) }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock })
+    const tier2Chains = !retrieveCorpus ? [] : dropWrongRateSteps(await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id, ...(news.titleOnly === true ? { titleOnly: true } : {}) }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock }), market.snapshotBlock)
     const output = { ...tier1, cascadeChains: [...tier1Chains, ...tier2Chains] }
     recordAnalyst(progress, { ...output, newsId: news.id })
     return output
@@ -184,13 +185,13 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
   const analystOutputs = await stage('analyst', () => analyzeNews(analyzable, retrieved, date, market, marketCloseFraming, progress, p.retrieveCorpus !== false))
   progress.analystOutputs = analystOutputs
 
-  const synth = await stage('synthesize', () => callSynthesizer({
+  const synth = dropWrongRateSteps(await stage('synthesize', () => callSynthesizer({
     analystOutputs,
     date,
     marketSnapshot: market.snapshotBlock,
     marketCloseFraming,
     continuityHint: editor.continuityHint,
-  }))
+  })), market.snapshotBlock)
 
   const mergedChains = analystOutputs.flatMap(a => a.cascadeChains)
   const claimLedger = buildClaimLedger(analystOutputs.map(a => a.claims))

@@ -12,6 +12,7 @@ import { CostGateError } from './cost-gate.js'
 import { READER_SNAPSHOT_HEADING } from './market-snapshot-section.js'
 import { clampString, classifyError } from './narrative-shared.js'
 import { preNormalizePodcastRaw } from './podcast-writer.normalize.js'
+import { dropWrongRateSteps } from './rate-steps.js'
 import { PodcastWriterResponse } from './response-schemas.js'
 
 export interface CallPodcastWriterParams {
@@ -63,7 +64,7 @@ export async function callPodcastWriter(
       })
 
       const counter = { count: 0 }
-      const normalized = preNormalizePodcastRaw(raw, allowedCitationUrls, p.briefDate, counter)
+      const normalized = preNormalizePodcastRaw(dropWrongRateSteps(raw, p.marketSnapshot), allowedCitationUrls, p.briefDate, counter)
       const final = validatingSchema.parse(normalized)
       const forbiddenCount = counter.count
 

@@ -363,3 +363,13 @@ describe('callPodcastWriter — 花費閘', () => {
     expect(callAgent).toHaveBeenCalledTimes(1)
   })
 })
+
+// #253
+describe('callPodcastWriter — 升息碼數', () => {
+  it('與快照不符時拿掉碼數', async () => {
+    const base = fakeValidPodcast()
+    vi.mocked(callAgent).mockResolvedValueOnce({ ...base, hook: { ...base.hook, body: `Fed 升息 2 碼。${base.hook.body}` } } as unknown)
+    const result = await callPodcastWriter({ briefDate: '2026-04-30', brief: FAKE_BRIEF, marketSnapshot: '- 聯邦資金利率目標區間上限：4.25%（2026-12-13、調整前 4%、2026-12-10 起調升 0.25 個百分點、即 1 碼）' })
+    expect(result.podcast?.hook.body.startsWith('Fed 升息。')).toBe(true)
+  })
+})

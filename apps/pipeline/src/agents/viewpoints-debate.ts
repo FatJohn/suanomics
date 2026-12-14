@@ -13,6 +13,7 @@ import { hasGarbledChars } from './_garbled-text.js'
 import { truncateAtSentence } from './_truncate.js'
 import { callAgent } from './call-agent.js'
 import { CostGateError } from './cost-gate.js'
+import { dropWrongRateSteps } from './rate-steps.js'
 import { ViewpointsNetReadResponse, ViewpointsPointsResponse } from './response-schemas.js'
 import { resolveSectionRef } from './viewpoint-refs.js'
 
@@ -99,7 +100,7 @@ export async function runViewpointsDebate(
     const sectionCount = p.sections?.length ?? 0
     // 論點與段落號成對過濾，丟掉違規點時它的參照一起走，兩個陣列才對得齊。
     const keep = (points: { text: string, section: number | null }[]) => points
-      .map(x => ({ text: x.text.trim(), section: resolveSectionRef(x.section, sectionCount) }))
+      .map(x => ({ text: dropWrongRateSteps(x.text.trim(), p.marketSnapshot), section: resolveSectionRef(x.section, sectionCount) }))
       .filter(x => x.text && clean(x.text))
     // 先濾後截：被濾掉的違規點不該佔名額。
     const supportKept = capPoints('support', keep(support.points))
@@ -114,7 +115,7 @@ export async function runViewpointsDebate(
       riskPoints: riskKept.map(x => x.text),
       ...(sectionCount > 0 ? { supportRefs: supportKept.map(x => x.section), riskRefs: riskKept.map(x => x.section) } : {}),
       // 先 strip 再截：違規句移除後可能已在上限內，順序反過來會多切掉合規內容。
-      netRead: fitNetRead(stripViolatingProse(netReadOut.netRead.trim())),
+      netRead: fitNetRead(stripViolatingProse(dropWrongRateSteps(netReadOut.netRead.trim(), p.marketSnapshot))),
     }
     // netRead 是單一段連續文字、沒有「丟掉壞的那一點」這個選項；亂碼就整包 degrade。
     // brief 照常出稿（少了 viewpoints 區塊），比讓亂碼上讀者面好。

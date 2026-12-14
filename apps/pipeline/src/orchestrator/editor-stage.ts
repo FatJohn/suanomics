@@ -7,6 +7,7 @@ import { sanitizeSelection, sanitizeStoryline } from '../agents/editor-output.js
 import { callEditor } from '../agents/editor.js'
 import { buildMarketCloseFraming } from '../agents/market-close-framing.js'
 import { buildMarketClosureBlock } from '../agents/market-closure.js'
+import { dropWrongRateSteps } from '../agents/rate-steps.js'
 import { buildStorylineBlock, continuityHintFromEntries, entriesFromEditorResult } from '../agents/storyline-block.js'
 import { getRecentBriefSummaries, selectNewsForBrief } from '../db/repos/news-repo.js'
 import { getOpenStorylines } from '../db/repos/storylines-repo.js'
@@ -52,7 +53,7 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
       getRecentBriefSummaries(RECENT_BRIEF_COUNT, p.date),
     ])
     console.warn(JSON.stringify({ event: 'editor_input', date: p.date, candidates: p.selected.length, storylineIds: openLines.map(l => l.id), recentBriefDates: recentBriefs.map(b => b.briefDate) }))
-    const parsed = await callEditor({
+    const parsed = dropWrongRateSteps(await callEditor({
       candidates: p.selected.map(c => ({ id: c.id, title: c.title, excerpt: (c.contentText ?? '').slice(0, EXCERPT_CHARS), category: c.category, ...(isTitleOnlyNews(c) ? { titleOnly: true } : {}) })),
       storylines: openLines,
       recentBriefs,
@@ -62,7 +63,7 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
       closureBlock: buildMarketClosureBlock(p.date),
       marketCloseFraming: buildMarketCloseFraming(p.market.taiexCloseDate, p.date, MARKET_CLOSE_FRAMING_USER_TEXT.editorOtherMarketsNote) || null,
       ...(p.onCallRecord !== undefined ? { onCallRecord: p.onCallRecord } : {}),
-    })
+    }), p.market.snapshotBlock)
     if (parsed.schemaDroppedEntries > 0)
       console.warn(`[editor] storyline 層丟棄 ${parsed.schemaDroppedEntries} 筆不合 schema 的項目`)
     const sel = parsed.selection ? sanitizeSelection(parsed.selection, p.selected.map(c => c.id)) : null

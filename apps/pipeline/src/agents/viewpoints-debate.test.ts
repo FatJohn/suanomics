@@ -286,6 +286,17 @@ describe('runViewpointsDebate', () => {
     expect(names).toEqual(['viewpoints-debate', 'viewpoints-debate', 'viewpoints-debate'])
   })
 
+  // #253
+  it('升息碼數與快照不符時，論點與總結都拿掉碼數', async () => {
+    mockDebate(['Fed 升息 2 碼已落地', '支持二'], ['Fed 升息 2 碼推升資金成本', '風險二'], `Fed 升息 2 碼。${'a'.repeat(130)}`)
+    const out = await runViewpointsDebate({ ...PARAMS, marketSnapshot: '- 聯邦資金利率目標區間上限：4.25%（2026-12-13、調整前 4%、2026-12-10 起調升 0.25 個百分點、即 1 碼）' })
+    expect(out?.supportPoints[0]).toBe('Fed 升息已落地')
+    expect(out?.riskPoints[0]).toBe('Fed 升息推升資金成本')
+    expect(out?.netRead).toBe(`Fed 升息。${'a'.repeat(130)}`)
+    // net-read 讀到的論點也要是改過的。
+    expect(llm.mock.calls[2]?.[1].userContent).toContain('Fed 升息已落地')
+  })
+
   it('花費閘超限時往外丟，不降級成 null', async () => {
     llm.mockRejectedValue(new DailyCostLimitExceededError(1, 2))
     await expect(runViewpointsDebate(PARAMS)).rejects.toBeInstanceOf(DailyCostLimitExceededError)

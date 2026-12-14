@@ -13,14 +13,14 @@ const upper = spec('us-fed-target-upper')
 const UPPER = (v: number) => displayValueOf(v, upper)
 
 describe('findLastChange', () => {
-  it('回傳調整前的最後一點', () => {
+  it('回傳調整前的最後一點與新值的生效日', () => {
     expect(findLastChange([
       { date: '2026-12-03', value: 4 },
       { date: '2026-12-02', value: 4 },
       { date: '2026-09-17', value: 4 },
       { date: '2026-09-16', value: 4.25 },
       { date: '2026-09-15', value: 4.25 },
-    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-09-16', value: 4.25 } })
+    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-09-16', value: 4.25 }, changedOn: '2026-09-17' })
   })
 
   it('只看最近一次調整，不管更早的調整', () => {
@@ -29,7 +29,23 @@ describe('findLastChange', () => {
       { date: '2026-11-01', value: 4 },
       { date: '2026-09-17', value: 4 },
       { date: '2026-09-16', value: 4.25 },
-    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-11-01', value: 4 } })
+    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-11-01', value: 4 }, changedOn: null })
+  })
+
+  // 調整落在缺資料的日子之間時，新值的第一筆不一定是生效日。
+  it('調整前後兩點不是相鄰曆日時，不給生效日', () => {
+    expect(findLastChange([
+      { date: '2026-12-13', value: 4.25 },
+      { date: '2026-12-11', value: 4.25 },
+      { date: '2026-12-09', value: 4 },
+    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-12-09', value: 4 }, changedOn: null })
+  })
+
+  it('跨月的相鄰曆日照樣給生效日', () => {
+    expect(findLastChange([
+      { date: '2026-02-01', value: 4.25 },
+      { date: '2026-01-31', value: 4 },
+    ], UPPER)).toEqual({ kind: 'changed', before: { date: '2026-01-31', value: 4 }, changedOn: '2026-02-01' })
   })
 
   it('資料範圍內值都一樣時回報未調整', () => {

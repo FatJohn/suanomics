@@ -8,8 +8,11 @@ export const LAST_CHANGE_LOOKBACK = 800
 interface Point { date: string, value: number }
 
 export type LastChange
-  = | { kind: 'changed', before: Point }
+  // changedOn 是新值的生效日；調整前後兩點不是相鄰曆日（中間缺資料）時無法判斷，為 null。
+  = | { kind: 'changed', before: Point, changedOn: string | null }
     | { kind: 'unchanged' }
+
+const MS_PER_DAY = 86_400_000
 
 /** points 最新在前。`shown` 是快照印出來的值（snapshot 的 displayValueOf）：印出來一樣就不算調整。 */
 export function findLastChange(points: Point[], shown: (value: number) => number): LastChange | null {
@@ -17,6 +20,11 @@ export function findLastChange(points: Point[], shown: (value: number) => number
   if (!latest)
     return null
   const latestShown = shown(latest.value)
-  const before = points.find(p => shown(p.value) !== latestShown)
-  return before ? { kind: 'changed', before } : { kind: 'unchanged' }
+  const index = points.findIndex(p => shown(p.value) !== latestShown)
+  const before = points[index]
+  const first = points[index - 1]
+  if (!before || !first)
+    return { kind: 'unchanged' }
+  const adjacent = Date.parse(first.date) - Date.parse(before.date) === MS_PER_DAY
+  return { kind: 'changed', before, changedOn: adjacent ? first.date : null }
 }

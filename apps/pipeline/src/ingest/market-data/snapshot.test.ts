@@ -214,8 +214,8 @@ describe('buildSnapshotBlock', () => {
   })
 
   // #209：目標區間每天都有值，前值取前一曆日幾乎永遠持平；改成和上次調整前的區間比。
-  // 只印資料日一個日期：prompt 規則把括號裡的日期讀成區間生效日，多一個日期就會被誤讀。
-  it('目標區間的前值是上次調整前的值，並標出調整方向', () => {
+  // #253：括號裡第一個日期是資料日，生效日另寫成「YYYY-MM-DD 起調升／調降」，與 RATE_PATH_SECTION 的說法一致。
+  it('目標區間的前值是上次調整前的值，並標出調整方向、生效日與碼數', () => {
     const text = buildSnapshotBlock([
       { spec: spec('us-fed-target-upper'), points: [
         { date: '2026-06-11', value: 4 },
@@ -229,8 +229,34 @@ describe('buildSnapshotBlock', () => {
         { date: '2026-01-28', value: 3.75 },
       ] },
     ], NOW, REPORT_DATE) ?? ''
-    expect(text).toContain('- 聯邦資金利率目標區間上限：4%（2026-06-11、調整前 4.25%、調降 0.25 個百分點）')
-    expect(text).toContain('- 聯邦資金利率目標區間下限：4%（2026-06-11、調整前 3.75%、調升 0.25 個百分點）')
+    expect(text).toContain('- 聯邦資金利率目標區間上限：4%（2026-06-11、調整前 4.25%、2026-03-19 起調降 0.25 個百分點、即 1 碼）')
+    expect(text).toContain('- 聯邦資金利率目標區間下限：4%（2026-06-11、調整前 3.75%、2026-01-29 起調升 0.25 個百分點、即 1 碼）')
+  })
+
+  // #253：12/14 報告把資料日 12/13 寫成生效日；FRED 的 DFEDTARU 從 12-10 起就是 4.25。
+  it('2026-12-05 到 12-13 的目標區間序列：生效日是 12-10，12-13 只當資料日', () => {
+    const points = (before: number, after: number) => Array.from({ length: 9 }, (_, i) => {
+      const day = 13 - i
+      return { date: `2026-12-${String(day).padStart(2, '0')}`, value: day >= 10 ? after : before }
+    })
+    const text = buildSnapshotBlock([
+      { spec: spec('us-fed-target-upper'), points: points(4, 4.25) },
+      { spec: spec('us-fed-target-lower'), points: points(3.75, 4) },
+    ], new Date('2026-12-13T21:00:00Z'), '2026-12-14') ?? ''
+    expect(text).toContain('- 聯邦資金利率目標區間上限：4.25%（2026-12-13、調整前 4%、2026-12-10 起調升 0.25 個百分點、即 1 碼）')
+    expect(text).toContain('- 聯邦資金利率目標區間下限：4%（2026-12-13、調整前 3.75%、2026-12-10 起調升 0.25 個百分點、即 1 碼）')
+    expect(text).not.toContain('2026-12-13 起')
+  })
+
+  it('調整前後的資料缺日時只寫幅度，不寫生效日', () => {
+    const text = buildSnapshotBlock([
+      { spec: spec('us-fed-target-upper'), points: [
+        { date: '2026-06-11', value: 4.5 },
+        { date: '2026-06-08', value: 4 },
+      ] },
+    ], NOW, REPORT_DATE) ?? ''
+    expect(text).toContain('（2026-06-11、調整前 4%、調升 0.5 個百分點、即 2 碼）')
+    expect(text).not.toContain(' 起調')
   })
 
   it('目標區間在資料範圍內沒有調整時寫明未調整，不寫持平', () => {
@@ -242,6 +268,7 @@ describe('buildSnapshotBlock', () => {
       ] },
     ], NOW, REPORT_DATE) ?? ''
     expect(text).toContain('- 聯邦資金利率目標區間上限：4%（2026-06-11、資料範圍內未調整）')
+    expect(text).not.toContain(' 起')
     expect(text).not.toContain('持平')
     expect(text).not.toContain('前值')
   })
