@@ -77,7 +77,8 @@ function queryWindow(now: Date): { start: string, end: string } {
  * - 查結束日往回 QUERY_WINDOW_DAYS 天（回窗內所有交易日；snapshot 取最新+前值算 delta）
  * - CSV 是 MS950、錯誤頁是 UTF-8，依回應的 charset 解碼，錯誤訊息才讀得懂
  * - 逾時與非 200 的轉譯走共用的 `fetchSource`
- * - 結束日本身是交易日，區間不可能沒資料，所以解析出 0 筆一律 throw（caller 計入 failures）
+ * - 區間必含交易日，所以解析出 0 筆一律 throw（caller 計入 failures）；休市表沒列的臨時休市
+ *   （如颱風）會讓結束日晚於最新資料日，隔天也列入失敗，前一交易日的值通常已在前一次執行寫入
  */
 export async function fetchTaifexSeries(spec: SeriesSpec, now: Date = new Date(), timeoutMs = 15_000): Promise<RawPoint[]> {
   const { start, end } = queryWindow(now)
