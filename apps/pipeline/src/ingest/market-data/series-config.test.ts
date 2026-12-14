@@ -1,12 +1,16 @@
 import { CROSS_MARKET_SIGNAL_GROUPS, KEY_NUMBER_SERIES } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
-import { SERIES_SPECS } from './series-config.js'
+import { isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { FLOW_PHRASES } from './series-format.js'
 
 describe('series config', () => {
   it('has 34 series with unique ids', () => {
     expect(SERIES_SPECS).toHaveLength(34)
     expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(34)
+  })
+  // #256：「哪些序列只當背景」只由 isBackgroundOnly 決定，快照走勢、跨市場訊號與 prompt 標記都從它來。
+  it('只有每週才發布的三個序列只當背景', () => {
+    expect(SERIES_SPECS.filter(isBackgroundOnly).map(s => s.seriesId)).toEqual(['usd-index', 'wti-oil', 'usd-twd'])
   })
   // #174：FEDFUNDS 是有效利率的月平均，不是 Fed 設定的目標；目標區間另接 DFEDTARU／DFEDTARL。
   it('names FEDFUNDS as the monthly-average effective rate', () => {

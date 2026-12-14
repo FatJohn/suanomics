@@ -23,7 +23,8 @@ describe('市場判讀檢查（#150）', () => {
 
   // tier1 的 macro frame 要求直接引用「外資動向」；兩條規則要說清楚分工。
   it.each(PROMPTS)('1a. %s 說明引用「外資動向」時照原句，不改寫成只靠合計的結論', (_, prompt) => {
-    expect(prompt).toContain('「外資動向」逐項寫出外資買賣超、外資台指期淨部位與前一筆的增減、美元兌台幣的變化')
+    expect(prompt).toContain('「外資動向」逐項寫出外資買賣超、外資台指期淨部位與前一筆的增減，再算好')
+    expect(prompt).not.toContain('美元兌台幣的變化')
     expect(prompt).toContain('不改寫成只靠三大法人合計的結論')
   })
 

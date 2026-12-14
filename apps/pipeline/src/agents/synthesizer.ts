@@ -7,6 +7,7 @@ import { SYNTHESIZER_SYSTEM_PROMPT } from '../prompts/synthesizer.prompt.js'
 import { SYNTHESIZER_USER_TEXT } from '../prompts/synthesizer.user-content.js'
 import { truncateAtSentence, truncateString, truncateSummary } from './_truncate.js'
 import { callAgent } from './call-agent.js'
+import { appendLeadTitlesSection } from './lead-titles-section.js'
 import { READER_SNAPSHOT_HEADING } from './market-snapshot-section.js'
 import { rewriteText } from './narrative-shared.js'
 import { SynthesizerResponse } from './response-schemas.js'
@@ -56,6 +57,8 @@ export interface CallSynthesizerParams {
   analystOutputs: AnalystOutput[]
   date: string
   marketSnapshot?: string | null
+  // 只列在線索區、沒有送分析的新聞標題；缺或空則略過
+  leadTitles?: readonly string[]
   // top-1 延續主線 hint、供標題帶跨日訊號（缺則 stateless）
   continuityHint?: string | null
   // 市場收盤時間框架 block（台股結構化錨）；orchestrator 注入、缺則略過
@@ -232,6 +235,7 @@ function formatUserContent(p: CallSynthesizerParams): string {
     lines.push(READER_SNAPSHOT_HEADING)
     lines.push(p.marketSnapshot)
   }
+  appendLeadTitlesSection(lines, p.leadTitles)
   if (p.continuityHint) {
     lines.push('')
     lines.push(SYNTHESIZER_USER_TEXT.continuityHeading)

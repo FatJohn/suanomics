@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadMarketContext, resolveCalendarCoverage } from './context.js'
 import { LAST_CHANGE_LOOKBACK } from './last-change.js'
-import { SERIES_SPECS } from './series-config.js'
+import { BACKGROUND_TREND_DAYS, isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -94,7 +94,7 @@ describe('loadMarketContext', () => {
   })
 
   // #209：前值基準是上次調整的序列要往回撈夠多點才找得到調整；其他序列照舊只撈 2 點。
-  it('前值基準是上次調整的序列多撈歷史，其他序列撈 2 點', async () => {
+  it('前值基準是上次調整的序列與只當背景的序列多撈歷史，其他序列撈 2 點', async () => {
     const calls: Array<{ seriesId: string, limit: number }> = []
     await loadMarketContext({
       getLatest: async (seriesId: string, limit: number) => {
@@ -111,8 +111,9 @@ describe('loadMarketContext', () => {
     })
     const lastChange = new Set(SERIES_SPECS.filter(s => s.prevBasis === 'last-change').map(s => s.seriesId))
     expect([...lastChange].sort()).toEqual(['us-fed-target-lower', 'us-fed-target-upper'])
+    const background = new Set(SERIES_SPECS.filter(isBackgroundOnly).map(s => s.seriesId))
     for (const c of calls)
-      expect(c.limit).toBe(lastChange.has(c.seriesId) ? LAST_CHANGE_LOOKBACK : 2)
+      expect(c.limit, c.seriesId).toBe(lastChange.has(c.seriesId) ? LAST_CHANGE_LOOKBACK : background.has(c.seriesId) ? BACKGROUND_TREND_DAYS + 1 : 2)
   })
 
   // seriesAsOf 覆寫。三種 key 狀態各自要對得上 loadSnapshot 的分支——

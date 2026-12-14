@@ -2,7 +2,7 @@
 // 人設權威定義在 v0：git show v0-legacy:docs/features/podcast-persona.md
 // 投信投顧法禁用語只引用 shared 清單（FORBIDDEN_PHRASES_LINE）；程式層另有 sanitize 與硬 gate（podcast-writer.ts）。
 
-import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { BACKGROUND_ONLY_SECTION, DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 import { WRITER_THINKING_METHODS_SECTION } from './thinking-methods.js'
@@ -40,6 +40,8 @@ export const PODCAST_WRITER_SYSTEM_PROMPT = `你是「賽博半仙」、AI 財�
 - 其他市場（美股等）依各則新聞的發布時間；沒給時間框架就別自行臆測今日/昨日。
 
 ${DATA_DATE_SECTION}
+
+${BACKGROUND_ONLY_SECTION}
 
 ${RATE_PATH_SECTION}
 

@@ -14,6 +14,7 @@ import { NARRATIVE_CLAIM_LEDGER_INSTRUCTION, NARRATIVE_WRITER_SYSTEM_PROMPT, NAR
 import { NARRATIVE_WRITER_USER_TEXT } from '../prompts/narrative-writer.user-content.js'
 import { callAgent } from './call-agent.js'
 import { CostGateError } from './cost-gate.js'
+import { appendLeadTitlesSection } from './lead-titles-section.js'
 import { READER_SNAPSHOT_HEADING } from './market-snapshot-section.js'
 import { checkNarrativeClaimBinding, warnClaimBindingIssues } from './narrative-claim-binding.js'
 import { stripNarrativeFactSentences } from './narrative-fact-sentences.js'
@@ -64,6 +65,8 @@ export interface CallNarrativeWriterParams {
   marketCloseFraming?: string | null
   // 今日市場數據 snapshot block（讀者面具名數字來源）；orchestrator 注入、缺則略過
   marketSnapshot?: string | null
+  // 只列在線索區、沒有送分析的新聞標題；缺或空則略過
+  leadTitles?: readonly string[]
   // 合併去重後的 claim ledger（orchestrator 注入）。目前只用它的 id 當白名單、
   // strip 掉模型掛上的未知 claimId；缺（undefined）＝視同空 ledger、所有 claimIds 都被 strip。
   claimLedger?: readonly EvidenceClaim[]
@@ -396,6 +399,7 @@ export function formatUserContent(p: CallNarrativeWriterParams, withLedger: bool
     lines.push(NARRATIVE_WRITER_USER_TEXT.officialSectionHeading)
     lines.push(p.officialBlock)
   }
+  appendLeadTitlesSection(lines, p.leadTitles)
   lines.push('')
   lines.push(NARRATIVE_WRITER_USER_TEXT.outputInstruction)
   return lines.join('\n')

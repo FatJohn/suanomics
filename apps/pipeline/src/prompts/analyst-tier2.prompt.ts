@@ -1,4 +1,4 @@
-import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { BACKGROUND_ONLY_SECTION, DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
 import { THINKING_METHODS_SECTION } from './thinking-methods.js'
@@ -33,6 +33,8 @@ export const ANALYST_TIER2_SYSTEM_PROMPT = `你是 Cascade（連動）財經分�
 - 若 Retriever 結果完全不足、cascadeChains 留**空陣列**、不要靠 LLM 內建知識硬寫
 
 ${DATA_DATE_SECTION}
+
+${BACKGROUND_ONLY_SECTION}
 
 ${RATE_PATH_SECTION}
 

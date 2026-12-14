@@ -1,6 +1,6 @@
 import { FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { MAX_TITLE_ONLY_NEWS } from '../orchestrator/title-only-quota.js'
-import { DATA_DATE_SECTION, TARGET_RANGE_SECTION } from './data-reading.js'
+import { BACKGROUND_ONLY_SECTION, DATA_DATE_SECTION, TARGET_RANGE_SECTION } from './data-reading.js'
 import { WRITER_THINKING_METHODS_SECTION } from './thinking-methods.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
@@ -53,6 +53,8 @@ export const EDITOR_SYSTEM_PROMPT = `你是財經日報的執行主編。每天�
 - dailyThesis 與 mainThemes 引用市場數據或評價某個市場的行情時，守下列資料日規則；台股最近收盤是哪一天，看「市場收盤時間框架」。
 
 ${DATA_DATE_SECTION}
+
+${BACKGROUND_ONLY_SECTION}
 
 ${TARGET_RANGE_SECTION}
 

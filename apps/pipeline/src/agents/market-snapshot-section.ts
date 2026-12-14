@@ -24,5 +24,6 @@ export function appendMarketSnapshotSection(lines: string[], marketSnapshot: str
   lines.push(MARKET_SNAPSHOT_SECTION_USER_TEXT.analystRule2)
   lines.push(MARKET_SNAPSHOT_SECTION_USER_TEXT.analystRule3)
   lines.push(MARKET_SNAPSHOT_SECTION_USER_TEXT.analystRule4)
+  lines.push(MARKET_SNAPSHOT_SECTION_USER_TEXT.analystRule5)
   lines.push(marketSnapshot)
 }

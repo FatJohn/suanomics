@@ -17,7 +17,7 @@ import { deriveExpiryEvents } from './derivatives-expiry.js'
 import { fetchExDividendEvents } from './ex-dividend-source.js'
 import { fetchInvestorConferenceEvents } from './investor-conference-source.js'
 import { LAST_CHANGE_LOOKBACK } from './last-change.js'
-import { SERIES_SPECS } from './series-config.js'
+import { BACKGROUND_TREND_DAYS, isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { buildSnapshotBlock, selectCitableSeries, selectSeriesAnchors } from './snapshot.js'
 
 export interface MarketContext {
@@ -166,7 +166,8 @@ async function loadSnapshot(
   try {
     const latest: SeriesLatest[] = await Promise.all(
       SERIES_SPECS.map(async (spec) => {
-        const limit = spec.prevBasis === 'last-change' ? LAST_CHANGE_LOOKBACK : 2
+        // 每個日期至多一點，窗頭尾都含，所以 +1 就一定涵蓋整個走勢窗。
+        const limit = spec.prevBasis === 'last-change' ? LAST_CHANGE_LOOKBACK : isBackgroundOnly(spec) ? BACKGROUND_TREND_DAYS + 1 : 2
         // 逐序列覆寫優先於 reportDate。**用 `in` 判斷 key 是否存在，不用 `??`**——
         // `null` 是合法覆寫值（代表「當時這條序列一個點都沒有」），`??` 會把它當成
         // 「沒有覆寫」而誤退回 reportDate、重新引入這次改動要修的漂移。

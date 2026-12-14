@@ -3,7 +3,7 @@ import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { SeriesSection, SeriesSpec } from './series-config.js'
 import { buildCrossMarketSignals, classifyFreshness, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
 import { findLastChange } from './last-change.js'
-import { SERIES_SPECS } from './series-config.js'
+import { BACKGROUND_ONLY_LABEL, BACKGROUND_TREND_DAYS, isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { displayValueOf, formatDelta, formatSeriesValue, trimTrailingZeros } from './series-format.js'
 
 export interface SeriesLatest {
@@ -165,6 +165,26 @@ function resolvePrev(item: SeriesLatest, latest: { date: string, value: number }
   return { point: prev, text: `、${prevWord} ${formatSeriesValue(prev.value, spec)}${delta ? `、${delta}` : ''}` }
 }
 
+// 只當背景的序列在快照裡多印的走勢點，最新在前；其他序列一律是空陣列。
+function trendPoints(item: SeriesLatest, latest: { date: string, value: number }): { date: string, value: number }[] {
+  if (!isBackgroundOnly(item.spec))
+    return []
+  const start = new Date(Date.parse(`${latest.date}T00:00:00Z`) - BACKGROUND_TREND_DAYS * MS_PER_DAY).toISOString().slice(0, 10)
+  return item.points.filter(p => p.date >= start)
+}
+
+function trendNote(item: SeriesLatest, latest: { date: string, value: number }): string {
+  const { spec } = item
+  const points = trendPoints(item, latest)
+  const oldest = points.at(-1)
+  if (!oldest)
+    return ''
+  const list = [...points].reverse().map(p => `${p.date} ${formatSeriesValue(p.value, spec)}`).join('、')
+  const delta = points.length > 1 ? formatDelta(spec, latest.value, oldest.value, '期初') : null
+  const change = delta === null ? '' : delta.startsWith('與') ? `，${delta}` : `，期間 ${delta}`
+  return `；${BACKGROUND_ONLY_LABEL}，截至 ${latest.date} 的近兩週走勢（由舊到新）：${list}${change}`
+}
+
 function renderRow(item: SeriesLatest, now: Date, reportDate: string): string {
   const { spec } = item
   const resolved = resolveSeriesRenderState(item, now, reportDate, { warnOnDegrade: true })
@@ -177,7 +197,7 @@ function renderRow(item: SeriesLatest, now: Date, reportDate: string): string {
   const lagPart = freshness.state === 'lagging' && freshness.lagCycles != null
     ? `、${formatLagLabel(spec.freshness, freshness.lagCycles)}`
     : ''
-  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}）${gapNote(item, latest.date, freshness)}`
+  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}）${trendNote(item, latest)}${gapNote(item, latest.date, freshness)}`
 }
 
 // 只註記「報告日此刻應該要有、卻因缺基期而沒有」的月份：比最新點新、且不晚於期望資料日。
@@ -231,7 +251,7 @@ export function selectCitableSeries(latest: SeriesLatest[], now: Date, reportDat
  * 可被 auto-attach 命中的快照序列點。
  *
  * 與 {@link selectCitableSeries} 的差別只有兩處，但兩處都是刻意的：
- * - **含前值點**：block 也印前值（`renderRow` 的 `prevPart`），模型真的會寫「前值為 10,910 點」。
+ * - **含前值點與走勢點**：block 也印前值（`renderRow` 的 `prevPart`）與只當背景序列的走勢，模型真的會寫「前值為 10,910 點」。
  *   每個點帶自己的 `asOf`，所以這不是鄰近日回退，D3 的嚴格性不受影響。
  * - **帶數值**：auto-attach 要比對值。
  *
@@ -244,9 +264,9 @@ export function selectSeriesAnchors(latest: SeriesLatest[], now: Date, reportDat
     const resolved = resolveSeriesRenderState(item, now, reportDate)
     if (resolved.state !== 'shown')
       continue
-    // block 實際印出來的就是這兩個點（前值缺就只有一個）。
-    const points = [resolved.latest, resolvePrev(item, resolved.latest).point].filter(p => p != null)
-    for (const p of points) {
+    // block 實際印出來的就是這些點：最新、前值（缺就沒有）、只當背景序列的走勢。
+    const points = [resolved.latest, resolvePrev(item, resolved.latest).point, ...trendPoints(item, resolved.latest)].filter(p => p != null)
+    for (const p of new Map(points.map(x => [x.date, x])).values()) {
       out.push({
         seriesId: item.spec.seriesId,
         displayName: item.spec.displayName,
@@ -269,7 +289,7 @@ export interface SnapshotDeps {
  * 跨市場訊號一致性小節。
  *
  * 為什麼在這裡算：`latest` 已經是 `{ spec, points }[]`、`points` 就是 `getLatest(seriesId, 2)`
- * 的結果（prevBasis 'last-change' 的序列撈 LAST_CHANGE_LOOKBACK 點，不是訊號的輸入），轉成 `buildCrossMarketSignals` 要的形狀是零成本；而 snapshotBlock 是**七個** agent
+ * 的結果（撈更多點的序列都不是訊號的輸入），轉成 `buildCrossMarketSignals` 要的形狀是零成本；而 snapshotBlock 是**七個** agent
  * 共用的同一個字串——analyst-tier1、tier2-fanout、synthesizer、viewpoints-debate、
  * narrative-writer（以上 orchestrator.ts）、editor（brief-worker.ts）、podcast-writer
  * （podcast/generate.ts）——改這一處等於七個都吃到算好的事實，不必各自重判一次方向。
@@ -283,7 +303,9 @@ function renderCrossMarketSection(latest: SeriesLatest[], deps: SnapshotDeps): s
   try {
     const pointsBySeriesId: Record<string, { date: string, value: number }[]> = {}
     for (const item of latest) {
-      pointsBySeriesId[item.spec.seriesId] = item.points
+      // 訊號講的是目前各項同不同向，只當背景的序列不能算進去（#256）。
+      if (!isBackgroundOnly(item.spec))
+        pointsBySeriesId[item.spec.seriesId] = item.points
     }
     const signals = compute(pointsBySeriesId)
     if (signals.length === 0)

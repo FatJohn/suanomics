@@ -724,8 +724,8 @@ describe('q3b 降級：假日表涵蓋窗外', () => {
 // 把已經算好的跨市場訊號一致性事實接進快照。
 // 缺口是「算得出來但沒有任何地方呼叫它」——現況仍是 prompt 叫 LLM 自己挑序列、自己判方向。
 describe('跨市場訊號一致性小節', () => {
-  // foreign-flow 組：台幣走貶（usd-twd 上升、極性 -1）落在賣方或避險力道一極；
-  // 外資賣超與外資期貨淨空增加同樣落在這一極 → 三項全數同向。
+  // foreign-flow 組：外資賣超與外資期貨淨空增加落在同一極 → 兩項全數同向。
+  // usd-twd 只當背景（#256），就算資料日夠近也不算進訊號。
   const FOREIGN_FLOW_ALIGNED: SeriesLatest[] = [
     { spec: spec('usd-twd'), points: [{ date: '2026-06-11', value: 32.5 }, { date: '2026-06-10', value: 32.1 }] },
     { spec: spec('taiex-foreign-net'), points: [{ date: '2026-06-11', value: -120 }, { date: '2026-06-10', value: -80 }] },
@@ -735,7 +735,8 @@ describe('跨市場訊號一致性小節', () => {
   it('有訊號時輸出小節與事實句', () => {
     const out = buildSnapshotBlock(FOREIGN_FLOW_ALIGNED, NOW, REPORT_DATE)
     expect(out).toContain('### 跨市場訊號一致性')
-    expect(out).toContain('- 外資動向：外資買賣超為賣超。外資台指期淨部位較前一筆淨空增加。美元兌台幣較前一筆上升（台幣走貶）。3 項訊號全數指向賣方或避險力道')
+    expect(out).toContain('- 外資動向：外資買賣超為賣超。外資台指期淨部位較前一筆淨空增加。2 項訊號全數指向賣方或避險力道')
+    expect(out).not.toContain('美元兌台幣較前一筆')
   })
 
   // #172：上表期貨列以正負描述（持續淨空），訊號句看與前一筆的增減，引導句不能宣稱兩者同一套。
@@ -928,5 +929,65 @@ describe('年增率缺基期註記', () => {
   it('該月在報告日還不該有資料時不註記', () => {
     const block = buildSnapshotBlock([{ spec: spec('us-cpi-yoy'), points: cpiPoints, gaps: [gap] }], new Date('2026-11-10T00:00:00Z'), '2026-11-10')
     expect(block).not.toContain('無法計算年增率')
+  })
+})
+
+// #256：每週才發布的序列早報時通常已落後數天，12/14 報告拿 12/8 油價推論現況。
+describe('只當背景的序列附近兩週走勢（#256）', () => {
+  const reportDate = '2026-12-14'
+  const now = new Date('2026-12-13T21:00:00Z')
+  const wti = (points: { date: string, value: number }[]): SeriesLatest[] => [{ spec: spec('wti-oil'), points }]
+  const rowOf = (latest: SeriesLatest[]): string =>
+    (buildSnapshotBlock(latest, now, reportDate) ?? '').split('\n').find(l => l.startsWith('- ')) ?? ''
+
+  it('列出最新資料日往前 14 天內的點（含第 14 天、不含第 15 天），由舊到新', () => {
+    expect(rowOf(wti([
+      { date: '2026-12-08', value: 84.21 },
+      { date: '2026-12-07', value: 83.58 },
+      { date: '2026-11-24', value: 80 },
+      { date: '2026-11-23', value: 79 },
+    ]))).toBe('- WTI 原油：84.21美元（2026-12-08、前值 83.58美元、+0.63美元 / +0.75%）；只當背景，截至 2026-12-08 的近兩週走勢（由舊到新）：2026-11-24 80美元、2026-12-07 83.58美元、2026-12-08 84.21美元，期間 +4.21美元 / +5.26%')
+  })
+
+  it('期初與期末相同時寫持平', () => {
+    expect(rowOf(wti([
+      { date: '2026-12-08', value: 80 },
+      { date: '2026-12-07', value: 83 },
+      { date: '2026-12-04', value: 80 },
+    ]))).toContain('2026-12-08 80美元，與期初持平')
+  })
+
+  it('不足兩週時只列現有的點，不補值', () => {
+    expect(rowOf(wti([{ date: '2026-12-08', value: 84.21 }, { date: '2026-12-04', value: 83 }])))
+      .toContain('近兩週走勢（由舊到新）：2026-12-04 83美元、2026-12-08 84.21美元，期間')
+    expect(rowOf(wti([{ date: '2026-12-08', value: 84.21 }])))
+      .toBe('- WTI 原油：84.21美元（2026-12-08）；只當背景，截至 2026-12-08 的近兩週走勢（由舊到新）：2026-12-08 84.21美元')
+    expect(rowOf(wti([]))).toBe('- WTI 原油：資料未更新')
+  })
+
+  it('三個序列都帶走勢；其他序列給再多點也與只給兩點時相同', () => {
+    const points = [
+      { date: '2026-12-08', value: 103 },
+      { date: '2026-12-07', value: 102 },
+      { date: '2026-12-04', value: 101 },
+    ]
+    for (const s of SERIES_SPECS) {
+      const full = rowOf([{ spec: s, points }])
+      const two = rowOf([{ spec: s, points: points.slice(0, 2) }])
+      if (['wti-oil', 'usd-index', 'usd-twd'].includes(s.seriesId))
+        expect(full, s.seriesId).toMatch(/只當背景，截至 2026-12-08 的近兩週走勢（由舊到新）：2026-12-04 .*、2026-12-07 .*、2026-12-08 /)
+      else if (s.prevBasis === undefined)
+        expect(full, s.seriesId).toBe(two)
+      if (!['wti-oil', 'usd-index', 'usd-twd'].includes(s.seriesId))
+        expect(full, s.seriesId).not.toContain('只當背景')
+    }
+  })
+
+  // block 印出來的點都要能對回來源；模型引用走勢裡較早的數字時才掛得上序列出處。
+  it('走勢印出的點都進 anchors，兩週外的前值仍在、不重複', () => {
+    const inWindow = wti([{ date: '2026-12-08', value: 84 }, { date: '2026-12-07', value: 83 }, { date: '2026-12-04', value: 82 }])
+    expect(selectSeriesAnchors(inWindow, now, reportDate).map(a => a.asOf)).toEqual(['2026-12-08', '2026-12-07', '2026-12-04'])
+    const gap = wti([{ date: '2026-12-08', value: 84 }, { date: '2026-11-20', value: 80 }])
+    expect(selectSeriesAnchors(gap, now, reportDate).map(a => a.asOf)).toEqual(['2026-12-08', '2026-11-20'])
   })
 })

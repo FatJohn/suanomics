@@ -44,6 +44,20 @@ export interface SeriesSpec {
   prevBasis?: 'last-change'
 }
 
+/**
+ * 這條序列是不是只當「截至資料日的背景」、不拿來推論現況（#256）。「哪些序列」只在這裡決定。
+ * 每週才發布一次的序列在早報時通常已落後數天，所以看發布節奏、不看當天落後幾天。
+ */
+export function isBackgroundOnly(spec: SeriesSpec): boolean {
+  return spec.freshness.cadence === 'weekly'
+}
+
+/** 快照行上的標記；prompt 規則靠它認行，兩邊共用同一個字串。 */
+export const BACKGROUND_ONLY_LABEL = '只當背景'
+
+/** 近兩週走勢：最新資料日往前幾個曆日。 */
+export const BACKGROUND_TREND_DAYS = 14
+
 // 發布節奏（2026-07-31 對 FRED release 日曆／各交易所實測）
 const US_TRADING_T1: FreshnessRule = { cadence: 'trading-daily', market: 'us', lagTradingDays: 1 }
 const US_TRADING_T2: FreshnessRule = { cadence: 'trading-daily', market: 'us', lagTradingDays: 2 }

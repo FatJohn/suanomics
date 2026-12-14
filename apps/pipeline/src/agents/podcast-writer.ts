@@ -9,6 +9,7 @@ import { PODCAST_WRITER_SYSTEM_PROMPT } from '../prompts/podcast-writer.prompt.j
 import { PODCAST_WRITER_USER_TEXT } from '../prompts/podcast-writer.user-content.js'
 import { callAgent } from './call-agent.js'
 import { CostGateError } from './cost-gate.js'
+import { appendLeadTitlesSection } from './lead-titles-section.js'
 import { READER_SNAPSHOT_HEADING } from './market-snapshot-section.js'
 import { clampString, classifyError } from './narrative-shared.js'
 import { preNormalizePodcastRaw } from './podcast-writer.normalize.js'
@@ -178,6 +179,7 @@ function formatUserContent(p: CallPodcastWriterParams): string {
     lines.push(PODCAST_WRITER_USER_TEXT.storylineSectionHeading)
     lines.push(p.storylineBlock)
   }
+  appendLeadTitlesSection(lines, p.brief.leads?.map(l => l.title))
   lines.push('')
   lines.push(PODCAST_WRITER_USER_TEXT.outputInstruction)
   return lines.join('\n')
