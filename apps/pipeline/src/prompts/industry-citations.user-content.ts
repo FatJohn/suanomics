@@ -4,4 +4,5 @@ export const INDUSTRY_CITATIONS_USER_TEXT = {
   reasoning: (text: string) => `理由：${text}`,
   sourcesHeading: '候選來源：',
   quote: (text: string) => `   摘錄：${text}`,
+  mechanism: (text: string) => `   引用時的論述：${text}`,
 }

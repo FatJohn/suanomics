@@ -17,8 +17,8 @@ function sent(): string {
 type Industry = MarketBrief['affectedIndustries'][number]
 const industry = (name: string, reasoning = `${name}的理由。`): Industry => ({ name, direction: 'negative', confidence: 'low', reasoning })
 const cite = (id: string, quote = `${id} 的摘錄`) => ({ url: `https://e.com/${id}`, title: `標題 ${id}`, quote })
-function chain(forceGroup: string | null | undefined, citations: ReturnType<typeof cite>[]): CascadeChain {
-  return { industry: 'i', mechanism: 'm', affectedTickers: [], direction: 'negative', citations, ...(forceGroup === undefined ? {} : { forceGroup }) }
+function chain(forceGroup: string | null | undefined, citations: ReturnType<typeof cite>[], mechanism = 'm'): CascadeChain {
+  return { industry: 'i', mechanism, affectedTickers: [], direction: 'negative', citations, ...(forceGroup === undefined ? {} : { forceGroup }) }
 }
 const CITATIONS = ['a', 'b', 'c'].map(id => cite(id))
 
@@ -65,6 +65,41 @@ describe('attachIndustryCitations', () => {
     expect(sent().match(/第一段/g)).toHaveLength(1)
     expect(sent()).toContain('第二段')
     expect(out[0]?.citationUrls).toEqual(['https://e.com/a'])
+  })
+
+  // 摘錄只有一小段，理由用到的數字常在別條鏈的摘錄，或只寫在引用它的論述裡。
+  it('候選帶上其他產業的鏈對同一來源的摘錄，以及本產業引用它的論述', async () => {
+    once({ results: [] })
+    await attachIndustryCitations({
+      industries: [industry('半導體業')],
+      chains: [chain('半導體業', [cite('a', '本產業摘錄')], '出口年增 72.9%'), chain('航運業', [cite('a', '別處摘錄'), cite('b')], '運費上升')],
+      citations: CITATIONS,
+    })
+    expect(sent()).toContain('本產業摘錄')
+    expect(sent()).toContain('別處摘錄')
+    expect(sent()).toContain('出口年增 72.9%')
+    expect(sent()).not.toMatch(/運費上升|標題 b/)
+  })
+
+  // 重放 12-08 的報告時，摘錄明明有理由寫的 72.9%，模型三次有一次判成沒用到。
+  it('理由與摘錄有同一個帶小數的數字時，模型漏判也算有用到', async () => {
+    once({ results: [{ industry: '半導體業', sources: [] }] })
+    const out = await attachIndustryCitations({
+      industries: [industry('半導體業', '出口年增72.9%，撥補1,809.35億元。')],
+      chains: [chain('半導體業', [cite('a', '年增 72.9%'), cite('b', '共1809.35億元')])],
+      citations: CITATIONS,
+    })
+    expect(out[0]?.citationUrls).toEqual(['https://e.com/a', 'https://e.com/b'])
+  })
+
+  it.each([
+    ['整數與日期', '2026 年 12/11 下跌 1,121 點', '2026 年 12/11 報 1,121 點'],
+    ['只有兩位的小數', '利率升 0.5 個百分點、殖利率 5.1%', '上調 0.5%，利率 5.1%'],
+    ['數字只是另一個數字的一部分', '年增 72.9%', '指數 172.95 點、占 72.91%'],
+  ])('巧合相同的數字不算：%s', async (_, reasoning, quote) => {
+    once({ results: [] })
+    const out = await attachIndustryCitations({ industries: [industry('半導體業', reasoning)], chains: [chain('半導體業', [cite('a', quote)])], citations: CITATIONS })
+    expect(out[0]?.citationUrls).toEqual([])
   })
 
   it('超出範圍的編號不採用；模型漏掉的產業視為沒有對應來源', async () => {
