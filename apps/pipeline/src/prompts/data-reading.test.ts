@@ -45,6 +45,16 @@ describe('同日跨市場先後（#175）', () => {
   })
 })
 
+// #253：快照把生效日寫成「YYYY-MM-DD 起調升／調降」，規則要照同一種寫法分辨資料日與生效日。editor 定當日論點，也帶這段。
+describe('目標區間的生效日與碼數（#253）', () => {
+  it.each([...PROMPTS, ['editor', EDITOR_SYSTEM_PROMPT]] as const)('%s 把括號裡第一個日期當資料日，生效日只認「起」的日期', (_, prompt) => {
+    expect(prompt).not.toContain('括號裡的日期是該區間生效的日子')
+    expect(prompt).toContain('括號裡的第一個日期是資料日，不是生效日')
+    expect(prompt).toContain('「YYYY-MM-DD 起調升」或「YYYY-MM-DD 起調降」的日期才是生效日')
+    expect(prompt).toContain('照抄該行的「即 N 碼」')
+  })
+})
+
 describe('利率路徑方向（#113 G3、#174、#240）', () => {
   it.each(PROMPTS)('%s 素材有方向依據時才先講利率路徑的下一步方向', (_, prompt) => {
     expect(prompt).toContain('素材有方向依據時，先講利率路徑的下一步是升息、降息還是按兵不動')

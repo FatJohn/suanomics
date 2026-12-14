@@ -273,6 +273,12 @@ export function resolveSeriesRenderState(
   return { state: 'shown', latest, freshness }
 }
 
+// 1 碼是 0.25 個百分點；換算好讓模型照抄。不是整數碼就不印。
+function rateStepsText(points: number): string {
+  const steps = Number((points / 0.25).toFixed(2))
+  return Number.isInteger(steps) ? `、即 ${steps} 碼` : ''
+}
+
 // 括號裡跟前期比較的那一段（含前導頓號），以及那一段印出的前期點。
 // selectSeriesAnchors 要的是 block 真的印出來的點，兩邊共用這裡才不會漂移。
 function resolvePrev(item: SeriesLatest, latest: { date: string, value: number }): { point: { date: string, value: number } | undefined, text: string } {
@@ -285,8 +291,8 @@ function resolvePrev(item: SeriesLatest, latest: { date: string, value: number }
     const abs = trimTrailingZeros(Math.abs(d).toFixed(2))
     return {
       point: change.before,
-      // 不印調整日：prompt 把括號裡的日期讀成區間生效日，括號裡只能有資料日一個日期。
-      text: `、調整前 ${formatSeriesValue(change.before.value, spec)}、${d > 0 ? '調升' : '調降'} ${abs} 個百分點`,
+      // 「YYYY-MM-DD 起」是生效日、行首的日期是資料日；RATE_PATH_SECTION 靠這個寫法分辨兩者，改格式要一起改。
+      text: `、調整前 ${formatSeriesValue(change.before.value, spec)}、${change.changedOn ? `${change.changedOn} 起` : ''}${d > 0 ? '調升' : '調降'} ${abs} 個百分點${rateStepsText(Math.abs(d))}`,
     }
   }
   const prev = points[1]
