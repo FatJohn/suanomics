@@ -108,6 +108,12 @@ describe('只當背景的序列與只有標題的新聞（#256）', () => {
     expect(prompt).toContain(BACKGROUND_ONLY_SECTION)
   })
 
+  // 12/14 輸入用真 LLM 重現時，內文出現「WTI……只當背景，不據此判斷成本壓力」（#256）。
+  it('不把這條規則的說明寫給讀者看', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain('也不向讀者說明為什麼不拿它推論')
+    expect(BACKGROUND_ONLY_SECTION).toContain('和該段內容沒有直接關係時，整個不提')
+  })
+
   it('規則認快照行上的標記，不另列序列名稱', () => {
     expect(BACKGROUND_ONLY_SECTION).toContain(`標了「${BACKGROUND_ONLY_LABEL}」的行`)
     for (const s of SERIES_SPECS.filter(isBackgroundOnly))
