@@ -164,6 +164,18 @@ describe('generateBrief', () => {
     expect(p.progress.finalize).toMatchObject({ groupedChains: grouped, industries: brief.affectedIndustries })
   })
 
+  it('核對產業出處觸發花費閘時往外丟，已完成的歸組結果留在 progress', async () => {
+    const grouped = [{ industry: 'i', forceGroup: null }]
+    vi.mocked(callSynthesizer).mockResolvedValue({} as never)
+    vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', citations: [], affectedIndustries: [], cascadeChains: [] } as never)
+    vi.mocked(tagChainForceGroups).mockResolvedValue(grouped as never)
+    vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: null } as never)
+    vi.mocked(attachIndustryCitations).mockRejectedValue(new DailyCostLimitExceededError(1, 2))
+    const { p } = params()
+    await expect(generateBrief(p)).rejects.toBeInstanceOf(DailyCostLimitExceededError)
+    expect(p.progress.finalize).toEqual({ narrative: { narrative: null }, groupedChains: grouped })
+  })
+
   it('finalize 帳務錯誤與花費閘例外同時出現時丟帳務錯誤', async () => {
     vi.mocked(callSynthesizer).mockResolvedValue({} as never)
     vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', citations: [], affectedIndustries: [], cascadeChains: [] } as never)
