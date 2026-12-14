@@ -1,11 +1,14 @@
 import type { SeriesSpec } from './series-config.js'
 import type { RawPoint } from './transform.js'
 import { Buffer } from 'node:buffer'
+import { previousTradingDay, taipeiDateOf } from '@suanomics/shared'
 import { fetchSource } from './fetch-source.js'
 
 const TAIFEX_URL = 'https://www.taifex.com.tw/cht/3/futContractsDateDown'
 const MS_PER_DAY = 86_400_000
 const QUERY_WINDOW_DAYS = 14
+// 當日未平倉約台北 16:15 公布，留 15 分鐘餘裕：16:30 起才把當日算進查詢區間。
+const MS_FROM_SETTLEMENT_TO_MIDNIGHT = 7.5 * 3_600_000
 
 // 用標頭名稱定位欄位（非寫死序號、防 TAIFEX 調欄序 silent break）。
 const COL_DATE = '日期'
@@ -57,26 +60,25 @@ export function parseTaifexContracts(csvText: string): RawPoint[] {
   })
 }
 
-// 查詢窗端點刻意用 UTC 曆日、非台北時區；14 天窗已容忍跨午夜單日邊界滑動、snapshot 只取最新值故無礙。
-// 查詢參數日期格式 YYYY/MM/DD
-function formatSlashDate(d: Date): string {
-  const y = d.getUTCFullYear()
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
-  const day = String(d.getUTCDate()).padStart(2, '0')
-  return `${y}/${m}/${day}`
+// 結束日晚於最新資料日時，期交所回「日期時間錯誤」網頁、一筆都不給（#254：週一早上查到週日），
+// 所以結束日取最近一個已公布未平倉的交易日。
+// 起訖格式是期交所要的 YYYY/MM/DD。
+function queryWindow(now: Date): { start: string, end: string } {
+  const end = previousTradingDay(taipeiDateOf(new Date(now.getTime() + MS_FROM_SETTLEMENT_TO_MIDNIGHT)), 'tw')
+  const start = new Date(Date.parse(end) - QUERY_WINDOW_DAYS * MS_PER_DAY).toISOString().slice(0, 10)
+  return { start: start.replaceAll('-', '/'), end: end.replaceAll('-', '/') }
 }
 
 /**
  * 抓單一 TAIFEX 契約序列（POST + Big5 解碼 + parse）。
  * - sourceCode = commodityId（台指期 TXF）
- * - 查近 QUERY_WINDOW_DAYS 天窗（穩健涵蓋長假、回窗內所有交易日；snapshot 取最新+前值算 delta）
+ * - 查結束日往回 QUERY_WINDOW_DAYS 天（回窗內所有交易日；snapshot 取最新+前值算 delta）
  * - MS950/Big5 → Node 內建 TextDecoder('big5')（零依賴、實測正確）
  * - 逾時與非 200 的轉譯走共用的 `fetchSource`
  * - 非 200 throw（caller 計入 failures）；非交易日回 HTML 由 parseTaifexContracts 判成 []
  */
 export async function fetchTaifexSeries(spec: SeriesSpec, now: Date = new Date(), timeoutMs = 15_000): Promise<RawPoint[]> {
-  const end = formatSlashDate(now)
-  const start = formatSlashDate(new Date(now.getTime() - QUERY_WINDOW_DAYS * MS_PER_DAY))
+  const { start, end } = queryWindow(now)
   const body = `queryStartDate=${start}&queryEndDate=${end}&commodityId=${encodeURIComponent(spec.sourceCode)}`
   const text = await fetchSource(TAIFEX_URL, {
     label: `taifex-client: ${spec.sourceCode}`,

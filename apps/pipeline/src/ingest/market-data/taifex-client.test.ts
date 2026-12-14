@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { parseTaifexContracts } from './taifex-client.js'
+import type { SeriesSpec } from './series-config.js'
+import { Buffer } from 'node:buffer'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SERIES_SPECS } from './series-config.js'
+import { fetchTaifexSeries, parseTaifexContracts } from './taifex-client.js'
 
 const CSV_HEADER = '日期,商品名稱,身份別,多方交易口數,多方交易契約金額(千元),空方交易口數,空方交易契約金額(千元),多空交易口數淨額,多空交易契約金額淨額(千元),多方未平倉口數,多方未平倉契約金額(千元),空方未平倉口數,空方未平倉契約金額(千元),多空未平倉口數淨額,多空未平倉契約金額淨額(千元)'
 
@@ -59,5 +62,49 @@ describe('parseTaifexContracts', () => {
     expect(parseTaifexContracts(csv)).toEqual([
       { date: '2026-07-07', value: -80042 },
     ])
+  })
+})
+
+const SPEC = SERIES_SPECS.find(s => s.seriesId === 'foreign-taifex-net') as SeriesSpec
+
+// 「日期,商品名稱,身份別,多空未平倉口數淨額」與一列 2026/12/11 臺股期貨外資及陸資 -96653 的 Big5 位元組。
+const BIG5_CSV = Buffer.from(
+  'a4e9b4c12cb0d3ab7ea657bad92ca8ada5f7a74f2ca668aac5a5bca5adaddca466bcc6b262c3420a'
+  + '323032362f31322f31312cbb4faad1b4c1b3662ca57eb8eaa4ceb3b0b8ea2c2d39363635330a',
+  'hex',
+)
+
+function stubFetch(body: string | Buffer, contentType: string) {
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(typeof body === 'string' ? body : new Uint8Array(body), { headers: { 'content-type': contentType } }))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+async function queriedWindow(now: string): Promise<string[]> {
+  const fetchMock = stubFetch(BIG5_CSV, 'text/html;charset=MS950')
+  await fetchTaifexSeries(SPEC, new Date(now))
+  const params = new URLSearchParams(String(fetchMock.mock.calls[0]?.[1].body))
+  return [params.get('queryStartDate') ?? '', params.get('queryEndDate') ?? '']
+}
+
+describe('fetchTaifexSeries', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('解析 Big5 CSV', async () => {
+    stubFetch(BIG5_CSV, 'text/html;charset=MS950')
+    await expect(fetchTaifexSeries(SPEC, new Date('2026-12-13T21:05:00Z'))).resolves.toEqual([{ date: '2026-12-11', value: -96653 }])
+  })
+
+  // 期交所拒絕結束日晚於最新資料日的查詢，所以結束日要落在已公布的交易日。
+  it.each([
+    ['週一 05:05，結束日是上週五', '2026-12-13T21:05:00Z', '2026/11/27', '2026/12/11'],
+    ['週五 09:50 盤中，結束日是前一交易日', '2026-12-11T01:50:00Z', '2026/11/26', '2026/12/10'],
+    ['週二 05:05，結束日是週一', '2026-12-07T21:06:00Z', '2026/11/23', '2026/12/07'],
+    ['交易日 16:29，當日未平倉還沒到公布時間', '2026-12-14T08:29:00Z', '2026/11/27', '2026/12/11'],
+    ['交易日 16:30，當日已公布', '2026-12-14T08:30:00Z', '2026/11/30', '2026/12/14'],
+    ['週六 20:00，結束日是週五', '2026-12-12T12:00:00Z', '2026/11/27', '2026/12/11'],
+    ['春節後第一個交易日 05:05，結束日是封關日、區間仍含交易日', '2027-02-10T21:05:00Z', '2027/01/20', '2027/02/03'],
+  ])('%s', async (_name, now, start, end) => {
+    expect(await queriedWindow(now)).toEqual([start, end])
   })
 })
