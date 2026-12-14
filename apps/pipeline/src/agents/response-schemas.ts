@@ -26,6 +26,10 @@ export const ChainGrouperResponse = z.object({
   mapping: z.array(z.object({ label: z.string(), force: z.string() })),
 })
 
+export const IndustryCitationsResponse = z.object({
+  results: z.array(z.object({ industry: z.string(), sources: z.array(z.number().int()) })),
+})
+
 export const CorpusEntitySummaryResponse = z.object({
   contentSummary: z.string(),
   entities: z.array(z.object({

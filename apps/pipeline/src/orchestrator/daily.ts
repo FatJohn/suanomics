@@ -37,8 +37,8 @@ export interface DailyProgress {
   // tier2 尚未完成的新聞，這裡只有 tier1 的 chains。
   analystOutputs?: AnalystOutput[]
   brief?: MarketBrief
-  // finalize 三個呼叫各自成功的結果。
-  finalize?: { viewpoints?: unknown, narrative?: unknown, groupedChains?: unknown }
+  // finalize 各呼叫已成功的結果。
+  finalize?: { viewpoints?: unknown, narrative?: unknown, groupedChains?: unknown, industries?: unknown }
 }
 
 export type DailyResult

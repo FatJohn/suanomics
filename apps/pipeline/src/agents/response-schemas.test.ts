@@ -4,11 +4,12 @@ import { generateText, Output } from 'ai'
 import { describe, expect, it } from 'vitest'
 import * as schemas from './response-schemas.js'
 
-// 12 個 runtime agent（judge 不在每日路徑上）。tier1 與 viewpoints-debate 各有兩個形狀。
+// 13 個 runtime agent（judge 不在每日路徑上）。tier1 與 viewpoints-debate 各有兩個形狀。
 const RUNTIME_AGENT_SCHEMAS: [string, z.ZodType][] = [
   ['news-categorizer', schemas.NewsCategorizerResponse],
   ['news-tagger', schemas.NewsTaggerResponse],
   ['chain-grouper', schemas.ChainGrouperResponse],
+  ['industry-citations', schemas.IndustryCitationsResponse],
   ['corpus-entity-summary', schemas.CorpusEntitySummaryResponse],
   ['decomposer', schemas.DecomposerResponse],
   ['analyst-tier1', schemas.AnalystTier1Response],
@@ -61,8 +62,8 @@ async function captureRequestBody(schema: z.ZodType, model: string): Promise<Rec
 }
 
 describe('runtime agent 的 response schema', () => {
-  it('涵蓋 12 個 runtime agent', () => {
-    expect(new Set(RUNTIME_AGENT_SCHEMAS.map(([n]) => n.split(' ')[0])).size).toBe(12)
+  it('涵蓋 13 個 runtime agent', () => {
+    expect(new Set(RUNTIME_AGENT_SCHEMAS.map(([n]) => n.split(' ')[0])).size).toBe(13)
   })
 
   describe.each(['claude-haiku-5-5', 'claude-sonnet-5-5'])('%s', (model) => {

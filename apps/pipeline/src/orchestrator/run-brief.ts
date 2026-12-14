@@ -11,6 +11,7 @@ import { renumberChainsAcrossNews } from '../agents/chain-ids.js'
 import { DailyCostLimitExceededError, LlmAccountError } from '../agents/cost-gate.js'
 import { callDecomposer } from '../agents/decomposer.js'
 import { filterRelevantToEvent } from '../agents/event-relevance.js'
+import { attachIndustryCitations } from '../agents/industry-citations.js'
 import { buildMarketCloseFraming } from '../agents/market-close-framing.js'
 import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { callNarrativeWriter } from '../agents/narrative-writer.js'
@@ -207,7 +208,7 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
 
   const finalized: NonNullable<DailyProgress['finalize']> = {}
   progress.finalize = finalized
-  const [viewpoints, narrative, groupedChains] = await stage('finalize', () => {
+  const [viewpoints, narrative, { groupedChains, industries }] = await stage('finalize', () => {
     const narrativeCall = callNarrativeWriter({
       brief: assembled,
       analystOutputs,
@@ -236,15 +237,18 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
     return settleFinalize([
       viewpointsCall,
       narrativeCall,
-      tagChainForceGroups({ chains: assembled.cascadeChains ?? [], forceNames: assembled.affectedIndustries.map(i => i.name) }).then((r) => {
-        finalized.groupedChains = r
-        return r
+      tagChainForceGroups({ chains: assembled.cascadeChains ?? [], forceNames: assembled.affectedIndustries.map(i => i.name) }).then(async (groupedChains) => {
+        finalized.groupedChains = groupedChains
+        const industries = await attachIndustryCitations({ industries: assembled.affectedIndustries, chains: groupedChains, citations: assembled.citations })
+        finalized.industries = industries
+        return { groupedChains, industries }
       }),
     ])
   })
 
   return {
     ...assembled,
+    affectedIndustries: industries,
     cascadeChains: groupedChains,
     narrative: narrative.narrative ?? null,
     viewpoints,

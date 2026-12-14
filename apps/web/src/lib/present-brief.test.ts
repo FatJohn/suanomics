@@ -127,39 +127,40 @@ describe('presentBrief 產業理由的出處', () => {
   const CITE_B = { title: '來源 B', url: 'https://b.example/1', quote: 'q' }
   const CITE_C = { title: '來源 C', url: 'https://c.example/1', quote: 'q' }
   const CITE_D = { title: '來源 D', url: 'https://d.example/1', quote: 'q' }
-  const chain = (forceGroup: string | null | undefined, urls: string[]) => ({
-    industry: '晶圓代工',
-    mechanism: 'm',
-    affectedTickers: [],
-    direction: 'negative' as const,
-    citations: urls.map(url => ({ url, title: '鏈上的標題', quote: 'q' })),
-    ...(forceGroup === undefined ? {} : { forceGroup }),
-  })
-  const brief = (cascadeChains: ReturnType<typeof chain>[]): MarketBrief => ({
+  const brief = (citationUrls: string[] | undefined, reasoning = INDUSTRY.reasoning): MarketBrief => ({
     ...BASE,
     citations: [CITE_A, CITE_B, CITE_C, CITE_D],
-    affectedIndustries: [INDUSTRY],
-    cascadeChains,
+    affectedIndustries: [{ ...INDUSTRY, reasoning, ...(citationUrls ? { citationUrls } : {}) }],
+    cascadeChains: [{
+      industry: '晶圓代工',
+      mechanism: 'm',
+      affectedTickers: [],
+      direction: 'negative',
+      citations: [{ ...CITE_D, title: '鏈上的標題' }],
+      forceGroup: INDUSTRY.name,
+    }],
+  })
+  const shown = (b: MarketBrief) => presentBrief('2095-01-01', b, []).industries[0]?.citations
+
+  it('只列核對過的來源，標題用報告引用清單裡的標題，同網址只列一次', () => {
+    expect(shown(brief([CITE_B.url, CITE_A.url, CITE_B.url]))).toEqual([{ title: '來源 B', url: CITE_B.url }, { title: '來源 A', url: CITE_A.url }])
   })
 
-  it('取歸到該產業的連動鏈引用，標題用報告引用清單裡的標題，同網址只列一次', () => {
-    const view = presentBrief('2095-01-01', brief([chain('半導體業', [CITE_B.url, CITE_A.url]), chain('半導體業', [CITE_B.url])]), [])
-    expect(view.industries[0]?.citations).toEqual([{ title: '來源 B', url: CITE_B.url }, { title: '來源 A', url: CITE_A.url }])
+  it.each([['沒有對應來源', []], ['沒有核對結果', undefined]])('%s時不列出處，也不拿連動鏈的引用頂替，理由照常顯示', (_, urls) => {
+    const view = presentBrief('2095-01-01', brief(urls), [])
+    expect(view.industries).toEqual([{ ...INDUSTRY, citations: [] }])
   })
 
-  it('歸到別的產業、沒歸組或沒有 forceGroup 的鏈不算', () => {
-    const view = presentBrief('2095-01-01', brief([chain('金融保險業', [CITE_A.url]), chain(null, [CITE_B.url]), chain(undefined, [CITE_C.url])]), [])
-    expect(view.industries[0]?.citations).toEqual([])
+  it('理由沒有內容時不列出處', () => {
+    expect(shown(brief([CITE_A.url], 'placeholder'))).toEqual([])
   })
 
   it('不在報告引用清單裡的網址不列', () => {
-    const view = presentBrief('2095-01-01', brief([chain('半導體業', ['https://unknown.example/x', CITE_C.url])]), [])
-    expect(view.industries[0]?.citations).toEqual([{ title: '來源 C', url: CITE_C.url }])
+    expect(shown(brief(['https://unknown.example/x', CITE_C.url]))).toEqual([{ title: '來源 C', url: CITE_C.url }])
   })
 
   it('最多列 3 個出處', () => {
-    const view = presentBrief('2095-01-01', brief([chain('半導體業', [CITE_A.url, CITE_B.url, CITE_C.url, CITE_D.url])]), [])
-    expect(view.industries[0]?.citations.map(c => c.url)).toEqual([CITE_A.url, CITE_B.url, CITE_C.url])
+    expect(shown(brief([CITE_A.url, CITE_B.url, CITE_C.url, CITE_D.url]))?.map(c => c.url)).toEqual([CITE_A.url, CITE_B.url, CITE_C.url])
   })
 })
 
