@@ -119,6 +119,15 @@ describe('只當背景的序列與只有標題的新聞（#256）', () => {
     expect(BACKGROUND_ONLY_SECTION).toContain('不論資料日距今幾天，一律適用')
   })
 
+  // 快照裡的油價就是只當背景的行，不能同時要求優先拿它佐證。
+  it.each(ALL)('%s 不要求優先用快照的油價佐證', (_, prompt) => {
+    expect(prompt).not.toMatch(/(?:優先以|優先用)「市場數據參考」[^\n]*油價/)
+  })
+
+  it('其他段落要求引用快照數字佐證時也不適用', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain('其他段落要求解讀快照序列、或優先引用市場數據佐證時，這些行也不適用')
+  })
+
   it('標題與數據方向相反時不寫矛盾的結論', () => {
     expect(BACKGROUND_ONLY_SECTION).toContain('方向和市場數據相反時，不寫出與標題矛盾的結論')
   })

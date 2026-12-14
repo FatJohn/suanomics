@@ -1,5 +1,5 @@
 import type { SeriesLatest } from './snapshot.js'
-import { HOLIDAY_COVERAGE_START } from '@suanomics/shared'
+import { autoAttachSeriesRefs, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { SERIES_SPECS } from './series-config.js'
 import { displayValueOf, formatSeriesValue } from './series-format.js'
@@ -989,5 +989,18 @@ describe('只當背景的序列附近兩週走勢（#256）', () => {
     expect(selectSeriesAnchors(inWindow, now, reportDate).map(a => a.asOf)).toEqual(['2026-12-08', '2026-12-07', '2026-12-04'])
     const gap = wti([{ date: '2026-12-08', value: 84 }, { date: '2026-11-20', value: 80 }])
     expect(selectSeriesAnchors(gap, now, reportDate).map(a => a.asOf)).toEqual(['2026-12-08', '2026-11-20'])
+  })
+
+  // 同一序列有兩個日期對得上同一個數字時 auto-attach 會兩個都不掛，引用最新值反而沒有出處。
+  it('走勢裡有跟最新值相同或只差 0.01 的點時，引用最新值仍掛得上最新資料日', () => {
+    for (const repeated of [32.15, 32.16]) {
+      const anchors = selectSeriesAnchors([{ spec: spec('usd-twd'), points: [
+        { date: '2026-12-04', value: 32.15 },
+        { date: '2026-12-03', value: 32.4 },
+        { date: '2026-11-25', value: repeated },
+      ] }], now, reportDate)
+      const claim = { id: 'c1', claim: '美元兌台幣 32.15 元', kind: 'fact', evidenceRefs: [] } as never
+      expect(autoAttachSeriesRefs([claim], anchors).claims[0]?.evidenceRefs, String(repeated)).toEqual([{ kind: 'series', seriesId: 'usd-twd', asOf: '2026-12-04' }])
+    }
   })
 })

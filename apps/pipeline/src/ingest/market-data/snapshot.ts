@@ -1,7 +1,7 @@
 import type { SeriesAnchor, SeriesFreshness } from '@suanomics/shared'
 import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { SeriesSection, SeriesSpec } from './series-config.js'
-import { buildCrossMarketSignals, classifyFreshness, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
+import { buildCrossMarketSignals, classifyFreshness, closeEnough, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
 import { findLastChange } from './last-change.js'
 import { BACKGROUND_ONLY_LABEL, BACKGROUND_TREND_DAYS, isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { displayValueOf, formatDelta, formatSeriesValue, trimTrailingZeros } from './series-format.js'
@@ -264,9 +264,13 @@ export function selectSeriesAnchors(latest: SeriesLatest[], now: Date, reportDat
     const resolved = resolveSeriesRenderState(item, now, reportDate)
     if (resolved.state !== 'shown')
       continue
-    // block 實際印出來的就是這些點：最新、前值（缺就沒有）、只當背景序列的走勢。
-    const points = [resolved.latest, resolvePrev(item, resolved.latest).point, ...trendPoints(item, resolved.latest)].filter(p => p != null)
-    for (const p of new Map(points.map(x => [x.date, x])).values()) {
+    // block 實際印出來的點：最新、前值（缺就沒有）、只當背景序列的走勢。
+    // 走勢點的值與最新或前值對得上時不列：auto-attach 遇到兩個日期都命中會放棄，引用最新值就掛不上出處。
+    const main = [resolved.latest, resolvePrev(item, resolved.latest).point].filter(p => p != null)
+    const shown = (v: number): number => displayValueOf(v, item.spec)
+    const trend = trendPoints(item, resolved.latest)
+      .filter(t => !main.some(m => closeEnough(t.value, m.value) || closeEnough(shown(t.value), shown(m.value))))
+    for (const p of [...main, ...trend]) {
       out.push({
         seriesId: item.spec.seriesId,
         displayName: item.spec.displayName,
