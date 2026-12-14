@@ -22,6 +22,9 @@ export const AffectedIndustrySchema = z.object({
   direction: IndustryDirectionSchema,
   confidence: IndustryConfidenceSchema,
   reasoning: z.string().max(600),
+  // 理由實際用到的來源，由 industry-citations 在 finalize 核對後標上，值是 MarketBrief.citations[].url 的子集。
+  // 空陣列＝沒有對應的來源；undefined＝舊報告或當次核對失敗。兩者讀者面都不列出處。
+  citationUrls: z.array(z.string().url()).optional(),
 })
 
 export const RelatedEtfSchema = z.object({

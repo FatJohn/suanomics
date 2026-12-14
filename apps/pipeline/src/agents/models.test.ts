@@ -9,6 +9,7 @@ describe('resolveAgentModel 預設值', () => {
     ['news-categorizer', HAIKU],
     ['news-tagger', HAIKU],
     ['chain-grouper', HAIKU],
+    ['industry-citations', HAIKU],
     ['corpus-entity-summary', HAIKU],
     ['decomposer', SONNET],
     ['analyst-tier1', SONNET],
@@ -24,8 +25,8 @@ describe('resolveAgentModel 預設值', () => {
     expect(resolveAgentModel(agent, {})).toEqual(expected)
   })
 
-  it('14 個 agent 全部列在表上', () => {
-    expect(AGENT_NAMES).toHaveLength(14)
+  it('15 個 agent 全部列在表上', () => {
+    expect(AGENT_NAMES).toHaveLength(15)
   })
 })
 

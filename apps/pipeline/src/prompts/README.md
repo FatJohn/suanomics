@@ -17,6 +17,7 @@
 | `chain-grouper.prompt.ts` | `chain-grouper.ts` | `CHAIN_GROUPER_SYSTEM_PROMPT` |
 | `decomposer.prompt.ts` | `decomposer.ts` | `DECOMPOSER_SYSTEM_PROMPT` |
 | `editor.prompt.ts` | `editor.ts` | `EDITOR_SYSTEM_PROMPT` |
+| `industry-citations.prompt.ts` | `industry-citations.ts` | `INDUSTRY_CITATIONS_SYSTEM_PROMPT` |
 | `narrative-writer.prompt.ts` | `narrative-writer.ts` | `NARRATIVE_WRITER_SYSTEM_PROMPT`、`NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT`、`NARRATIVE_CLAIM_LEDGER_INSTRUCTION` |
 | `news-categorizer.prompt.ts` | `news-categorizer.ts` | `NEWS_CATEGORIZER_SYSTEM_PROMPT` |
 | `news-tagger.prompt.ts` | `news-tagger.ts` | `NEWS_TAGGER_SYSTEM_PROMPT` |

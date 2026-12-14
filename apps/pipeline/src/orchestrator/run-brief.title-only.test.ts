@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { callAnalystTier1 } from '../agents/analyst.js'
 import { tagChainForceGroups } from '../agents/chain-grouper.js'
 import { callDecomposer } from '../agents/decomposer.js'
+import { attachIndustryCitations } from '../agents/industry-citations.js'
 import { callNarrativeWriter } from '../agents/narrative-writer.js'
 import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
@@ -17,6 +18,7 @@ vi.mock('../agents/decomposer.js')
 vi.mock('../agents/synthesizer.js')
 vi.mock('../agents/retrieve-for-decomposed.js')
 vi.mock('../agents/chain-grouper.js')
+vi.mock('../agents/industry-citations.js')
 vi.mock('../agents/narrative-writer.js')
 vi.mock('../agents/viewpoints-debate.js')
 vi.mock('../agents/tier2-fanout.js', () => ({ stampTier1: (c: unknown) => c, runTier2Fanout: vi.fn() }))
@@ -61,6 +63,7 @@ describe('generateBrief 只有標題的新聞', () => {
     vi.mocked(runTier2Fanout).mockResolvedValue([])
     vi.mocked(callSynthesizer).mockResolvedValue(SYNTH as never)
     vi.mocked(tagChainForceGroups).mockResolvedValue([])
+    vi.mocked(attachIndustryCitations).mockImplementation(async p => p.industries)
     vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: null } as never)
     vi.mocked(runViewpointsDebate).mockResolvedValue(null)
   })

@@ -5,6 +5,7 @@ import { callAnalystTier1 } from '../agents/analyst.js'
 import { tagChainForceGroups } from '../agents/chain-grouper.js'
 import { DailyCostLimitExceededError, LlmAccountError } from '../agents/cost-gate.js'
 import { callDecomposer } from '../agents/decomposer.js'
+import { attachIndustryCitations } from '../agents/industry-citations.js'
 import { callNarrativeWriter } from '../agents/narrative-writer.js'
 import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
@@ -19,6 +20,7 @@ vi.mock('../agents/decomposer.js')
 vi.mock('../agents/synthesizer.js')
 vi.mock('../agents/retrieve-for-decomposed.js')
 vi.mock('../agents/chain-grouper.js')
+vi.mock('../agents/industry-citations.js')
 vi.mock('../agents/narrative-writer.js')
 vi.mock('../agents/viewpoints-debate.js')
 vi.mock('../brief/assemble.js')
@@ -56,6 +58,7 @@ describe('generateBrief', () => {
     vi.mocked(retrieveForDecomposed).mockResolvedValue([])
     vi.mocked(callAnalystTier1).mockResolvedValue(analyst)
     vi.mocked(runTier2Fanout).mockResolvedValue([])
+    vi.mocked(attachIndustryCitations).mockImplementation(async p => p.industries)
   })
 
   it('單則 decomposer 失敗只少該則，後續只分析存活的新聞', async () => {
@@ -142,6 +145,23 @@ describe('generateBrief', () => {
     vi.mocked(runViewpointsDebate).mockResolvedValue(null)
     await generateBrief(params().p)
     expect(vi.mocked(runViewpointsDebate).mock.calls[0]?.[0].sections).toEqual([])
+  })
+
+  // #255：出處要等連動鏈歸好產業才有候選可以核對。
+  it('用歸組後的鏈核對產業出處，核對結果寫進報告', async () => {
+    const industry = { name: '半導體業', direction: 'negative', confidence: 'low', reasoning: 'r' }
+    const grouped = [{ industry: 'i', forceGroup: '半導體業' }]
+    const citations = [{ url: 'https://e.com/1', title: 't', quote: 'q' }]
+    vi.mocked(callSynthesizer).mockResolvedValue({} as never)
+    vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', citations, affectedIndustries: [industry], cascadeChains: [{ industry: 'i' }] } as never)
+    vi.mocked(tagChainForceGroups).mockResolvedValue(grouped as never)
+    vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: null } as never)
+    vi.mocked(attachIndustryCitations).mockResolvedValue([{ ...industry, citationUrls: ['https://e.com/1'] }] as never)
+    const { p } = params()
+    const brief = await generateBrief(p)
+    expect(attachIndustryCitations).toHaveBeenCalledWith({ industries: [industry], chains: grouped, citations })
+    expect(brief.affectedIndustries[0]?.citationUrls).toEqual(['https://e.com/1'])
+    expect(p.progress.finalize).toMatchObject({ groupedChains: grouped, industries: brief.affectedIndustries })
   })
 
   it('finalize 帳務錯誤與花費閘例外同時出現時丟帳務錯誤', async () => {

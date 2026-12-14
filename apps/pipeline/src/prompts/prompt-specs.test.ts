@@ -19,6 +19,7 @@ import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
 import { CHAIN_GROUPER_SYSTEM_PROMPT } from './chain-grouper.prompt.js'
 import { DECOMPOSER_SYSTEM_PROMPT } from './decomposer.prompt.js'
 import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
+import { INDUSTRY_CITATIONS_SYSTEM_PROMPT } from './industry-citations.prompt.js'
 import { NARRATIVE_CLAIM_LEDGER_INSTRUCTION, NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { NEWS_CATEGORIZER_SYSTEM_PROMPT } from './news-categorizer.prompt.js'
 import { NEWS_TAGGER_SYSTEM_PROMPT } from './news-tagger.prompt.js'
@@ -63,6 +64,7 @@ const SPECS: Record<AgentName, AgentSpec> = {
   'news-categorizer': { frameStyle: 'none', prompts: { NEWS_CATEGORIZER_SYSTEM_PROMPT }, schemas: { NewsCategorizerResponse: schemas.NewsCategorizerResponse } },
   'news-tagger': { frameStyle: 'none', prompts: { NEWS_TAGGER_SYSTEM_PROMPT }, schemas: { NewsTaggerResponse: schemas.NewsTaggerResponse } },
   'chain-grouper': { frameStyle: 'none', prompts: { CHAIN_GROUPER_SYSTEM_PROMPT }, schemas: { ChainGrouperResponse: schemas.ChainGrouperResponse } },
+  'industry-citations': { frameStyle: 'none', prompts: { INDUSTRY_CITATIONS_SYSTEM_PROMPT }, schemas: { IndustryCitationsResponse: schemas.IndustryCitationsResponse } },
   'corpus-entity-summary': { frameStyle: 'none', prompts: { 'buildEntitySummaryPrompt()': buildEntitySummaryPrompt() }, schemas: { CorpusEntitySummaryResponse: schemas.CorpusEntitySummaryResponse } },
   'decomposer': { frameStyle: 'decomposer', prompts: { DECOMPOSER_SYSTEM_PROMPT }, schemas: { DecomposerResponse: schemas.DecomposerResponse }, garnishTerms: GARNISH_TERMS, thinkingMethods: THINKING_METHODS },
   'analyst-tier1': {

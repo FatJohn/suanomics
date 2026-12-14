@@ -101,7 +101,7 @@ pnpm workspace 四個成員：
 
 | 分層 | 預設 model 等級 | 適用 agent |
 |---|---|---|
-| 高量、低複雜度 | 便宜、快速的等級 | news-categorizer、news-tagger、chain-grouper、corpus-entity-summary |
+| 高量、低複雜度 | 便宜、快速的等級 | news-categorizer、news-tagger、chain-grouper、industry-citations、corpus-entity-summary |
 | 分析與綜合 | 能力較高的等級 | decomposer、analyst-tier1、analyst-tier2、synthesizer、editor、viewpoints-debate、narrative-writer、podcast-writer |
 | 品質評審（judge） | 與分析綜合同等級 | brief-quality-judge、brief-continuity-judge |
 

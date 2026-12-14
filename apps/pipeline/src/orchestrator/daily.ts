@@ -38,7 +38,7 @@ export interface DailyProgress {
   analystOutputs?: AnalystOutput[]
   brief?: MarketBrief
   // finalize 三個呼叫各自成功的結果。
-  finalize?: { viewpoints?: unknown, narrative?: unknown, groupedChains?: unknown }
+  finalize?: { viewpoints?: unknown, narrative?: unknown, groupedChains?: unknown, industries?: unknown }
 }
 
 export type DailyResult
