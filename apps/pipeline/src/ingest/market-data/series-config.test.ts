@@ -1,7 +1,7 @@
 import { CROSS_MARKET_SIGNAL_GROUPS, KEY_NUMBER_SERIES } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
 import { SERIES_SPECS } from './series-config.js'
-import { FLOW_PHRASES } from './snapshot.js'
+import { FLOW_PHRASES } from './series-format.js'
 
 describe('series config', () => {
   it('has 34 series with unique ids', () => {

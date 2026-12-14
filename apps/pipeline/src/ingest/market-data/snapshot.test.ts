@@ -2,7 +2,8 @@ import type { SeriesLatest } from './snapshot.js'
 import { HOLIDAY_COVERAGE_START } from '@suanomics/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { SERIES_SPECS } from './series-config.js'
-import { buildSnapshotBlock, displayValueOf, formatSeriesValue, resolveSeriesRenderState, selectCitableSeries, selectSeriesAnchors } from './snapshot.js'
+import { displayValueOf, formatSeriesValue } from './series-format.js'
+import { buildSnapshotBlock, resolveSeriesRenderState, selectCitableSeries, selectSeriesAnchors } from './snapshot.js'
 
 function spec(id: string) {
   const s = SERIES_SPECS.find(x => x.seriesId === id)
