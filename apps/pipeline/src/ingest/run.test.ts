@@ -95,6 +95,18 @@ describe('runIngest', () => {
     expect(result).toMatchObject({ status: 'done', failures: ['econ-calendar'] })
   })
 
+  it('單一市場序列失敗時印在 run 的結果裡，其他步驟與選稿照常完成', async () => {
+    const { market, structured } = await mocks()
+    vi.mocked(market.refreshMarketData).mockResolvedValue({ seriesProcessed: 2, pointsUpserted: 1, failures: ['foreign-taifex-net'] })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = await runIngest({ now: MONDAY })
+    const logged = warn.mock.calls.map(args => args.join(' ')).join('\n')
+    warn.mockRestore()
+    expect(logged).toContain('failed series: foreign-taifex-net')
+    expect(structured.ingestEconCalendar).toHaveBeenCalled()
+    expect(result).toMatchObject({ status: 'done', failures: [], selected: [{ id: 1 }] })
+  })
+
   it('證管會 8-K 失敗列在 failures，不中斷其他步驟', async () => {
     const { structured } = await mocks()
     const sec = await import('./sec/ingest-8k.js')

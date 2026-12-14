@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { parseTaifexContracts } from './taifex-client.js'
+import type { SeriesSpec } from './series-config.js'
+import { Buffer } from 'node:buffer'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SERIES_SPECS } from './series-config.js'
+import { fetchTaifexSeries, parseTaifexContracts } from './taifex-client.js'
 
 const CSV_HEADER = '日期,商品名稱,身份別,多方交易口數,多方交易契約金額(千元),空方交易口數,空方交易契約金額(千元),多空交易口數淨額,多空交易契約金額淨額(千元),多方未平倉口數,多方未平倉契約金額(千元),空方未平倉口數,空方未平倉契約金額(千元),多空未平倉口數淨額,多空未平倉契約金額淨額(千元)'
 
@@ -59,5 +62,86 @@ describe('parseTaifexContracts', () => {
     expect(parseTaifexContracts(csv)).toEqual([
       { date: '2026-07-07', value: -80042 },
     ])
+  })
+})
+
+const SPEC = SERIES_SPECS.find(s => s.seriesId === 'foreign-taifex-net') as SeriesSpec
+
+// 實測 2026-12-14：期交所的錯誤頁是 HTTP 200、UTF-8，訊息在 alert 裡。
+function errorPage(message: string): string {
+  return `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+
+<head><meta http-equiv="X-UA-Compatible" content="IE=edge"></head>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-Hant-TW" >
+\t\t<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"
+   "http://www.w3.org/TR/html4/loose.dtd">
+<html>
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    </head>
+    <body>
+   \t\t<script>
+\t\t\talert("${message}");
+\t\t    \t\twindow.location.replace("futContractsDateView");
+\t\t    \t</script>
+    </body>
+</html>`
+}
+
+// 「日期,商品名稱,身份別,多空未平倉口數淨額」與一列 2026/12/11 臺股期貨外資及陸資 -96653 的 Big5 位元組。
+const BIG5_CSV = Buffer.from(
+  'a4e9b4c12cb0d3ab7ea657bad92ca8ada5f7a74f2ca668aac5a5bca5adaddca466bcc6b262c3420a'
+  + '323032362f31322f31312cbb4faad1b4c1b3662ca57eb8eaa4ceb3b0b8ea2c2d39363635330a',
+  'hex',
+)
+
+function stubFetch(body: string | Buffer, contentType: string) {
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(typeof body === 'string' ? body : new Uint8Array(body), { headers: { 'content-type': contentType } }))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+async function queriedWindow(now: string): Promise<string[]> {
+  const fetchMock = stubFetch(BIG5_CSV, 'text/html;charset=MS950')
+  await fetchTaifexSeries(SPEC, new Date(now))
+  const params = new URLSearchParams(String(fetchMock.mock.calls[0]?.[1].body))
+  return [params.get('queryStartDate') ?? '', params.get('queryEndDate') ?? '']
+}
+
+describe('fetchTaifexSeries', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('解析 Big5 CSV', async () => {
+    stubFetch(BIG5_CSV, 'text/html;charset=MS950')
+    await expect(fetchTaifexSeries(SPEC, new Date('2026-12-13T21:05:00Z'))).resolves.toEqual([{ date: '2026-12-11', value: -96653 }])
+  })
+
+  it.each(['日期時間錯誤 DateTime error', '查無資料'])('回應是錯誤網頁時 throw，訊息含回應類型與讀得懂的內容：%s', async (message) => {
+    stubFetch(errorPage(message), 'text/html;charset=UTF-8')
+    const err = await fetchTaifexSeries(SPEC, new Date('2026-12-13T21:05:00Z')).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect(String(err)).toContain('taifex-client: TXF')
+    expect(String(err)).toContain('2026/11/27~2026/12/11')
+    expect(String(err)).toContain('text/html;charset=UTF-8')
+    expect(String(err)).toContain('<!DOCTYPE HTML')
+    expect(String(err)).toContain(message)
+  })
+
+  it('是 CSV 但解析出 0 筆時 throw（查詢區間必含交易日）', async () => {
+    stubFetch(BIG5_CSV.subarray(0, BIG5_CSV.indexOf(0x0A) + 1), 'text/html;charset=MS950')
+    await expect(fetchTaifexSeries(SPEC, new Date('2026-12-13T21:05:00Z'))).rejects.toThrow(/0 筆.*MS950.*日期,商品名稱/)
+  })
+
+  // 期交所拒絕結束日晚於最新資料日的查詢，所以結束日要落在已公布的交易日。
+  it.each([
+    ['週一 05:05，結束日是上週五', '2026-12-13T21:05:00Z', '2026/11/27', '2026/12/11'],
+    ['週五 09:50 盤中，結束日是前一交易日', '2026-12-11T01:50:00Z', '2026/11/26', '2026/12/10'],
+    ['週二 05:05，結束日是週一', '2026-12-07T21:06:00Z', '2026/11/23', '2026/12/07'],
+    ['交易日 16:29，當日未平倉還沒到公布時間', '2026-12-14T08:29:00Z', '2026/11/27', '2026/12/11'],
+    ['交易日 16:30，當日已公布', '2026-12-14T08:30:00Z', '2026/11/30', '2026/12/14'],
+    ['週六 20:00，結束日是週五', '2026-12-12T12:00:00Z', '2026/11/27', '2026/12/11'],
+    ['中秋到教師節連假後第一個交易日 05:05，結束日是連假前最後交易日', '2026-09-28T21:05:00Z', '2026/09/10', '2026/09/24'],
+  ])('%s', async (_name, now, start, end) => {
+    expect(await queriedWindow(now)).toEqual([start, end])
   })
 })

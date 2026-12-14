@@ -313,7 +313,7 @@ function logOverlayOutcome(symbol: string, historical: RawPoint[], info: NasdaqI
   )
 }
 
-// 查詢窗刻意用 UTC 曆日（比照 taifex-client）：UTC 落後台北 8 小時，台北清晨的 pipeline
+// 查詢窗刻意用 UTC 曆日：UTC 落後台北 8 小時，台北清晨的 pipeline
 // 對到的 UTC 日期恰好就是要抓的那個美國交易日。14 天窗穩健涵蓋長假。
 function formatIsoDate(d: Date): string {
   const y = d.getUTCFullYear()
