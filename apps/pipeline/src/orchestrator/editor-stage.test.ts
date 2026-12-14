@@ -64,6 +64,21 @@ describe('selectNewsViaEditor', () => {
     expect(out.news[0]).toMatchObject({ id: 2, title: titleOnly.title, url: titleOnly.url, text: titleOnly.title })
   })
 
+  // #253：12/11 報告的當日論點寫「Fed升息2碼」，快照是 1 碼。
+  it('當日論點、主軸與敘事線的升息碼數與快照不符時，拿掉碼數', async () => {
+    vi.mocked(callEditor).mockResolvedValue({
+      selection: { mainThemes: ['Fed 升息 2 碼後的資金流向'], dailyThesis: 'Fed升息2碼已落地，美股仍重挫，壓力轉向融資疑慮', selectedNewsIds: [1, 2] },
+      storyline: { storylineTouches: [], resolveStorylines: [], newStorylines: [{ title: 't', thesis: 'Fed 升息 2 碼壓抑估值', entities: [] }] },
+      schemaDroppedEntries: 0,
+    })
+    const market = { ...EMPTY_MARKET_CONTEXT, snapshotBlock: '- 聯邦資金利率目標區間上限：4.25%（2026-12-13、調整前 4%、2026-12-10 起調升 0.25 個百分點、即 1 碼）' }
+    const second = { id: 2, title: 't2', url: 'u2', contentText: 'x', category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [] }
+    const out = await selectNewsViaEditor({ ...params, market, selected: [...selected, second] })
+    expect(out.selection?.dailyThesis).toBe('Fed升息已落地，美股仍重挫，壓力轉向融資疑慮')
+    expect(out.selection?.mainThemes).toEqual(['Fed 升息後的資金流向'])
+    expect(out.storyline?.newStorylines[0]?.thesis).toBe('Fed 升息壓抑估值')
+  })
+
   it('editor 選太多只有標題的新聞時，超出上限的換成有內文的候選，總則數不變', async () => {
     const make = (id: number, contentText: string | null) => ({ id, category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [], title: `標題 ${id}`, url: `u${id}`, contentText })
     const pool = [1, 2, 3, 4, 5].map(id => make(id, null)).concat([6, 7, 8].map(id => make(id, `標題 ${id}。內文交代事件經過。`)))

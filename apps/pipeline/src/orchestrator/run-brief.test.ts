@@ -225,6 +225,23 @@ describe('generateBrief', () => {
     expect(p.progress.analystOutputs?.[0]?.cascadeChains).toEqual([t2])
   })
 
+  // #253：升息碼數與快照不符時，在進到下一個 agent 與報告之前拿掉。
+  it('analyst、tier2 與 synthesizer 的升息碼數與快照不符時，拿掉碼數', async () => {
+    const chain = { industry: 'i', mechanism: 'Fed 升息 2 碼推升資金成本', affectedTickers: [], direction: 'neutral' as const, citations: [] }
+    vi.mocked(callAnalystTier1).mockResolvedValue({ ...analyst, reasoning: 'Fed 升息 2 碼。', cascadeChains: [chain] })
+    vi.mocked(runTier2Fanout).mockResolvedValue([chain])
+    vi.mocked(callSynthesizer).mockResolvedValue({ headline: 'Fed 升息 2 碼，美股重挫' } as never)
+    vi.mocked(assembleDailyBrief).mockImplementation(() => {
+      throw new Error('stop-here')
+    })
+    const { p } = params()
+    await expect(generateBrief({ ...p, market: { ...EMPTY_MARKET_CONTEXT, snapshotBlock: '- 聯邦資金利率目標區間上限：4.25%（2026-12-13、調整前 4%、2026-12-10 起調升 0.25 個百分點、即 1 碼）' } })).rejects.toThrow('stop-here')
+    const synthInput = vi.mocked(callSynthesizer).mock.calls[0]?.[0].analystOutputs[0]
+    expect(synthInput?.reasoning).toBe('Fed 升息。')
+    expect(synthInput?.cascadeChains.map(c => c.mechanism)).toEqual(['Fed 升息推升資金成本', 'Fed 升息推升資金成本'])
+    expect(vi.mocked(assembleDailyBrief).mock.calls[0]?.[0].synth.headline).toBe('Fed 升息，美股重挫')
+  })
+
   describe('休市後第一個交易日的統整指示傳給 narrative-writer', () => {
     function stubFinalize(): void {
       vi.mocked(callSynthesizer).mockResolvedValue({} as never)

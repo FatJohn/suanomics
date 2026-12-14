@@ -25,6 +25,7 @@ import {
   rewriteText,
 } from './narrative-shared.js'
 import { clampNarrativeStringFields, preNormalizeNarrativeRaw } from './narrative-writer.normalize.js'
+import { dropWrongRateSteps } from './rate-steps.js'
 import { relativeDayLabel } from './relative-time.js'
 import { NarrativeWriterResponse } from './response-schemas.js'
 
@@ -162,7 +163,7 @@ export async function callNarrativeWriter(
       // 加 citationUrls 過濾 + 空集 fallback：drop unknown urls、若空則塞 first valid url
       const validCitationUrls = p.citations.map(c => c.url)
       const validNewsIds = p.news.map(n => n.id)
-      const { narrative: preNormalized, claimIdsStripped, claimCitationUrlsDropped, sectionsWithClaimCitations, claimIdsTruncated } = preNormalizeNarrativeRaw(raw, {
+      const { narrative: preNormalized, claimIdsStripped, claimCitationUrlsDropped, sectionsWithClaimCitations, claimIdsTruncated } = preNormalizeNarrativeRaw(dropWrongRateSteps(raw, p.marketSnapshot), {
         validUrls: validCitationUrls,
         validNewsIds,
         claimLedger: p.claimLedger ?? [],
