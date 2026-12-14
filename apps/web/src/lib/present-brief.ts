@@ -116,11 +116,10 @@ function presentViewpoints(brief: MarketBrief): BriefView['viewpoints'] {
 
 const MAX_INDUSTRY_CITATIONS = 3
 
-// 產業理由由 synthesizer 綜合連動鏈寫成，chain-grouper 再把每條鏈歸到它屬於的產業（forceGroup），
-// 所以歸到同一產業的鏈所引用的來源就是理由的依據。網址要在報告引用清單裡才列，標題與 http 過濾跟引用來源一致。
-function industryCitations(brief: MarketBrief, name: string, byUrl: Map<string, CitationLink>): CitationLink[] {
-  const urls = new Set((brief.cascadeChains ?? []).filter(c => c.forceGroup === name).flatMap(c => c.citations.map(x => x.url)))
-  return [...urls].flatMap((u) => {
+// 只列 pipeline 核對過、理由實際用到的來源。沒有這個欄位時不從連動鏈推：鏈會引用與理由無關的新聞（#255）。
+// 網址要在報告引用清單裡才列，標題與 http 過濾跟引用來源一致。
+function industryCitations(urls: string[] | undefined, byUrl: Map<string, CitationLink>): CitationLink[] {
+  return [...new Set(urls)].flatMap((u) => {
     const c = byUrl.get(u)
     return c ? [c] : []
   }).slice(0, MAX_INDUSTRY_CITATIONS)
@@ -132,9 +131,10 @@ function presentIndustries(brief: MarketBrief, citations: CitationLink[]): Indus
   const byUrl = new Map(citations.map(c => [c.url, c]))
   return brief.affectedIndustries.flatMap((i) => {
     const name = redactBlockedSentences(i.name)
-    const reasoning = redactBlockedSentences(i.reasoning)
+    const redacted = redactBlockedSentences(i.reasoning)
+    const reasoning = isPlaceholderText(redacted) ? '' : redacted
     return name
-      ? [{ name, direction: i.direction, confidence: i.confidence, reasoning: isPlaceholderText(reasoning) ? '' : reasoning, citations: industryCitations(brief, i.name, byUrl) }]
+      ? [{ name, direction: i.direction, confidence: i.confidence, reasoning, citations: reasoning ? industryCitations(i.citationUrls, byUrl) : [] }]
       : []
   })
 }
