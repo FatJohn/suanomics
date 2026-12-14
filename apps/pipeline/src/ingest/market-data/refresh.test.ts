@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LAST_CHANGE_LOOKBACK } from './last-change.js'
 import { refreshMarketData } from './refresh.js'
+import { fetchTaifexSeries } from './taifex-client.js'
 
 // 實測教訓：加新 source 卻沒補既有測試的 fetcher mock，deps 會 fall-through 到真實
 // fetcher、對外網發請求變 flaky。這道守衛讓「漏補 mock」當場炸掉，而不是靜默打外網。
@@ -118,6 +119,36 @@ describe('refreshMarketData', () => {
     expect(r.failures).toContain('foreign-taifex-net')
     // taifex 失敗不擋其他：fred/twse 仍 upsert
     expect(r.pointsUpserted).toBeGreaterThan(0)
+  })
+
+  it('期交所回錯誤網頁時只有外資台指期列入失敗，紀錄寫出回應內容', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      '<html><script>alert("日期時間錯誤 DateTime error")</script></html>',
+      { headers: { 'content-type': 'text/html;charset=UTF-8' } },
+    )))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const point = [{ date: '2026-12-11', value: 1 }]
+    const upsert = vi.fn(async (pts: unknown[]) => pts.length)
+    const r = await refreshMarketData({
+      fredApiKey: 'k',
+      fetchFred: vi.fn(async () => point),
+      fetchTwseSeries: vi.fn(async () => point),
+      fetchTaifexSeries: spec => fetchTaifexSeries(spec, new Date('2026-12-13T21:05:00Z')),
+      fetchNasdaqSeries: vi.fn(async () => point),
+      fetchTpexSeries: vi.fn(async () => point),
+      upsert,
+      upsertGaps: vi.fn(async () => 0),
+      getLatest: vi.fn(async () => point),
+    })
+    const logged = warn.mock.calls.map(args => args.join(' ')).join('\n')
+    warn.mockRestore()
+    expect(r.failures).toEqual(['foreign-taifex-net'])
+    expect(logged).toContain('foreign-taifex-net failed')
+    expect(logged).toContain('text/html;charset=UTF-8')
+    expect(logged).toContain('DateTime error')
+    const upserted = upsert.mock.calls.flatMap(([pts]) => (pts as { seriesId: string }[]).map(p => p.seriesId))
+    expect(upserted).toEqual(expect.arrayContaining(['us-10y-yield', 'taiex-close', 'us-sox', 'tpex-close']))
+    expect(upserted).not.toContain('foreign-taifex-net')
   })
 
   it('upserts fetched taifex points for foreign-taifex-net', async () => {

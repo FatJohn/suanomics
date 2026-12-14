@@ -67,6 +67,27 @@ describe('parseTaifexContracts', () => {
 
 const SPEC = SERIES_SPECS.find(s => s.seriesId === 'foreign-taifex-net') as SeriesSpec
 
+// 實測 2026-12-14：期交所的錯誤頁是 HTTP 200、UTF-8，訊息在 alert 裡。
+function errorPage(message: string): string {
+  return `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+
+<head><meta http-equiv="X-UA-Compatible" content="IE=edge"></head>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-Hant-TW" >
+\t\t<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"
+   "http://www.w3.org/TR/html4/loose.dtd">
+<html>
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    </head>
+    <body>
+   \t\t<script>
+\t\t\talert("${message}");
+\t\t    \t\twindow.location.replace("futContractsDateView");
+\t\t    \t</script>
+    </body>
+</html>`
+}
+
 // 「日期,商品名稱,身份別,多空未平倉口數淨額」與一列 2026/12/11 臺股期貨外資及陸資 -96653 的 Big5 位元組。
 const BIG5_CSV = Buffer.from(
   'a4e9b4c12cb0d3ab7ea657bad92ca8ada5f7a74f2ca668aac5a5bca5adaddca466bcc6b262c3420a'
@@ -93,6 +114,22 @@ describe('fetchTaifexSeries', () => {
   it('解析 Big5 CSV', async () => {
     stubFetch(BIG5_CSV, 'text/html;charset=MS950')
     await expect(fetchTaifexSeries(SPEC, new Date('2026-12-13T21:05:00Z'))).resolves.toEqual([{ date: '2026-12-11', value: -96653 }])
+  })
+
+  it.each(['日期時間錯誤 DateTime error', '查無資料'])('回應是錯誤網頁時 throw，訊息含回應類型與讀得懂的內容：%s', async (message) => {
+    stubFetch(errorPage(message), 'text/html;charset=UTF-8')
+    const err = await fetchTaifexSeries(SPEC, new Date('2026-12-13T21:05:00Z')).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect(String(err)).toContain('taifex-client: TXF')
+    expect(String(err)).toContain('2026/11/27~2026/12/11')
+    expect(String(err)).toContain('text/html;charset=UTF-8')
+    expect(String(err)).toContain('<!DOCTYPE HTML')
+    expect(String(err)).toContain(message)
+  })
+
+  it('是 CSV 但解析出 0 筆時 throw（查詢區間必含交易日）', async () => {
+    stubFetch(BIG5_CSV.subarray(0, BIG5_CSV.indexOf(0x0A) + 1), 'text/html;charset=MS950')
+    await expect(fetchTaifexSeries(SPEC, new Date('2026-12-13T21:05:00Z'))).rejects.toThrow(/0 筆.*MS950.*日期,商品名稱/)
   })
 
   // 期交所拒絕結束日晚於最新資料日的查詢，所以結束日要落在已公布的交易日。

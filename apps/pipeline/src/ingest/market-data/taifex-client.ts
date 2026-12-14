@@ -9,6 +9,8 @@ const MS_PER_DAY = 86_400_000
 const QUERY_WINDOW_DAYS = 14
 // 當日未平倉約台北 16:15 公布，留 15 分鐘餘裕：16:30 起才把當日算進查詢區間。
 const MS_FROM_SETTLEMENT_TO_MIDNIGHT = 7.5 * 3_600_000
+// 期交所的錯誤頁約 600 字元，訊息在最後的 alert 裡，截太短會只剩 DOCTYPE。
+const ERROR_BODY_CHARS = 600
 
 // 用標頭名稱定位欄位（非寫死序號、防 TAIFEX 調欄序 silent break）。
 const COL_DATE = '日期'
@@ -26,8 +28,8 @@ function toIsoDate(raw: string): string {
   return raw.trim().replace(/\//g, '-')
 }
 
-// TAIFEX 下載端點對非交易日回 HTML（非 CSV）；成功 CSV body 以「日期,」開頭。
-// 篩臺股期貨/外資及陸資、取多空未平倉口數淨額。非 CSV 或欄名缺失 → 回 []（graceful、不 throw）。
+// 成功的 CSV body 以「日期,」開頭；查無資料與查詢錯誤都回 HTML。
+// 篩臺股期貨/外資及陸資、取多空未平倉口數淨額。非 CSV 或欄名缺失 → 回 []，由 fetchTaifexSeries 判成失敗。
 export function parseTaifexContracts(csvText: string): RawPoint[] {
   const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0)
   const header = lines[0]
@@ -70,25 +72,33 @@ function queryWindow(now: Date): { start: string, end: string } {
 }
 
 /**
- * 抓單一 TAIFEX 契約序列（POST + Big5 解碼 + parse）。
+ * 抓單一 TAIFEX 契約序列（POST + 解碼 + parse）。
  * - sourceCode = commodityId（台指期 TXF）
  * - 查結束日往回 QUERY_WINDOW_DAYS 天（回窗內所有交易日；snapshot 取最新+前值算 delta）
- * - MS950/Big5 → Node 內建 TextDecoder('big5')（零依賴、實測正確）
+ * - CSV 是 MS950、錯誤頁是 UTF-8，依回應的 charset 解碼，錯誤訊息才讀得懂
  * - 逾時與非 200 的轉譯走共用的 `fetchSource`
- * - 非 200 throw（caller 計入 failures）；非交易日回 HTML 由 parseTaifexContracts 判成 []
+ * - 結束日本身是交易日，區間不可能沒資料，所以解析出 0 筆一律 throw（caller 計入 failures）
  */
 export async function fetchTaifexSeries(spec: SeriesSpec, now: Date = new Date(), timeoutMs = 15_000): Promise<RawPoint[]> {
   const { start, end } = queryWindow(now)
   const body = `queryStartDate=${start}&queryEndDate=${end}&commodityId=${encodeURIComponent(spec.sourceCode)}`
-  const text = await fetchSource(TAIFEX_URL, {
-    label: `taifex-client: ${spec.sourceCode}`,
+  const label = `taifex-client: ${spec.sourceCode}`
+  const { contentType, text } = await fetchSource(TAIFEX_URL, {
+    label,
     timeoutMs,
     init: {
       method: 'POST',
       headers: { 'User-Agent': 'Mozilla/5.0', 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
     },
-    decode: async res => new TextDecoder('big5').decode(Buffer.from(await res.arrayBuffer())),
+    decode: async (res) => {
+      const contentType = res.headers.get('content-type') ?? ''
+      const encoding = /charset=utf-8/i.test(contentType) ? 'utf-8' : 'big5'
+      return { contentType, text: new TextDecoder(encoding).decode(Buffer.from(await res.arrayBuffer())) }
+    },
   })
-  return parseTaifexContracts(text)
+  const points = parseTaifexContracts(text)
+  if (points.length === 0)
+    throw new Error(`${label} ${start}~${end} 解析出 0 筆，content-type=${contentType}，內容開頭：${text.replace(/\s+/g, ' ').trim().slice(0, ERROR_BODY_CHARS)}`)
+  return points
 }
