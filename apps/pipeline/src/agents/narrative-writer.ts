@@ -22,10 +22,8 @@ import { stripNarrativeGapSentences, warnGapSentences } from './narrative-gap-se
 import {
   clampString,
   classifyError,
-
-  rewriteText,
 } from './narrative-shared.js'
-import { clampNarrativeStringFields, preNormalizeNarrativeRaw } from './narrative-writer.normalize.js'
+import { clampNarrativeStringFields, preNormalizeNarrativeRaw, sanitizeNarrativeForbidden } from './narrative-writer.normalize.js'
 import { dropWrongRateSteps } from './rate-steps.js'
 import { relativeDayLabel } from './relative-time.js'
 import { NarrativeWriterResponse } from './response-schemas.js'
@@ -277,24 +275,6 @@ function emitAudit(
     narrativeClaimCheckedNumbers: audit.claimCheckedNumbers,
     narrativeClaimIdsTruncated: audit.claimIdsTruncated,
   })
-}
-
-// NARRATIVE_REWRITE_MAP / rewriteText 已移到 narrative-shared.ts
-// podcast-writer 共用同一份 forbidden 替換表
-
-function sanitizeNarrativeForbidden(n: Narrative): { sanitized: Narrative, count: number } {
-  const counter = { count: 0 }
-  const sanitized: Narrative = {
-    intro: rewriteText(n.intro, counter),
-    sections: n.sections.map(s => ({
-      ...s,
-      heading: rewriteText(s.heading, counter),
-      takeaway: s.takeaway === null ? null : rewriteText(s.takeaway, counter),
-      body: rewriteText(s.body, counter),
-    })),
-    outro: rewriteText(n.outro, counter),
-  }
-  return { sanitized, count: counter.count }
 }
 
 // clampString 已移到 narrative-shared.ts (top import)
