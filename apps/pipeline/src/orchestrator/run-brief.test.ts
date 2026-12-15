@@ -7,6 +7,7 @@ import { DailyCostLimitExceededError, LlmAccountError } from '../agents/cost-gat
 import { callDecomposer } from '../agents/decomposer.js'
 import { attachIndustryCitations } from '../agents/industry-citations.js'
 import { callNarrativeWriter } from '../agents/narrative-writer.js'
+import { checkSentence } from '../agents/number-sources.js'
 import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
 import { runTier2Fanout } from '../agents/tier2-fanout.js'
@@ -135,6 +136,24 @@ describe('generateBrief', () => {
     vi.mocked(runViewpointsDebate).mockResolvedValue(null)
     await generateBrief(params().p)
     expect(vi.mocked(runViewpointsDebate).mock.calls[0]?.[0].sections).toEqual([{ heading: '小標', takeaway: '結論', body: '內文' }])
+  })
+
+  // #264：檢索到的文章、各條連動鏈的引文與故事線區塊都算數字出處；近三日報告與 analyst 推理不算。
+  it('narrative 拿到的數字素材含檢索文章、連動鏈引文與故事線區塊', async () => {
+    const chain = { industry: 'i', mechanism: '推論 77.7%', affectedTickers: [], direction: 'neutral', citations: [{ url: 'https://c.com', title: 'c', quote: '出口年增 58.9%' }] }
+    vi.mocked(retrieveForDecomposed).mockResolvedValue([{ id: 'a', url: 'https://r.com', title: 'r', contentSummary: '支出 2.397 兆美元', keyFigures: ['年增 53%'], entities: [], topicTags: [], fetchedAt: '' }])
+    vi.mocked(callAnalystTier1).mockResolvedValue({ ...analyst, reasoning: '推論 66.6%', cascadeChains: [chain] } as never)
+    vi.mocked(callSynthesizer).mockResolvedValue({} as never)
+    vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', citations: [], affectedIndustries: [], cascadeChains: [] } as never)
+    vi.mocked(tagChainForceGroups).mockResolvedValue([])
+    vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: null } as never)
+    const { p } = params()
+    await generateBrief({ ...p, editor: { ...p.editor, storylineBlock: '先前：加權收 36,814 點' } })
+    const pool = vi.mocked(callNarrativeWriter).mock.calls[0]?.[0].numberSources
+    if (!pool)
+      throw new Error('narrative 沒拿到 numberSources')
+    expect(checkSentence('出口年增 58.9%，支出 2.397 兆美元、年增 53%，加權 36,814 點。', pool).unsourced).toEqual([])
+    expect(checkSentence('推論 66.6%、77.7%。', pool).unsourced).toEqual([66.6, 77.7])
   })
 
   it('narrative 降級時正反觀點照跑、不帶段落', async () => {

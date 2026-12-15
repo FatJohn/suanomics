@@ -17,6 +17,7 @@ import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { callNarrativeWriter } from '../agents/narrative-writer.js'
 import { dropWrongRateSteps } from '../agents/rate-steps.js'
 import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
+import { briefSourceMaterials, marketSourcePool } from '../agents/source-materials.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
 import { runTier2Fanout, stampTier1 } from '../agents/tier2-fanout.js'
 import { runViewpointsDebate } from '../agents/viewpoints-debate.js'
@@ -227,6 +228,14 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
       marketSnapshot: market.snapshotBlock,
       leadTitles,
       claimLedger: claimLedger.claims,
+      numberSources: marketSourcePool(market, [buildMarketClosureBlock(date), marketCloseFraming], briefSourceMaterials({
+        news: p.news,
+        retrieved,
+        citations: assembled.citations,
+        chains: mergedChains,
+        leadTitles,
+        storylineBlock: editor.storylineBlock,
+      })),
       ...(editor.selection?.mainThemes ? { mainThemes: editor.selection.mainThemes } : {}),
       ...(thesis ? { dailyThesis: thesis } : {}),
     }).then((r) => {
