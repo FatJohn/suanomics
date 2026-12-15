@@ -46,6 +46,7 @@ describe('sourceStorylineState', () => {
     expect(JSON.parse(logs[0] ?? '')).toEqual({
       event: 'storyline_unsourced_numbers',
       date: '2026-12-11',
+      retry: false,
       removed: [{ storyline: 7, field: 'note', sentence: '12/11開盤再跌1,121點至37,758.85點，4萬點下方整理延長。', numbers: [1121, 37758.85] }],
       dropped: [],
     })

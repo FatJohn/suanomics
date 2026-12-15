@@ -79,7 +79,7 @@ export function sourceStorylineState(st: EditorStorylineState, openLines: readon
     }),
   }
   if (removed.length > 0)
-    console.warn(JSON.stringify({ event: 'storyline_unsourced_numbers', date, removed, dropped }))
+    console.warn(JSON.stringify({ event: 'storyline_unsourced_numbers', date, retry: false, removed, dropped }))
   return out
 }
 
