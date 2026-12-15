@@ -76,6 +76,20 @@ describe('checkSentence', () => {
     expect(checkSentence('外資台指期淨空增至 10.3 口。', p).unsourced).toEqual([10.3])
   })
 
+  it('負數以萬為單位寫也對得上', () => {
+    const p = buildSourcePool([{ text: '- 外資台指期淨部位：-103,182 口（2026-11-24）', source: null }])
+    expect(checkSentence('外資台指期淨部位 -10.3 萬口。', p).unsourced).toEqual([])
+  })
+
+  it('括號裡的股票代號不算數字', () => {
+    expect(checkedNumbers('台積電（2330）與聯發科(2454)、元大高股息（0056）受惠')).toEqual([])
+  })
+
+  it('「籌碼」不是碼，不套碼換算', () => {
+    const p = buildSourcePool([{ text: '外資賣超 125 億元', source: NEWS }])
+    expect(checkSentence('籌碼面外資賣超 125 億元，融資減少 31.25 億元。', p).unsourced).toEqual([31.25])
+  })
+
   it('同一句裡兩個有來源的數字相減，差值算有來源', () => {
     const r = checkSentence('美債 2 年期殖利率 4.61% 高於 Fed funds 3.88% 達 0.73 個百分點。', pool())
     expect(r.unsourced).toEqual([])

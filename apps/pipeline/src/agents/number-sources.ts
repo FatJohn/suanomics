@@ -36,13 +36,15 @@ const SLASH_DATE = /(?<![\d.,/])\d{1,2}\/\d{1,2}(?![\d.,/])/g
 const YEAR_MONTH = /(?<![\d.,])\d{4}-\d{2}(?![\d-])/g
 // 名稱裡的數字不是資料。
 const NAMED_NUMBER = /(?:標普|S&P|史坦普)\s*500/gi
+// 「台積電（2330）」的股票代號。
+const TICKER_IN_PARENS = /[（(]\d{4,6}[A-Z]?[）)]/g
 
 function blank(text: string, re: RegExp): string {
   return text.replace(re, m => ' '.repeat(m.length))
 }
 
 function masked(text: string): string {
-  return [SLASH_DATE, YEAR_MONTH, NAMED_NUMBER].reduce(blank, text)
+  return [SLASH_DATE, YEAR_MONTH, NAMED_NUMBER, TICKER_IN_PARENS].reduce(blank, text)
 }
 
 export function checkedNumbers(text: string): number[] {
@@ -110,7 +112,7 @@ function directSources(value: number, pool: SourcePool, inTenThousands: boolean)
 function derivedSources(value: number, sentence: string, known: ReadonlyMap<number, (NumberSource | null)[]>): (NumberSource | null)[] | null {
   const operands = [...known.keys()]
   for (const a of operands) {
-    if (/碼/.test(sentence) && sameNumber(value, a * 0.25))
+    if (/\d\s*碼/.test(sentence) && sameNumber(value, a * 0.25))
       return known.get(a) ?? []
     for (const b of operands) {
       if (a === b || b === 0)
@@ -142,7 +144,7 @@ export function checkSentence(sentence: string, pool: SourcePool): SentenceCheck
   const tenThousands = tenThousandsWritten(sentence)
   const known = new Map<number, (NumberSource | null)[]>()
   for (const n of numbers) {
-    const s = directSources(n, pool, tenThousands.has(n))
+    const s = directSources(n, pool, tenThousands.has(Math.abs(n)))
     if (s)
       known.set(n, s)
   }
