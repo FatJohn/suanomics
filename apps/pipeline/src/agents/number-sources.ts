@@ -41,9 +41,17 @@ function blank(text: string, re: RegExp): string {
   return text.replace(re, m => ' '.repeat(m.length))
 }
 
+function masked(text: string): string {
+  return [SLASH_DATE, YEAR_MONTH, NAMED_NUMBER].reduce(blank, text)
+}
+
 export function checkedNumbers(text: string): number[] {
-  const masked = [SLASH_DATE, YEAR_MONTH, NAMED_NUMBER].reduce(blank, text)
-  return extractCheckedNumbers(masked, '').map(n => n.value)
+  return extractCheckedNumbers(masked(text), '').map(n => n.value)
+}
+
+// 「10.3 萬口」是素材 103,182 口換成以萬為單位的寫法。
+function tenThousandsWritten(text: string): Set<number> {
+  return new Set([...masked(text).matchAll(/(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*萬/g)].map(m => Number((m[1] ?? '').replace(/,/g, ''))))
 }
 
 // 模型常把素材的數字四捨五入到整數或一兩位小數；正負號由「下跌」「賣超」等字表達，只比絕對值。
@@ -89,8 +97,8 @@ export function anchorValues(anchors: readonly SeriesAnchor[]): { value: number,
   })
 }
 
-function directSources(value: number, pool: SourcePool): (NumberSource | null)[] | null {
-  const hits = pool.entries.filter(e => sameNumber(value, e.value))
+function directSources(value: number, pool: SourcePool, inTenThousands: boolean): (NumberSource | null)[] | null {
+  const hits = pool.entries.filter(e => sameNumber(value, e.value) || (inTenThousands && sameNumber(value, e.value / 10_000)))
   if (hits.length === 0)
     return null
   const exact = hits.filter(e => e.exact)
@@ -131,9 +139,10 @@ export function dedupeSources(sources: readonly (NumberSource | null)[]): Number
 
 export function checkSentence(sentence: string, pool: SourcePool): SentenceCheck {
   const numbers = checkedNumbers(sentence)
+  const tenThousands = tenThousandsWritten(sentence)
   const known = new Map<number, (NumberSource | null)[]>()
   for (const n of numbers) {
-    const s = directSources(n, pool)
+    const s = directSources(n, pool, tenThousands.has(n))
     if (s)
       known.set(n, s)
   }

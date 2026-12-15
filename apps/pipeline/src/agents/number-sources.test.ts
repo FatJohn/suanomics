@@ -70,6 +70,12 @@ describe('checkSentence', () => {
     expect(checkSentence('10 月出口約 968 億美元、年增 59%。', pool()).unsourced).toEqual([])
   })
 
+  it('以萬為單位改寫的數字算有來源（2026-11-25「淨空增至 10.3 萬口」對 -103,182 口）', () => {
+    const p = buildSourcePool([{ text: '- 外資台指期淨部位：-103,182 口（2026-11-24）', source: null }])
+    expect(checkSentence('外資台指期淨空增至 10.3 萬口。', p).unsourced).toEqual([])
+    expect(checkSentence('外資台指期淨空增至 10.3 口。', p).unsourced).toEqual([10.3])
+  })
+
   it('同一句裡兩個有來源的數字相減，差值算有來源', () => {
     const r = checkSentence('美債 2 年期殖利率 4.61% 高於 Fed funds 3.88% 達 0.73 個百分點。', pool())
     expect(r.unsourced).toEqual([])
