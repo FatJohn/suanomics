@@ -1,6 +1,9 @@
+import { checkCompliance } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
+import { BACKGROUND_ONLY_LABEL, isBackgroundOnly, SERIES_SPECS } from '../ingest/market-data/series-config.js'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
+import { BACKGROUND_ONLY_SECTION } from './data-reading.js'
 import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
 import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
@@ -94,5 +97,48 @@ describe('利率路徑方向（#113 G3、#174、#240）', () => {
   it.each(PROMPTS)('%s 在有效聯邦資金利率早於最近一次利率決議時改用目標區間或決議後的政策利率', (_, prompt) => {
     expect(prompt).toContain('有效聯邦資金利率是月平均')
     expect(prompt).toContain('以目標區間或決議後的政策利率為準')
+  })
+})
+
+// #256：12/14 報告拿 12/8 的油價寫「能源成本沒有新增壓力」，同頁線索標題卻是油價重挫。editor 定當日論點，也帶這段。
+describe('只當背景的序列與只有標題的新聞（#256）', () => {
+  const ALL = [...PROMPTS, ['editor', EDITOR_SYSTEM_PROMPT]] as const
+
+  it.each(ALL)('%s 帶同一份規則', (_, prompt) => {
+    expect(prompt).toContain(BACKGROUND_ONLY_SECTION)
+  })
+
+  // 12/14 輸入用真 LLM 重現時，內文出現「WTI……只當背景，不據此判斷成本壓力」（#256）。
+  it('不把這條規則的說明寫給讀者看', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain('也不向讀者說明為什麼不拿它推論')
+    expect(BACKGROUND_ONLY_SECTION).toContain('和該段內容沒有直接關係時，整個不提')
+  })
+
+  it('規則認快照行上的標記，不另列序列名稱', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain(`標了「${BACKGROUND_ONLY_LABEL}」的行`)
+    for (const s of SERIES_SPECS.filter(isBackgroundOnly))
+      expect(BACKGROUND_ONLY_SECTION).not.toContain(s.displayName)
+  })
+
+  it('不拿來推論現況，且不看落後幾天', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain('不拿它推論今天或最近一個交易日的狀況')
+    expect(BACKGROUND_ONLY_SECTION).toContain('不論資料日距今幾天，一律適用')
+  })
+
+  // 快照裡的油價就是只當背景的行，不能同時要求優先拿它佐證。
+  it.each(ALL)('%s 不要求優先用快照的油價佐證', (_, prompt) => {
+    expect(prompt).not.toMatch(/(?:優先以|優先用)「市場數據參考」[^\n]*油價/)
+  })
+
+  it('其他段落要求引用快照數字佐證時也不適用', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain('其他段落要求解讀快照序列、或優先引用市場數據佐證時，這些行也不適用')
+  })
+
+  it('標題與數據方向相反時不寫矛盾的結論', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain('方向和市場數據相反時，不寫出與標題矛盾的結論')
+  })
+
+  it('通過 shared 的合規檢查', () => {
+    expect(checkCompliance(BACKGROUND_ONLY_SECTION)).toBeNull()
   })
 })

@@ -1,6 +1,7 @@
 import type { CascadeChain, EvidenceClaim } from '@suanomics/shared'
 import { formatClaimLedgerBlock } from '@suanomics/shared'
-import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { appendLeadTitlesSection } from '../agents/lead-titles-section.js'
+import { BACKGROUND_ONLY_SECTION, DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { MARKET_READING_SECTION } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 
@@ -13,6 +14,8 @@ const SECTION_RULE = `每點同時標出它依據的詳解段落：素材「# �
 輸出 JSON {points:[{text:"論據句",section:N 或 null}, ...]}。`
 
 const DATA_READING_RULES = `${DATA_DATE_SECTION}
+
+${BACKGROUND_ONLY_SECTION}
 
 ${RATE_PATH_SECTION}
 
@@ -45,6 +48,8 @@ export interface DebateMaterialArgs {
   headline: string
   summary: string
   marketSnapshot: string | null
+  // 只列在線索區、沒有送分析的新聞標題；缺或空則略過
+  leadTitles?: readonly string[]
   // 台股收盤時間框架（含前一交易日收盤缺資料的提示），與 narrative 看到的是同一份
   marketCloseFraming?: string | null
   cascadeChains: CascadeChain[]
@@ -79,6 +84,7 @@ export function buildDebateMaterial(args: DebateMaterialArgs): string {
     lines.push(`\n${args.marketCloseFraming}`)
   if (args.marketSnapshot)
     lines.push(`\n# 市場數據\n${args.marketSnapshot}`)
+  appendLeadTitlesSection(lines, args.leadTitles)
   lines.push('\n# 連動鏈（analyst）')
   for (const c of args.cascadeChains.slice(0, 20))
     lines.push(`- ${c.industry}｜${c.mechanism}｜${c.direction}`)

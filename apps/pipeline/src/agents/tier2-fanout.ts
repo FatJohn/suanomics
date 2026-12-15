@@ -31,6 +31,8 @@ export interface RunTier2FanoutParams {
   reportDate: string
   aliases?: AliasMap
   marketSnapshot?: string | null
+  // 只列在線索區、沒有送分析的新聞標題；缺或空則略過
+  leadTitles?: readonly string[]
   onCallRecord?: (r: LlmCallRecord) => void
 }
 
@@ -60,6 +62,7 @@ export async function runTier2Fanout(p: RunTier2FanoutParams): Promise<CascadeCh
       parentChain: { chainId: parent.chainId, industry: parent.industry, mechanism: parent.mechanism, nextTierEntities: parent.nextTierEntities },
       retrieved,
       ...(p.marketSnapshot !== undefined ? { marketSnapshot: p.marketSnapshot } : {}),
+      ...(p.leadTitles !== undefined ? { leadTitles: p.leadTitles } : {}),
       ...(p.onCallRecord !== undefined ? { onCallRecord: p.onCallRecord } : {}),
     })
     return output.cascadeChains

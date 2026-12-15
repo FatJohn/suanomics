@@ -8,6 +8,7 @@ import { ANALYST_TIER1_USER_TEXT } from '../prompts/analyst-tier1.user-content.j
 import { CLAIMS_PROMPT_SECTION, claimsEnabled, normalizeClaims, renderCitableSeriesSection } from './analyst-claims.js'
 import { normalizeForAnalystSchema } from './analyst-shared.js'
 import { callAgent } from './call-agent.js'
+import { appendLeadTitlesSection } from './lead-titles-section.js'
 import { appendMarketSnapshotSection } from './market-snapshot-section.js'
 import { relativeDayLabel } from './relative-time.js'
 import { AnalystTier1Response, AnalystTier1WithClaimsResponse } from './response-schemas.js'
@@ -40,6 +41,8 @@ export interface CallAnalystTier1Params {
   retrieved: RetrievedArticle[]
   priorChains?: CascadeChain[]
   marketSnapshot?: string | null
+  // 只列在線索區、沒有送分析的新聞標題；缺或空則略過
+  leadTitles?: readonly string[]
   // 市場收盤時間框架 block（台股結構化錨）；orchestrator 注入、缺則略過
   marketCloseFraming?: string | null
   // 可掛 series evidenceRef 的序列（seriesId + asOf）。
@@ -200,6 +203,7 @@ function formatUserContent(p: CallAnalystTier1Params, wantClaims: boolean): stri
     lines.push(p.marketCloseFraming)
   }
   appendMarketSnapshotSection(lines, p.marketSnapshot)
+  appendLeadTitlesSection(lines, p.leadTitles)
   if (wantClaims)
     renderCitableSeriesSection(lines, p.citableSeries ?? [])
   return lines.join('\n')

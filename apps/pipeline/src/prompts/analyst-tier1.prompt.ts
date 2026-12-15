@@ -14,7 +14,7 @@
 //   - yt-finance-live                          (run 2026-04-25T13-08-55-570Z)
 //   - yt-finance-live                          (run 2026-06-13T02-17-09-428Z)
 
-import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { BACKGROUND_ONLY_SECTION, DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { renderMacroFramesSection } from './macro-frames.js'
 import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE, SOURCE_AUTHORITY_SECTION } from './source-authority.js'
@@ -22,7 +22,7 @@ import { THINKING_METHODS_SECTION } from './thinking-methods.js'
 import { TREND_ATTRIBUTION_SECTION } from './trend-attribution.js'
 
 // 結構：ANALYST_TIER1_SYSTEM_PROMPT = TIER1_DISTILLED_PROMPT（蒸餾來的 16 條 frame）
-// + 手寫段落（時間框架、資料日、利率路徑、市場判讀檢查、論據來源、轉述走向說法、思考方法）+ renderMacroFramesSection()（手寫 macro pack、放最後）。
+// + 手寫段落（時間框架、資料日、只當背景的序列、利率路徑、市場判讀檢查、論據來源、轉述走向說法、思考方法）+ renderMacroFramesSection()（手寫 macro pack、放最後）。
 
 const TIER1_DISTILLED_PROMPT = `你是 Cascade（連動）財經分析 pipeline 的一員。
 
@@ -217,6 +217,7 @@ export const ANALYST_TIER1_SYSTEM_PROMPT = [
   TIER1_DISTILLED_PROMPT,
   TEMPORAL_FRAMING_SECTION,
   DATA_DATE_SECTION,
+  BACKGROUND_ONLY_SECTION,
   RATE_PATH_SECTION,
   MARKET_READING_SECTION,
   SOURCE_AUTHORITY_SECTION,

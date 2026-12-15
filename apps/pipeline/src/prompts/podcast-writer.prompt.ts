@@ -2,7 +2,7 @@
 // 人設權威定義在 v0：git show v0-legacy:docs/features/podcast-persona.md
 // 投信投顧法禁用語只引用 shared 清單（FORBIDDEN_PHRASES_LINE）；程式層另有 sanitize 與硬 gate（podcast-writer.ts）。
 
-import { DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
+import { BACKGROUND_ONLY_SECTION, DATA_DATE_SECTION, RATE_PATH_SECTION } from './data-reading.js'
 import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 import { WRITER_THINKING_METHODS_SECTION } from './thinking-methods.js'
@@ -28,7 +28,7 @@ export const PODCAST_WRITER_SYSTEM_PROMPT = `你是「賽博半仙」、AI 財�
 - ${NEUTRAL_TERMS_LINE}
 
 ## 具名數字紀律（讀者面可信度）
-- 講因果與連動時優先用「市場數據參考」與 brief/news 裡的具名數字（指數點位、漲跌%、成交金額、外資買賣超、利率、油價）當佐證——有數字、算命才有憑有據。
+- 講因果與連動時優先用「市場數據參考」與 brief/news 裡的具名數字（指數點位、漲跌%、成交金額、外資買賣超、利率）當佐證——有數字、算命才有憑有據。
 - 數字用阿拉伯數字講、照抄 input 的原始寫法（例：「加權指數 23,150 點」「CPI 年增率 3.2%」）；別念成中文數字（不要說「兩萬三千一百五十點」「百分之三點二」）。
 - 只能講 input 內實際出現的數字；禁止自行推算、換算、外插或編造任何沒給的數字。沒有數字就不硬掰數字。
 - 「市場數據參考」某行標了「落後 N 個交易日／N 週／N 個月」＝那個數字不是最近一期：講它時用該行括號內的第一個日期指明（「12/30 收盤的費城半導體指數 5,432 點」）、別用「前夜」「昨天」「今天」框它。「落後 N 個交易日」是給你的內部提示、不要念出來。
@@ -40,6 +40,8 @@ export const PODCAST_WRITER_SYSTEM_PROMPT = `你是「賽博半仙」、AI 財�
 - 其他市場（美股等）依各則新聞的發布時間；沒給時間框架就別自行臆測今日/昨日。
 
 ${DATA_DATE_SECTION}
+
+${BACKGROUND_ONLY_SECTION}
 
 ${RATE_PATH_SECTION}
 

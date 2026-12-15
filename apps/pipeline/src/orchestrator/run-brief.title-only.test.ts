@@ -89,6 +89,13 @@ describe('generateBrief 只有標題的新聞', () => {
       expect(brief.leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
       expect(Object.keys(brief.newsTitlesById ?? {})).toEqual(['1', '2'])
     })
+
+    // #256：線索標題與報告同頁，寫報告的 agent 看不到它就會寫出相反的結論。
+    it('把線索標題交給每個寫報告內容的 agent', async () => {
+      await generateBrief({ ...params(), editor: { ...params().editor, selection: { dailyThesis: '出口管制延伸到機器人供應鏈' } as never } })
+      for (const call of [callAnalystTier1, runTier2Fanout, callSynthesizer, callNarrativeWriter, runViewpointsDebate])
+        expect(vi.mocked(call).mock.calls[0]?.[0]).toMatchObject({ leadTitles: [ROBOT.title] })
+    })
   })
 
   it('檢索到文件時送 analyst 並標成只有標題，不列線索', async () => {

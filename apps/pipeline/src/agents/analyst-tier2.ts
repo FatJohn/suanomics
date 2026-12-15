@@ -4,6 +4,7 @@ import { ANALYST_TIER2_SYSTEM_PROMPT } from '../prompts/analyst-tier2.prompt.js'
 import { ANALYST_TIER2_USER_TEXT } from '../prompts/analyst-tier2.user-content.js'
 import { normalizeForAnalystSchema } from './analyst-shared.js'
 import { callAgent } from './call-agent.js'
+import { appendLeadTitlesSection } from './lead-titles-section.js'
 import { appendMarketSnapshotSection } from './market-snapshot-section.js'
 import { AnalystTier2Response } from './response-schemas.js'
 import { AnalystOutputSchema } from './types.js'
@@ -22,6 +23,8 @@ export interface CallAnalystTier2Params {
   }
   retrieved: RetrievedArticle[]
   marketSnapshot?: string | null
+  // 只列在線索區、沒有送分析的新聞標題；缺或空則略過
+  leadTitles?: readonly string[]
   onCallRecord?: (r: LlmCallRecord) => void
   maxFabricationRetries?: number
 }
@@ -117,5 +120,6 @@ function formatTier2UserContent(p: CallAnalystTier2Params): string {
     }
   }
   appendMarketSnapshotSection(lines, p.marketSnapshot)
+  appendLeadTitlesSection(lines, p.leadTitles)
   return lines.join('\n')
 }

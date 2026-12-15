@@ -22,6 +22,8 @@ export interface RunViewpointsDebateParams {
   headline: string
   summary: string
   marketSnapshot: string | null
+  // 只列在線索區、沒有送分析的新聞標題；缺或空則略過
+  leadTitles?: readonly string[]
   marketCloseFraming?: string | null
   cascadeChains: CascadeChain[]
   // analyst 已核對過的證據；缺席時辯論只剩 headline/summary/snapshot/chains，
@@ -71,6 +73,7 @@ export async function runViewpointsDebate(
       headline: p.headline,
       summary: p.summary,
       marketSnapshot: p.marketSnapshot,
+      ...(p.leadTitles ? { leadTitles: p.leadTitles } : {}),
       ...(p.marketCloseFraming ? { marketCloseFraming: p.marketCloseFraming } : {}),
       cascadeChains: p.cascadeChains,
       ...(p.claimLedger ? { claimLedger: p.claimLedger } : {}),

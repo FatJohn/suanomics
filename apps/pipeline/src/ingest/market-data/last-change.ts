@@ -14,7 +14,7 @@ export type LastChange
 
 const MS_PER_DAY = 86_400_000
 
-/** points 最新在前。`shown` 是快照印出來的值（snapshot 的 displayValueOf）：印出來一樣就不算調整。 */
+/** points 最新在前。`shown` 是快照印出來的值（series-format 的 displayValueOf）：印出來一樣就不算調整。 */
 export function findLastChange(points: Point[], shown: (value: number) => number): LastChange | null {
   const latest = points[0]
   if (!latest)

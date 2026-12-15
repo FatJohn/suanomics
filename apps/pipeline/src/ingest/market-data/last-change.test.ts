@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findLastChange, LAST_CHANGE_LOOKBACK } from './last-change.js'
 import { SERIES_SPECS } from './series-config.js'
-import { displayValueOf } from './snapshot.js'
+import { displayValueOf } from './series-format.js'
 
 function spec(id: string) {
   const s = SERIES_SPECS.find(x => x.seriesId === id)

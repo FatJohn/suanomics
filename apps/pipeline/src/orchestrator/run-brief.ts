@@ -115,6 +115,7 @@ async function analyzeNews(
   marketCloseFraming: string | null,
   progress: DailyProgress,
   retrieveCorpus: boolean,
+  leadTitles: string[],
 ): Promise<AnalystOutput[]> {
   const settled = await fanoutSettled(items, FANOUT.tier1, async ({ news, decomposed }, i) => {
     const tier1 = dropWrongRateSteps(await callAnalystTier1({
@@ -128,6 +129,7 @@ async function analyzeNews(
       decomposed,
       retrieved: retrieved[i] ?? [],
       marketSnapshot: market.snapshotBlock,
+      leadTitles,
       marketCloseFraming,
       citableSeries: market.citableSeries,
       seriesAnchors: market.seriesAnchors,
@@ -135,7 +137,7 @@ async function analyzeNews(
     const tier1Chains = stampTier1(tier1.cascadeChains)
     recordAnalyst(progress, { ...tier1, cascadeChains: tier1Chains, newsId: news.id })
     // tier2 的素材全靠 corpus 檢索，關掉 corpus 時整段不跑，否則對照組仍帶 corpus 產的鏈。
-    const tier2Chains = !retrieveCorpus ? [] : dropWrongRateSteps(await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id, ...(news.titleOnly === true ? { titleOnly: true } : {}) }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock }), market.snapshotBlock)
+    const tier2Chains = !retrieveCorpus ? [] : dropWrongRateSteps(await runTier2Fanout({ news: { title: news.title, text: news.text, id: news.id, ...(news.titleOnly === true ? { titleOnly: true } : {}) }, tier1Chains, reportDate: date, marketSnapshot: market.snapshotBlock, leadTitles }), market.snapshotBlock)
     const output = { ...tier1, cascadeChains: [...tier1Chains, ...tier2Chains] }
     recordAnalyst(progress, { ...output, newsId: news.id })
     return output
@@ -183,13 +185,15 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
 
   const survived = await stage('decompose', () => decomposeNews(news, progress))
   const { analyzable, retrieved, leads } = splitLeads(survived, await stage('retrieve', () => retrieveCorpusDocs(survived, date, p.retrieveCorpus !== false)))
-  const analystOutputs = await stage('analyst', () => analyzeNews(analyzable, retrieved, date, market, marketCloseFraming, progress, p.retrieveCorpus !== false))
+  const leadTitles = leads.map(l => l.title)
+  const analystOutputs = await stage('analyst', () => analyzeNews(analyzable, retrieved, date, market, marketCloseFraming, progress, p.retrieveCorpus !== false, leadTitles))
   progress.analystOutputs = analystOutputs
 
   const synth = dropWrongRateSteps(await stage('synthesize', () => callSynthesizer({
     analystOutputs,
     date,
     marketSnapshot: market.snapshotBlock,
+    leadTitles,
     marketCloseFraming,
     continuityHint: editor.continuityHint,
   })), market.snapshotBlock)
@@ -221,6 +225,7 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
       closureBlock: buildMarketClosureBlock(date),
       marketCloseFraming,
       marketSnapshot: market.snapshotBlock,
+      leadTitles,
       claimLedger: claimLedger.claims,
       ...(editor.selection?.mainThemes ? { mainThemes: editor.selection.mainThemes } : {}),
       ...(thesis ? { dailyThesis: thesis } : {}),
@@ -229,7 +234,7 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
       return r
     })
     const viewpointsCall = thesis
-      ? debateAfterNarrative(narrativeCall, { thesis, headline: assembled.headline, summary: assembled.summary, marketSnapshot: market.snapshotBlock, marketCloseFraming, cascadeChains: mergedChains, claimLedger: claimLedger.claims }).then((r) => {
+      ? debateAfterNarrative(narrativeCall, { thesis, headline: assembled.headline, summary: assembled.summary, marketSnapshot: market.snapshotBlock, leadTitles, marketCloseFraming, cascadeChains: mergedChains, claimLedger: claimLedger.claims }).then((r) => {
           finalized.viewpoints = r
           return r
         })

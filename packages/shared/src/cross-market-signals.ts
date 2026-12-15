@@ -84,6 +84,7 @@ export const CROSS_MARKET_SIGNAL_GROUPS: readonly SignalGroupSpec[] = Object.fre
       { seriesId: 'taiex-foreign-net', label: '外資買賣超', kind: 'flow', polarity: 1, describe: d => (d === 'up' ? '為買超' : '為賣超') },
       // 未平倉是存量：增減看與前一筆的差。只看正負會讓淨空一律被判成下降，回補空單也落到賣方（#172）
       { seriesId: 'foreign-taifex-net', label: '外資台指期淨部位', kind: 'flow', directionBasis: 'change', polarity: 1, describe: describeNetPositionChange },
+      // pipeline 不餵這條：它每週才發布，只當背景（series-config 的 isBackgroundOnly）
       // 美元兌台幣上升＝台幣走貶，與買超、淨部位增加落在軸線的不同極，故極性為 -1
       { seriesId: 'usd-twd', label: '美元兌台幣', kind: 'level', polarity: -1, describe: d => (d === 'up' ? '較前一筆上升（台幣走貶）' : '較前一筆下降（台幣走升）') },
     ],
