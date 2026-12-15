@@ -1,7 +1,7 @@
 import type { SeriesLatest } from './snapshot.js'
 import { autoAttachSeriesRefs, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
 import { describe, expect, it, vi } from 'vitest'
-import { SERIES_SPECS } from './series-config.js'
+import { isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { displayValueOf, formatSeriesValue } from './series-format.js'
 import { buildSnapshotBlock, resolveSeriesRenderState, selectCitableSeries, selectSeriesAnchors } from './snapshot.js'
 
@@ -976,7 +976,7 @@ describe('只當背景的序列附近兩週走勢（#256）', () => {
       const two = rowOf([{ spec: s, points: points.slice(0, 2) }])
       if (['wti-oil', 'usd-index', 'usd-twd'].includes(s.seriesId))
         expect(full, s.seriesId).toMatch(/只當背景，截至 2026-12-08 的近兩週走勢（由舊到新）：2026-12-04 .*、2026-12-07 .*、2026-12-08 /)
-      else if (s.prevBasis === undefined)
+      else if (s.prevBasis === undefined && s.seriesId !== 'taiex-close')
         expect(full, s.seriesId).toBe(two)
       if (!['wti-oil', 'usd-index', 'usd-twd'].includes(s.seriesId))
         expect(full, s.seriesId).not.toContain('只當背景')
@@ -1002,5 +1002,34 @@ describe('只當背景的序列附近兩週走勢（#256）', () => {
       const claim = { id: 'c1', claim: '美元兌台幣 32.15 元', kind: 'fact', evidenceRefs: [] } as never
       expect(autoAttachSeriesRefs([claim], anchors).claims[0]?.evidenceRefs, String(repeated)).toEqual([{ kind: 'series', seriesId: 'usd-twd', asOf: '2026-12-04' }])
     }
+  })
+})
+
+// #264：報告引用前幾天的台股行情時，快照要有來源可以對。
+describe('加權指數近兩週每日收盤與漲跌幅（#264）', () => {
+  const reportDate = '2026-12-15'
+  const now = new Date('2026-12-14T21:00:00Z')
+  const taiex = (points: { date: string, value: number }[]): SeriesLatest[] => [{ spec: spec('taiex-close'), points }]
+  const rowOf = (latest: SeriesLatest[]): string =>
+    (buildSnapshotBlock(latest, now, reportDate) ?? '').split('\n').find(l => l.startsWith('- ')) ?? ''
+  const points = [
+    { date: '2026-12-14', value: 37028.31 },
+    { date: '2026-12-11', value: 36814.02 },
+    { date: '2026-12-10', value: 38880.11 },
+    { date: '2026-11-30', value: 40000 },
+    { date: '2026-11-27', value: 41000 },
+  ]
+
+  it('窗內每個交易日印收盤與漲跌幅，第一天的漲跌幅用窗外前一日算；不標只當背景', () => {
+    expect(rowOf(taiex(points))).toBe('- 加權指數：37,028 點（2026-12-14、前值 36,814 點、+214 點 / +0.58%）；截至 2026-12-14 的近兩週收盤與漲跌幅（由舊到新）：2026-11-30 40,000 點（-2.44%）、2026-12-10 38,880 點（-2.8%）、2026-12-11 36,814 點（-5.31%）、2026-12-14 37,028 點（+0.58%）')
+  })
+
+  it('沒有窗外前一日時，第一天不印漲跌幅', () => {
+    expect(rowOf(taiex(points.slice(0, 3)))).toContain('：2026-12-10 38,880 點、2026-12-11 36,814 點（-5.31%）')
+  })
+
+  it('印出的每日收盤都進 anchors，加權指數仍算跨市場訊號、不被當背景', () => {
+    expect(selectSeriesAnchors(taiex(points), now, reportDate).map(a => a.asOf)).toEqual(['2026-12-14', '2026-12-11', '2026-12-10', '2026-11-30'])
+    expect(isBackgroundOnly(spec('taiex-close'))).toBe(false)
   })
 })

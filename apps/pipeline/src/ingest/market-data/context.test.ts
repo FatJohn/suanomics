@@ -94,7 +94,7 @@ describe('loadMarketContext', () => {
   })
 
   // #209：前值基準是上次調整的序列要往回撈夠多點才找得到調整；其他序列照舊只撈 2 點。
-  it('前值基準是上次調整的序列與只當背景的序列多撈歷史，其他序列撈 2 點', async () => {
+  it('前值基準是上次調整的序列、只當背景的序列與加權指數多撈歷史，其他序列撈 2 點', async () => {
     const calls: Array<{ seriesId: string, limit: number }> = []
     await loadMarketContext({
       getLatest: async (seriesId: string, limit: number) => {
@@ -113,7 +113,7 @@ describe('loadMarketContext', () => {
     expect([...lastChange].sort()).toEqual(['us-fed-target-lower', 'us-fed-target-upper'])
     const background = new Set(SERIES_SPECS.filter(isBackgroundOnly).map(s => s.seriesId))
     for (const c of calls)
-      expect(c.limit, c.seriesId).toBe(lastChange.has(c.seriesId) ? LAST_CHANGE_LOOKBACK : background.has(c.seriesId) ? BACKGROUND_TREND_DAYS + 1 : 2)
+      expect(c.limit, c.seriesId).toBe(lastChange.has(c.seriesId) ? LAST_CHANGE_LOOKBACK : c.seriesId === 'taiex-close' ? BACKGROUND_TREND_DAYS + 2 : background.has(c.seriesId) ? BACKGROUND_TREND_DAYS + 1 : 2)
   })
 
   // seriesAsOf 覆寫。三種 key 狀態各自要對得上 loadSnapshot 的分支——
