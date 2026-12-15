@@ -62,6 +62,11 @@ export function buildSourcePool(materials: readonly SourceMaterial[], exact: rea
   }
 }
 
+/** 在既有素材上再加一批（故事線沿用的舊進展）。 */
+export function extendPool(pool: SourcePool, materials: readonly SourceMaterial[]): SourcePool {
+  return { entries: [...pool.entries, ...buildSourcePool(materials).entries] }
+}
+
 /**
  * 快照逐行對回序列：「- 加權指數：…」那一行的數字出處是加權指數。序列點的值記自己的資料日，
  * 同一行的漲跌與幅度記該序列最新的資料日。對不回序列的行（跨市場訊號）照樣算素材，但不記出處。

@@ -134,6 +134,24 @@ describe('entriesFromEditorResult', () => {
     })
   })
 
+  // #264：出處檢查上線前寫的 thesis 與 note 沒核對過，帶數字的句子不餵給下游；核對過的照印。
+  it('沒核對過的舊 thesis 與先前進展拿掉帶數字的句子，核對過的照留', () => {
+    const legacy: Storyline = {
+      ...energyLine,
+      thesis: '台股自49,968點高點急跌。修復取決於外資賣壓。',
+      updates: [{ briefDate: '2026-06-23', valence: 'support', note: '週跌10.13%。' }],
+    }
+    const [e] = entriesFromEditorResult([{ storylineId: 2, valence: 'extend', note: '賣壓暫緩' }], [], [legacy], '2026-06-24')
+    expect(e).toMatchObject({ thesis: '修復取決於外資賣壓。', priorNote: null, priorDate: '2026-06-23' })
+    const verified: Storyline = {
+      ...legacy,
+      thesisSources: [],
+      updates: [{ briefDate: '2026-06-23', valence: 'support', note: '週跌10.13%。', sources: [] }],
+    }
+    const [v] = entriesFromEditorResult([{ storylineId: 2, valence: 'extend', note: '賣壓暫緩' }], [], [verified], '2026-06-24')
+    expect(v).toMatchObject({ thesis: legacy.thesis, priorNote: '週跌10.13%。' })
+  })
+
   it('新線首日：無 prior、arcDays = 1', () => {
     const [e] = entriesFromEditorResult(
       [{ storylineId: 5, valence: 'extend', note: '正式公告' }],

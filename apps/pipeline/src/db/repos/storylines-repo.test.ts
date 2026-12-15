@@ -184,6 +184,19 @@ describe('storylines-repo db', () => {
       expect(s?.lastTouchedBriefDate).toBe('2026-06-12')
     })
 
+    // #264：出處跟著進展與新線一起寫進去，讀回來時沒有出處欄位的舊資料照樣 parse 得過。
+    it('進展與新線的出處寫進去讀得回來；舊資料沒有出處欄位時讀成未核對', async () => {
+      const src = { kind: 'series' as const, seriesId: 'taiex-close', asOf: '2026-06-11' }
+      const id = await insertStoryline({ title: 'test-numsrc', thesis: 't', entities: [] })
+      await applyForTest({ briefDate: '2026-06-12', touches: [{ storylineId: id, valence: 'extend', note: '加權收 38,880 點', sources: [src] }], resolves: [], newStorylines: [{ title: 'test-numsrc-new', thesis: '外資賣超 83 億元', entities: [], thesisSources: [src] }], openCap: NO_CAP })
+      const open = await getOpenStorylines()
+      expect(open.find(x => x.id === id)?.updates).toEqual([{ briefDate: '2026-06-12', valence: 'extend', note: '加權收 38,880 點', sources: [src] }])
+      expect(open.find(x => x.id === id)?.thesisSources).toBeNull()
+      expect(open.find(x => x.title === 'test-numsrc-new')?.thesisSources).toEqual([src])
+      await appendUpdateForTest(id, { briefDate: '2026-06-13', valence: 'extend', note: '舊資料' })
+      expect((await getOpenStorylines()).find(x => x.id === id)?.updates.at(-1)).toEqual({ briefDate: '2026-06-13', valence: 'extend', note: '舊資料' })
+    })
+
     it('resolve on a never-touched line goes terminal (no longer open) + records the update', async () => {
       const id = await insertStoryline({ title: 'test-conf', thesis: 't', entities: [] })
       const r = await applyForTest({ briefDate: '2026-06-12', touches: [], resolves: [{ storylineId: id, disposition: 'confirmed', note: '論點兌現' }], newStorylines: [] })

@@ -55,7 +55,7 @@ describe('selectNewsViaEditor', () => {
     const titleOnly = { id: 2, category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [], title: '繼稀土後中國再祭出口管制！這次輪到出貨占全球97%的人形機器人產業', url: 'https://news.example.com/2', contentText: null }
     vi.mocked(callEditor).mockResolvedValue({
       selection: { mainThemes: ['出口管制'], dailyThesis: '出口管制從稀土延伸到機器人供應鏈，是今日主軸', selectedNewsIds: [2, 1] },
-      storyline: { storylineTouches: [], resolveStorylines: [] },
+      storyline: { storylineTouches: [], resolveStorylines: [], newStorylines: [] },
       schemaDroppedEntries: 0,
     } as never)
     const out = await selectNewsViaEditor({ ...params, selected: [...selected, titleOnly] })
@@ -79,12 +79,29 @@ describe('selectNewsViaEditor', () => {
     expect(out.storyline?.newStorylines[0]?.thesis).toBe('Fed 升息壓抑估值')
   })
 
+  // #264：寫回資料庫的故事線與餵給 narrative 的 block 用同一份過濾結果。
+  it('故事線 note 沒來源的句子不寫回、也不進 block；留下的記出處', async () => {
+    vi.mocked(getOpenStorylines).mockResolvedValue([{ id: 7, title: '台股急跌', thesis: '外資賣壓決定修復。', status: 'open', entities: [], updates: [], thesisSources: [], lastTouchedBriefDate: null }])
+    vi.mocked(callEditor).mockResolvedValue({
+      selection: { mainThemes: ['台股'], dailyThesis: '台股急跌後的修復路徑取決於外資', selectedNewsIds: [1, 2] },
+      storyline: { storylineTouches: [{ storylineId: 7, valence: 'support', note: '外資賣超502億元。單週跌幅10.13%。' }], resolveStorylines: [], newStorylines: [] },
+      schemaDroppedEntries: 0,
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const second = { id: 2, title: '外資賣超', url: 'https://n.example/2', contentText: '外資昨賣超 502 億元', category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [] }
+    const out = await selectNewsViaEditor({ ...params, selected: [...selected, second] })
+    expect(out.storyline?.storylineTouches).toEqual([{ storylineId: 7, valence: 'support', note: '外資賣超502億元。', sources: [{ kind: 'news', url: 'https://n.example/2', title: '外資賣超' }] }])
+    expect(out.storylineBlock).toContain('外資賣超502億元。')
+    expect(out.storylineBlock).not.toContain('10.13')
+    expect(out.continuityHint).not.toContain('10.13')
+  })
+
   it('editor 選太多只有標題的新聞時，超出上限的換成有內文的候選，總則數不變', async () => {
     const make = (id: number, contentText: string | null) => ({ id, category: 'macro' as const, publishedAt: null, fetchedAt: new Date(), sourceSlug: 's', topicTags: [], title: `標題 ${id}`, url: `u${id}`, contentText })
     const pool = [1, 2, 3, 4, 5].map(id => make(id, null)).concat([6, 7, 8].map(id => make(id, `標題 ${id}。內文交代事件經過。`)))
     vi.mocked(callEditor).mockResolvedValue({
       selection: { mainThemes: ['m'], dailyThesis: '今日主軸是只有標題新聞的名額', selectedNewsIds: [1, 2, 3, 4, 5, 6] },
-      storyline: { storylineTouches: [], resolveStorylines: [] },
+      storyline: { storylineTouches: [], resolveStorylines: [], newStorylines: [] },
       schemaDroppedEntries: 0,
     } as never)
     const out = await selectNewsViaEditor({ ...params, selected: pool })

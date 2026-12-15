@@ -1,5 +1,6 @@
 import type { LlmCallRecord } from '../agents/call-agent.js'
-import type { EditorStorylineState, SanitizedSelection } from '../agents/editor-output.js'
+import type { SanitizedSelection } from '../agents/editor-output.js'
+import type { SourcedStorylineState } from '../agents/storyline-sources.js'
 import type { CandidateBasis, RelevanceCandidate } from '../db/repos/news-repo.js'
 import type { MarketContext } from '../ingest/market-data/context.js'
 import { CostGateError } from '../agents/cost-gate.js'
@@ -8,7 +9,9 @@ import { callEditor } from '../agents/editor.js'
 import { buildMarketCloseFraming } from '../agents/market-close-framing.js'
 import { buildMarketClosureBlock } from '../agents/market-closure.js'
 import { dropWrongRateSteps } from '../agents/rate-steps.js'
+import { marketSourcePool, newsMaterial } from '../agents/source-materials.js'
 import { buildStorylineBlock, continuityHintFromEntries, entriesFromEditorResult } from '../agents/storyline-block.js'
+import { sourceStorylineState } from '../agents/storyline-sources.js'
 import { getRecentBriefSummaries, selectNewsForBrief } from '../db/repos/news-repo.js'
 import { getOpenStorylines } from '../db/repos/storylines-repo.js'
 import { MARKET_CLOSE_FRAMING_USER_TEXT } from '../prompts/market-close-framing.user-content.js'
@@ -20,7 +23,7 @@ export interface EditorStageResult {
   news: BriefNews[]
   // 兩個 contract 分開帶：selection 決定選稿與 thesis、storyline 決定敘事線寫回。
   selection: SanitizedSelection | null
-  storyline: EditorStorylineState | null
+  storyline: SourcedStorylineState | null
   storylineBlock: string | null
   continuityHint: string | null
 }
@@ -43,7 +46,7 @@ interface SelectNewsParams {
 // editor 是加值層：失敗（LLM、sanitize 後選稿不足）都回退 recency，確保 brief 產得出來。
 // 兩層獨立降級：選稿退回 recency 時，editor 對敘事線的判斷仍要寫回 DB。
 export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorStageResult> {
-  let storyline: EditorStorylineState | null = null
+  let storyline: SourcedStorylineState | null = null
   try {
     // 空候選打 editor 只是白花一次呼叫，而且模型會在沒素材時硬編。
     if (p.selected.length === 0)
@@ -53,6 +56,8 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
       getRecentBriefSummaries(RECENT_BRIEF_COUNT, p.date),
     ])
     console.warn(JSON.stringify({ event: 'editor_input', date: p.date, candidates: p.selected.length, storylineIds: openLines.map(l => l.id), recentBriefDates: recentBriefs.map(b => b.briefDate) }))
+    const closureBlock = buildMarketClosureBlock(p.date)
+    const marketCloseFraming = buildMarketCloseFraming(p.market.taiexCloseDate, p.date, MARKET_CLOSE_FRAMING_USER_TEXT.editorOtherMarketsNote) || null
     const parsed = dropWrongRateSteps(await callEditor({
       candidates: p.selected.map(c => ({ id: c.id, title: c.title, excerpt: (c.contentText ?? '').slice(0, EXCERPT_CHARS), category: c.category, ...(isTitleOnlyNews(c) ? { titleOnly: true } : {}) })),
       storylines: openLines,
@@ -60,14 +65,16 @@ export async function selectNewsViaEditor(p: SelectNewsParams): Promise<EditorSt
       marketSnapshot: p.market.snapshotBlock,
       calendarBlock: p.market.calendarBlock,
       officialBlock: p.market.officialBlock,
-      closureBlock: buildMarketClosureBlock(p.date),
-      marketCloseFraming: buildMarketCloseFraming(p.market.taiexCloseDate, p.date, MARKET_CLOSE_FRAMING_USER_TEXT.editorOtherMarketsNote) || null,
+      closureBlock,
+      marketCloseFraming,
       ...(p.onCallRecord !== undefined ? { onCallRecord: p.onCallRecord } : {}),
     }), p.market.snapshotBlock)
     if (parsed.schemaDroppedEntries > 0)
       console.warn(`[editor] storyline 層丟棄 ${parsed.schemaDroppedEntries} 筆不合 schema 的項目`)
     const sel = parsed.selection ? sanitizeSelection(parsed.selection, p.selected.map(c => c.id)) : null
-    storyline = sanitizeStoryline(parsed.storyline, openLines.map(l => l.id))
+    // 寫回資料庫與下面組 block 用同一份過濾結果（#264）；editor 看到的近三日報告是模型寫的，不算出處。
+    const sources = marketSourcePool(p.market, [closureBlock, marketCloseFraming], p.selected.map(c => newsMaterial({ url: c.url, title: c.title, text: c.contentText })))
+    storyline = sourceStorylineState(sanitizeStoryline(parsed.storyline, openLines.map(l => l.id)), openLines, sources, p.date)
     if (sel?.ok) {
       const entries = entriesFromEditorResult(storyline.storylineTouches, storyline.resolveStorylines, openLines, p.date)
       // 要照 editor 的順序：主軸新聞排前，下游鋪排依賴這個順序。
