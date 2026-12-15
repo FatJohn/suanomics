@@ -1,7 +1,7 @@
 import type { SeriesAnchor, SeriesFreshness } from '@suanomics/shared'
 import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { SeriesSection, SeriesSpec } from './series-config.js'
-import { buildCrossMarketSignals, classifyFreshness, closeEnough, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
+import { buildCrossMarketSignals, classifyFreshness, closeEnough, formatLagLabel, HOLIDAY_COVERAGE_START, previousTradingDay } from '@suanomics/shared'
 import { findLastChange } from './last-change.js'
 import { BACKGROUND_ONLY_LABEL, BACKGROUND_TREND_DAYS, isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { displayValueOf, formatDelta, formatSeriesValue, trimTrailingZeros } from './series-format.js'
@@ -175,7 +175,8 @@ function trendPoints(item: SeriesLatest, latest: { date: string, value: number }
 
 function dailyChange(item: SeriesLatest, p: { date: string, value: number }): string {
   const prev = item.points[item.points.indexOf(p) + 1]
-  if (!prev || prev.value === 0)
+  // 資料缺一天時前一筆跨了兩個交易日，算出來的不是單日漲跌幅。
+  if (!prev || prev.value === 0 || prev.date !== previousTradingDay(p.date, 'tw'))
     return ''
   const pct = (p.value / prev.value - 1) * 100
   return `（${pct >= 0 ? '+' : '-'}${trimTrailingZeros(Math.abs(pct).toFixed(2))}%）`
