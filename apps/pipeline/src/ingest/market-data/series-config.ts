@@ -8,8 +8,8 @@ export type SeriesKind = 'level' | 'flow'
 
 export interface SeriesSpec {
   seriesId: string
-  source: 'fred' | 'twse' | 'derived' | 'taifex' | 'nasdaq' | 'tpex'
-  sourceCode: string // FRED series id / TWSE dataset path / TAIFEX commodityId / Nasdaq symbol / TPEx OpenAPI path / derived: ''
+  source: 'fred' | 'twse' | 'derived' | 'taifex' | 'tpex'
+  sourceCode: string // FRED series id / TWSE dataset path / TAIFEX commodityId / TPEx OpenAPI path / derived: ''
   displayName: string
   unit: '%' | '美元' | '元' | '點' | '億元' | '千人' | '口' | '億股' | '張'
   frequency: 'daily' | 'monthly'
@@ -108,11 +108,6 @@ export const SERIES_SPECS: SeriesSpec[] = [
   { seriesId: 'us-yield-spread-10y2y', source: 'derived', sourceCode: '', displayName: '10Y-2Y 利差', unit: '%', frequency: 'daily', transform: 'spread', section: 'rates-markets', kind: 'level', freshness: US_TRADING_T2, spreadOf: ['us-10y-yield', 'us-2y-yield'] },
   { seriesId: 'usd-index', source: 'fred', sourceCode: 'DTWEXBGS', displayName: '美元指數（broad）', unit: '點', frequency: 'daily', transform: 'level', section: 'rates-markets', kind: 'level', freshness: FRED_H10_WEEKLY },
   { seriesId: 'wti-oil', source: 'fred', sourceCode: 'DCOILWTICO', displayName: 'WTI 原油', unit: '美元', frequency: 'daily', transform: 'level', section: 'rates-markets', kind: 'level', freshness: FRED_SPOT_WEEKLY },
-  // 美股指數走 api.nasdaq.com 第一方端點、不走 FRED：FRED 的 Nasdaq 家族發布時戳為台北
-  // 11:50 前後，比 pipeline 起跑（06:08–06:17）晚，接了只拿得到 T-1；而 SP500／DJIA 雖較早，
-  // 但 S&P DJI 的 FRED series notes 明文禁止未經書面同意重製，故不採用。
-  { seriesId: 'us-sox', source: 'nasdaq', sourceCode: 'SOX', displayName: '費城半導體指數', unit: '點', frequency: 'daily', transform: 'level', section: 'us-equity', kind: 'level', freshness: US_TRADING_T1 },
-  { seriesId: 'us-nasdaq-comp', source: 'nasdaq', sourceCode: 'COMP', displayName: '納斯達克綜合指數', unit: '點', frequency: 'daily', transform: 'level', section: 'us-equity', kind: 'level', freshness: US_TRADING_T1 },
   { seriesId: 'usd-twd', source: 'fred', sourceCode: 'DEXTAUS', displayName: '美元兌台幣', unit: '元', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: FRED_H10_WEEKLY },
   { seriesId: 'taiex-close', source: 'twse', sourceCode: '/v1/exchangeReport/FMTQIK', displayName: '加權指數', unit: '點', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1, dailyTrend: true },
   // TPEx OpenAPI tpex_index 當日 23:30 前後更新（2026-11-27 實測 Last-Modified 15:30 UTC），05:00 起跑時已有前一交易日。

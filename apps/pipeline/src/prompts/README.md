@@ -62,6 +62,6 @@ analyst tier1／tier2、synthesizer、narrative-writer 共用，換場景時也�
 - `packages/shared/src/compliance.ts` 的 `FORBIDDEN_PHRASES`（投信投顧法禁用語，例如「建議買」
   「建議賣」）是中文字串，硬式攔截在合規檢查裡。
 - `apps/pipeline/src/ingest/market-data/` 有台灣專屬資料源（`twse-client.ts`、`taifex-client.ts`），
-  與美股/總經資料源（`fred-client.ts`、`nasdaq-client.ts`）並存。
+  與美股/總經資料源（`fred-client.ts`）並存。
 - `apps/pipeline/data/entity-aliases.yml`、`apps/pipeline/data/topic-aliases.yml` 是中英文
   entity／topic 別名對照表，內容綁定台灣與美國總經場景的具體名稱（如台積電／TSMC、Fed／聯準會）。

@@ -3,7 +3,6 @@ import type { RawPoint, YoySkip } from './transform.js'
 import { getLatestPoints, upsertMarketDataGaps, upsertMarketDataPoints } from '../../db/repos/market-data-repo.js'
 import { fetchFredObservations } from './fred-client.js'
 import { LAST_CHANGE_LOOKBACK } from './last-change.js'
-import { fetchNasdaqSeries } from './nasdaq-client.js'
 import { SERIES_SPECS } from './series-config.js'
 import { fetchTaifexSeries } from './taifex-client.js'
 import { fetchTpexSeries } from './tpex-client.js'
@@ -15,7 +14,6 @@ export interface RefreshDeps {
   fetchFred?: typeof fetchFredObservations
   fetchTwseSeries?: (spec: SeriesSpec) => Promise<RawPoint[]>
   fetchTaifexSeries?: (spec: SeriesSpec) => Promise<RawPoint[]>
-  fetchNasdaqSeries?: (spec: SeriesSpec) => Promise<RawPoint[]>
   fetchTpexSeries?: (spec: SeriesSpec) => Promise<RawPoint[]>
   upsert?: typeof upsertMarketDataPoints
   upsertGaps?: typeof upsertMarketDataGaps
@@ -39,7 +37,6 @@ export async function refreshMarketData(deps: RefreshDeps): Promise<RefreshResul
   const fetchFred = deps.fetchFred ?? fetchFredObservations
   const fetchTwse = deps.fetchTwseSeries ?? createTwseSeriesFetcher()
   const fetchTaifex = deps.fetchTaifexSeries ?? fetchTaifexSeries
-  const fetchNasdaq = deps.fetchNasdaqSeries ?? fetchNasdaqSeries
   const fetchTpex = deps.fetchTpexSeries ?? fetchTpexSeries
   const upsert = deps.upsert ?? upsertMarketDataPoints
   const upsertGaps = deps.upsertGaps ?? upsertMarketDataGaps
@@ -54,7 +51,7 @@ export async function refreshMarketData(deps: RefreshDeps): Promise<RefreshResul
   // (1) 非 derived 序列逐條（序列少、不需並發）。
   for (const spec of direct) {
     try {
-      const raw = await fetchOneRaw(spec, { fredApiKey: deps.fredApiKey, fetchFred, fetchTwse, fetchTaifex, fetchNasdaq, fetchTpex })
+      const raw = await fetchOneRaw(spec, { fredApiKey: deps.fredApiKey, fetchFred, fetchTwse, fetchTaifex, fetchTpex })
       const { points, skipped } = spec.transform === 'yoy'
         ? transformYoy(raw)
         : { points: applyTransform(spec.transform as DirectTransform, raw), skipped: [] }
@@ -104,7 +101,6 @@ interface FetchCtx {
   fetchFred: typeof fetchFredObservations
   fetchTwse: (spec: SeriesSpec) => Promise<RawPoint[]>
   fetchTaifex: (spec: SeriesSpec) => Promise<RawPoint[]>
-  fetchNasdaq: (spec: SeriesSpec) => Promise<RawPoint[]>
   fetchTpex: (spec: SeriesSpec) => Promise<RawPoint[]>
 }
 
@@ -132,7 +128,6 @@ const SOURCE_ADAPTERS: Record<FetchableSource, (spec: SeriesSpec, ctx: FetchCtx)
   },
   twse: (spec, ctx) => ctx.fetchTwse(spec),
   taifex: (spec, ctx) => ctx.fetchTaifex(spec),
-  nasdaq: (spec, ctx) => ctx.fetchNasdaq(spec),
   tpex: (spec, ctx) => ctx.fetchTpex(spec),
 }
 

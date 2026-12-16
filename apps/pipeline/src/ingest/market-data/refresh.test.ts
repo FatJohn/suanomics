@@ -23,7 +23,6 @@ describe('refreshMarketData', () => {
       }),
       fetchTwseSeries: vi.fn(async () => [{ date: '2026-06-11', value: 23150 }]),
       fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => []),
       upsert: vi.fn(async (pts: unknown[]) => pts.length),
       getLatest: vi.fn(async () => [{ date: '2026-06-11', value: 1 }]),
@@ -44,7 +43,6 @@ describe('refreshMarketData', () => {
       fetchFred,
       fetchTwseSeries: vi.fn(async () => []),
       fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => []),
       upsert: vi.fn(async () => 0),
       getLatest: vi.fn(async () => []),
@@ -63,7 +61,6 @@ describe('refreshMarketData', () => {
       fetchFred,
       fetchTwseSeries: vi.fn(async () => []),
       fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => []),
       upsert: vi.fn(async () => 0),
       getLatest: vi.fn(async () => []),
@@ -87,7 +84,6 @@ describe('refreshMarketData', () => {
       fetchFred: vi.fn(async () => [{ date: '2026-06-11', value: 1 }]),
       fetchTwseSeries: vi.fn(async () => []),
       fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => []),
       upsert,
       getLatest,
@@ -110,7 +106,6 @@ describe('refreshMarketData', () => {
       fetchFred: vi.fn(async () => [{ date: '2026-07-07', value: 1 }]),
       fetchTwseSeries: vi.fn(async () => [{ date: '2026-07-07', value: 23150 }]),
       fetchTaifexSeries,
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => []),
       upsert: vi.fn(async (pts: unknown[]) => pts.length),
       getLatest: vi.fn(async () => [{ date: '2026-07-07', value: 1 }]),
@@ -134,7 +129,6 @@ describe('refreshMarketData', () => {
       fetchFred: vi.fn(async () => point),
       fetchTwseSeries: vi.fn(async () => point),
       fetchTaifexSeries: spec => fetchTaifexSeries(spec, new Date('2026-12-13T21:05:00Z')),
-      fetchNasdaqSeries: vi.fn(async () => point),
       fetchTpexSeries: vi.fn(async () => point),
       upsert,
       upsertGaps: vi.fn(async () => 0),
@@ -147,7 +141,7 @@ describe('refreshMarketData', () => {
     expect(logged).toContain('text/html;charset=UTF-8')
     expect(logged).toContain('DateTime error')
     const upserted = upsert.mock.calls.flatMap(([pts]) => (pts as { seriesId: string }[]).map(p => p.seriesId))
-    expect(upserted).toEqual(expect.arrayContaining(['us-10y-yield', 'taiex-close', 'us-sox', 'tpex-close']))
+    expect(upserted).toEqual(expect.arrayContaining(['us-10y-yield', 'taiex-close', 'tpex-close']))
     expect(upserted).not.toContain('foreign-taifex-net')
   })
 
@@ -159,7 +153,6 @@ describe('refreshMarketData', () => {
       fetchFred: vi.fn(async () => [{ date: '2026-07-07', value: 1 }]),
       fetchTwseSeries: vi.fn(async () => [{ date: '2026-07-07', value: 23150 }]),
       fetchTaifexSeries,
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => []),
       upsert,
       getLatest: vi.fn(async () => []),
@@ -181,7 +174,6 @@ describe('refreshMarketData', () => {
       fetchFred: vi.fn(async () => []),
       fetchTwseSeries: vi.fn(async () => []),
       fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries,
       upsert,
       getLatest: vi.fn(async () => []),
@@ -196,7 +188,6 @@ describe('refreshMarketData', () => {
       fetchFred: vi.fn(async () => []),
       fetchTwseSeries: vi.fn(async () => []),
       fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => {
         throw new Error('tpex boom')
       }),
@@ -205,35 +196,6 @@ describe('refreshMarketData', () => {
     })
     expect(failing.failures).toContain('tpex-close')
     expect(failing.failures).not.toContain('taiex-close')
-  })
-
-  it('upserts fetched nasdaq points for us-sox and isolates its failures', async () => {
-    const upsert = vi.fn(async (pts: unknown[]) => pts.length)
-    // 兩條 nasdaq 序列共用同一個 fetcher：SOX 成功、COMP 失敗，驗互不牽連。
-    const fetchNasdaqSeries = vi.fn(async (spec: { sourceCode: string }) => {
-      if (spec.sourceCode === 'COMP')
-        throw new Error('nasdaq boom')
-      return [{ date: '2026-07-30', value: 11302.99 }]
-    })
-    const r = await refreshMarketData({
-      fredApiKey: 'k',
-      fetchFred: vi.fn(async () => [{ date: '2026-07-30', value: 1 }]),
-      fetchTwseSeries: vi.fn(async () => [{ date: '2026-07-30', value: 23150 }]),
-      fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries,
-      fetchTpexSeries: vi.fn(async () => []),
-      upsert,
-      getLatest: vi.fn(async () => []),
-    })
-    expect(fetchNasdaqSeries).toHaveBeenCalled()
-    expect(r.failures).toContain('us-nasdaq-comp')
-    expect(r.failures).not.toContain('us-sox')
-    const soxCall = upsert.mock.calls.find(call =>
-      Array.isArray(call[0])
-      && (call[0] as { seriesId?: string }[]).some(p => p.seriesId === 'us-sox'))
-    expect(soxCall?.[0]).toEqual([
-      { seriesId: 'us-sox', date: '2026-07-30', value: 11302.99 },
-    ])
   })
 
   describe('yoy 缺基期', () => {
@@ -247,7 +209,6 @@ describe('refreshMarketData', () => {
       fetchFred: vi.fn(async ({ fredId }: { fredId: string }) => fredId === 'CPIAUCSL' ? cpiRaw : []),
       fetchTwseSeries: vi.fn(async () => []),
       fetchTaifexSeries: vi.fn(async () => []),
-      fetchNasdaqSeries: vi.fn(async () => []),
       fetchTpexSeries: vi.fn(async () => []),
       upsert: vi.fn(async (pts: unknown[]) => pts.length),
       getLatest: vi.fn(async () => []),

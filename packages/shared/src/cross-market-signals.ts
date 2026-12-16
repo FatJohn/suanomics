@@ -110,15 +110,6 @@ export const CROSS_MARKET_SIGNAL_GROUPS: readonly SignalGroupSpec[] = Object.fre
       { seriesId: 'taiex-sbl-balance', label: '借券賣出餘額', kind: 'level', polarity: 1 },
     ],
   },
-  {
-    id: 'us-tech',
-    label: '美股科技',
-    poles: { positive: '走高', negative: '走低' },
-    members: [
-      { seriesId: 'us-sox', label: '費城半導體指數', kind: 'level', polarity: 1 },
-      { seriesId: 'us-nasdaq-comp', label: '納斯達克綜合指數', kind: 'level', polarity: 1 },
-    ],
-  },
 ])
 
 function daysBetween(a: string, b: string): number {
