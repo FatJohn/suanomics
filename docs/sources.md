@@ -56,7 +56,6 @@
 | Fed 行事曆 | https://www.federalreserve.gov/json/calendar.json | 官方 JSON | https://www.federalreserve.gov/disclaimer.htm | 事件日期。公共領域 |
 | FRED | https://api.stlouisfed.org/fred/series/observations | 官方 API | https://fred.stlouisfed.org/docs/api/terms_of_use.html | 數字。部分序列版權屬第三方，個人使用以外須取得所有者同意，維護者 2026-11-08 複核接受。聯邦資金利率目標區間上下限 DFEDTARU、DFEDTARL 由 #174 新增，資料出自 Federal Reserve Board，FRED 序列頁 2026-12-04 查核標為公共領域 |
 | TAIFEX | https://www.taifex.com.tw | 官方網站 | https://www.taifex.com.tw/cht/5/copyright | 數字。維護者 2026-11-08 複核接受 |
-| Nasdaq | https://api.nasdaq.com | 商業 API | https://www.nasdaq.com/legal | 數字。維護者 2026-11-08 複核接受 |
 | 人事行政總處辦公日曆表 | https://www.dgpa.gov.tw/information?uid=83&pid=13114 | 官方網頁 | https://www.dgpa.gov.tw/archive?uid=76 | 放假日期。TWSE 未公告當年開休市日期時，暫代台股休市表，人工核對，pipeline 不抓取 |
 | NYSE 休市表 | https://www.nyse.com/markets/hours-calendars | 官方網頁 | https://www.ice.com/privacy-security-center/terms-of-use | 休市日期。人工年度核對後寫進 `packages/shared/src/market-holidays.ts`，pipeline 不抓取 |
 | 期交所臺股期貨契約規格與指數期貨最後結算價 | https://www.taifex.com.tw/cht/2/tX 、https://www.taifex.com.tw/cht/5/futIndxFSP | 官方網頁 | https://www.taifex.com.tw/cht/edu/userTerms | 結算日規則與歷史結算日。人工核對 `apps/pipeline/src/ingest/market-data/derivatives-expiry.ts` 的台指期結算日，pipeline 不抓取；查無機器可讀的結算日預告表 |
@@ -89,5 +88,6 @@
 | 壹蘋新聞網 | https://news.nextapple.com/terms | 條款禁自動化大量抓取與轉載 |
 | WHO News | https://www.who.int/about/policies/terms-of-use | 僅限非商業，feed 近一個月沒有新稿 |
 | 中央氣象署 RSS | https://www.cwa.gov.tw/V8/C/S/eservice/rss.html | 條款禁解析 RSS 製作衍生產品 |
+| Nasdaq（`api.nasdaq.com` 的費城半導體指數、納斯達克綜合指數） | https://www.nasdaq.com/legal | 2026-12-15 查核：robots 對所有 user-agent 寫 `Disallow: /`；條款禁自動擷取、只授權個人非商業使用、未經書面同意不得用於 AI 或資料分析軟體。維護者 2026-12-15 決定不接（#262）。FRED 上這兩個指數的序列 NASDAQSOX、NASDAQCOM 標示須先取得 Nasdaq 同意，也不接 |
 
 聯合報系、工商時報、RSSHub 與 Google News 代理也不接，理由見 [ADR 0007](adr/0007-news-sources.md)。
