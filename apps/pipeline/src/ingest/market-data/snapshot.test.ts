@@ -1,3 +1,4 @@
+import type { SeriesSpec } from './series-config.js'
 import type { SeriesLatest } from './snapshot.js'
 import { autoAttachSeriesRefs, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
 import { describe, expect, it, vi } from 'vitest'
@@ -5,8 +6,14 @@ import { isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { displayValueOf, formatSeriesValue } from './series-format.js'
 import { buildSnapshotBlock, resolveSeriesRenderState, selectCitableSeries, selectSeriesAnchors } from './snapshot.js'
 
+// #262 停接 Nasdaq 後 SERIES_SPECS 沒有美股指數；這兩條只當夾具，驗美股區與「點」位數的通用處理。
+const US_INDEX_FIXTURES: SeriesSpec[] = [
+  { seriesId: 'us-sox', source: 'fred', sourceCode: 'TEST-SOX', displayName: '費城半導體指數', unit: '點', frequency: 'daily', transform: 'level', section: 'us-equity', kind: 'level', freshness: { cadence: 'trading-daily', market: 'us', lagTradingDays: 1 } },
+  { seriesId: 'us-nasdaq-comp', source: 'fred', sourceCode: 'TEST-COMP', displayName: '納斯達克綜合指數', unit: '點', frequency: 'daily', transform: 'level', section: 'us-equity', kind: 'level', freshness: { cadence: 'trading-daily', market: 'us', lagTradingDays: 1 } },
+]
+
 function spec(id: string) {
-  const s = SERIES_SPECS.find(x => x.seriesId === id)
+  const s = [...SERIES_SPECS, ...US_INDEX_FIXTURES].find(x => x.seriesId === id)
   if (!s)
     throw new Error(id)
   return s
@@ -397,8 +404,8 @@ describe('buildSnapshotBlock', () => {
       { spec: spec('us-unemployment'), points: [{ date: '2026-08-01', value: 4.0 }] },
       // rates-markets：daily 帶前值
       { spec: spec('us-10y-yield'), points: [{ date: '2026-12-10', value: 4.32 }, { date: '2026-12-09', value: 4.28 }] },
-      // us-equity：落後 1 個交易日（靜默沿用 T-1 時的標注格式）
-      { spec: spec('us-sox'), points: [{ date: '2026-12-09', value: 5432 }] },
+      // 落後 1 個交易日的標注格式（T-1 序列給到 T-2）
+      { spec: spec('us-10y-breakeven'), points: [{ date: '2026-12-09', value: 2.31 }] },
       // taiwan：億元帶正號 + 加權指數
       { spec: spec('taiex-close'), points: [{ date: '2026-12-10', value: 23150 }] },
       { spec: spec('taiex-institutional-net'), points: [{ date: '2026-12-10', value: 505.698 }] },
@@ -412,9 +419,7 @@ describe('buildSnapshotBlock', () => {
 
       ### 利率與市場
       - 美債 10 年期殖利率：4.32%（2026-12-10、前值 4.28%、較前值 +0.04 個百分點）
-
-      ### 美股
-      - 費城半導體指數：5,432 點（2026-12-09、落後 1 個交易日）
+      - 10 年期通膨預期：2.31%（2026-12-09、落後 1 個交易日）
 
       ### 台股
       - 加權指數：23,150 點（2026-12-10）
@@ -635,8 +640,6 @@ describe('q3b 回歸：準時發布的序列不再被誤判為過舊', () => {
     'us-yield-spread-10y2y': '2026-07-29',
     'usd-index': '2026-07-24',
     'wti-oil': '2026-07-27',
-    'us-sox': '2026-07-30',
-    'us-nasdaq-comp': '2026-07-30',
     'usd-twd': '2026-07-24',
     'taiex-close': '2026-07-30',
     'taiex-institutional-net': '2026-07-30',

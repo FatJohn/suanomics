@@ -4,11 +4,11 @@ import { buildKeyNumbers, KEY_NUMBER_SERIES, MarketKeyNumbersResponseSchema, SEC
 // 首頁的 ribbon 與 mobile 的 strip 直接攤平 KEY_NUMBER_SERIES（沒有區標題可依靠），
 // 只有側欄 rail 才按 section 分區。故「宣告序」本身就是讀者看到的順序、要釘死。
 describe('key number 宣告序（＝攤平版的顯示序）', () => {
-  it('shouldPlaceSoxFifthRightAfterUsdTwd', () => {
-    expect(KEY_NUMBER_SERIES[4]?.seriesId).toBe('us-sox')
-    expect(KEY_NUMBER_SERIES[4]?.label).toBe('費城半導體')
-    expect(KEY_NUMBER_SERIES[4]?.section).toBe('us-equity')
+  // #262：Nasdaq 條款與 robots 都不允許自動擷取，費半停接，美股區沒有卡片。
+  it('shouldNotCarrySoxAfterNasdaqWasDropped', () => {
+    expect(KEY_NUMBER_SERIES.map(s => s.seriesId)).not.toContain('us-sox')
     expect(KEY_NUMBER_SERIES[3]?.seriesId).toBe('usd-twd')
+    expect(KEY_NUMBER_SERIES[4]?.seriesId).toBe('us-10y-yield')
   })
 
   it('shouldKeepSectionsContiguousInTaiwanUsEquityRatesOrder', () => {
@@ -108,8 +108,8 @@ describe('關鍵數字卡的落後判定', () => {
   })
 
   it('落後一個交易日的美股序列標交易日單位', () => {
-    // us-sox：2026-12-14（一）期望 12-11（五）；給 12-10 → 落後 1 個交易日
-    const res = buildKeyNumbers({ 'us-sox': [{ date: '2026-12-10', value: 5432 }] }, IN_COVERAGE_REPORT_DATE)
+    // us-10y-yield：2026-12-14（一）期望 12-10（四，結構性 T-2）；給 12-09 → 落後 1 個交易日
+    const res = buildKeyNumbers({ 'us-10y-yield': [{ date: '2026-12-09', value: 4.32 }] }, IN_COVERAGE_REPORT_DATE)
     expect(res.series[0]?.lagLabel).toBe('落後 1 個交易日')
   })
 
@@ -143,7 +143,7 @@ describe('isLatestTradingDay：讀者面要不要附日期', () => {
   })
 
   it('遲到的美股序列：false 且帶落後標籤（日期與落後都要出現）', () => {
-    const res = buildKeyNumbers({ 'us-sox': [{ date: '2026-12-10', value: 5432 }] }, IN_COVERAGE_REPORT_DATE)
+    const res = buildKeyNumbers({ 'us-10y-yield': [{ date: '2026-12-09', value: 4.32 }] }, IN_COVERAGE_REPORT_DATE)
     expect(res.series[0]?.isLatestTradingDay).toBe(false)
     expect(res.series[0]?.lagLabel).toBe('落後 1 個交易日')
   })

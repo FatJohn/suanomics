@@ -67,8 +67,6 @@ describe('cROSS_MARKET_SIGNAL_GROUPS', () => {
       'us-yield-spread-10y2y',
       'usd-index',
       'wti-oil',
-      'us-sox',
-      'us-nasdaq-comp',
       'usd-twd',
       'taiex-close',
       'taiex-institutional-net',
@@ -135,19 +133,19 @@ describe('buildCrossMarketSignals — 方向來自成員的方向依據', () => 
 describe('buildCrossMarketSignals — 一致與分歧', () => {
   it('全數同向 → aligned，句子點名每一條訊號', () => {
     const r = groupById(buildCrossMarketSignals(merge(
-      pts('us-sox', 'up'),
-      pts('us-nasdaq-comp', 'up'),
-    )), 'us-tech')
+      pts('taiex-margin-short-balance', 'up'),
+      pts('taiex-sbl-balance', 'up'),
+    )), 'tw-short-side')
     expect(r?.status).toBe('aligned')
-    expect(r?.statement).toContain('費城半導體')
-    expect(r?.statement).toContain('納斯達克綜合')
+    expect(r?.statement).toContain('融券餘額')
+    expect(r?.statement).toContain('借券賣出餘額')
   })
 
   it('方向不一致 → mixed', () => {
     const r = groupById(buildCrossMarketSignals(merge(
-      pts('us-sox', 'up'),
-      pts('us-nasdaq-comp', 'down'),
-    )), 'us-tech')
+      pts('taiex-margin-short-balance', 'up'),
+      pts('taiex-sbl-balance', 'down'),
+    )), 'tw-short-side')
     expect(r?.status).toBe('mixed')
   })
 
@@ -172,28 +170,28 @@ describe('buildCrossMarketSignals — 一致與分歧', () => {
 describe('buildCrossMarketSignals — graceful degrade', () => {
   it('序列缺資料 → 該組跳過，不影響其他組（比照 buildKeyNumbers）', () => {
     const results = buildCrossMarketSignals(merge(
-      pts('us-sox', 'up'),
-      pts('us-nasdaq-comp', 'up'),
+      pts('taiex-margin-short-balance', 'up'),
+      pts('taiex-sbl-balance', 'up'),
     ))
-    expect(groupById(results, 'us-tech')?.status).toBe('aligned')
+    expect(groupById(results, 'tw-short-side')?.status).toBe('aligned')
     expect(groupById(results, 'foreign-flow')).toBeUndefined()
   })
 
   it('只剩一條有資料 → 不產生該組', () => {
-    expect(groupById(buildCrossMarketSignals(pts('us-sox', 'up')), 'us-tech')).toBeUndefined()
+    expect(groupById(buildCrossMarketSignals(pts('taiex-margin-short-balance', 'up')), 'tw-short-side')).toBeUndefined()
   })
 
   it('空的 points 陣列視同缺資料', () => {
-    const results = buildCrossMarketSignals(merge(pts('us-sox', 'up'), { 'us-nasdaq-comp': [] }))
-    expect(groupById(results, 'us-tech')).toBeUndefined()
+    const results = buildCrossMarketSignals(merge(pts('taiex-margin-short-balance', 'up'), { 'taiex-sbl-balance': [] }))
+    expect(groupById(results, 'tw-short-side')).toBeUndefined()
   })
 
   it('全部持平 → 不產生該組（沒有方向可談）', () => {
     const results = buildCrossMarketSignals(merge(
-      pts('us-sox', 'flat'),
-      pts('us-nasdaq-comp', 'flat'),
+      pts('taiex-margin-short-balance', 'flat'),
+      pts('taiex-sbl-balance', 'flat'),
     ))
-    expect(groupById(results, 'us-tech')).toBeUndefined()
+    expect(groupById(results, 'tw-short-side')).toBeUndefined()
   })
 
   it('完全沒有輸入 → 回空陣列，不 throw', () => {
@@ -224,17 +222,17 @@ describe('buildCrossMarketSignals — 期間不一致（驗收條件 4）', () =
 
   it('排除後不足兩條 → 該組不成立', () => {
     const results = buildCrossMarketSignals(merge(
-      pts('us-sox', 'up'),
-      pts('us-nasdaq-comp', 'up', '2026-07-10'),
+      pts('taiex-margin-short-balance', 'up'),
+      pts('taiex-sbl-balance', 'up', '2026-07-10'),
     ))
-    expect(groupById(results, 'us-tech')).toBeUndefined()
+    expect(groupById(results, 'tw-short-side')).toBeUndefined()
   })
 
   it('週末造成的 Fri→Mon 落差不算不一致', () => {
     const r = groupById(buildCrossMarketSignals(merge(
-      pts('us-sox', 'up'),
-      pts('us-nasdaq-comp', 'up', '2026-08-03'),
-    )), 'us-tech')
+      pts('taiex-margin-short-balance', 'up'),
+      pts('taiex-sbl-balance', 'up', '2026-08-03'),
+    )), 'tw-short-side')
     expect(MAX_SPAN_DAYS).toBeGreaterThanOrEqual(3)
     expect(r?.status).toBe('aligned')
     expect(r?.excluded).toEqual([])

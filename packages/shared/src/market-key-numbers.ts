@@ -32,7 +32,6 @@ export const KEY_NUMBER_SERIES: readonly KeyNumberSpec[] = [
   { seriesId: 'taiex-institutional-net', label: '三大法人買賣超', unit: '億元', section: 'taiwan', kind: 'flow', freshness: { cadence: 'trading-daily', market: 'tw', lagTradingDays: 1 } },
   { seriesId: 'taiex-margin-balance', label: '融資餘額', unit: '億元', section: 'taiwan', kind: 'level', freshness: { cadence: 'trading-daily', market: 'tw', lagTradingDays: 1 } },
   { seriesId: 'usd-twd', label: '美元兌台幣', unit: '元', section: 'taiwan', kind: 'level', freshness: { cadence: 'weekly', releaseDow: 1, coverageLagDays: 3 } },
-  { seriesId: 'us-sox', label: '費城半導體', unit: '點', section: 'us-equity', kind: 'level', freshness: { cadence: 'trading-daily', market: 'us', lagTradingDays: 1 } },
   { seriesId: 'us-10y-yield', label: '美債 10 年期殖利率', unit: '%', section: 'rates-markets', kind: 'level', freshness: { cadence: 'trading-daily', market: 'us', lagTradingDays: 2 } },
   { seriesId: 'wti-oil', label: 'WTI 原油', unit: '美元', section: 'rates-markets', kind: 'level', freshness: { cadence: 'weekly', releaseDow: 3, coverageLagDays: 2 } },
 ]

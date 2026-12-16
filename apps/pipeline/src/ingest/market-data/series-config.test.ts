@@ -4,9 +4,9 @@ import { isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { FLOW_PHRASES } from './series-format.js'
 
 describe('series config', () => {
-  it('has 34 series with unique ids', () => {
-    expect(SERIES_SPECS).toHaveLength(34)
-    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(34)
+  it('has 32 series with unique ids', () => {
+    expect(SERIES_SPECS).toHaveLength(32)
+    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(32)
   })
   // #256：「哪些序列只當背景」只由 isBackgroundOnly 決定，快照走勢、跨市場訊號與 prompt 標記都從它來。
   it('只有每週才發布的三個序列只當背景', () => {
@@ -37,18 +37,13 @@ describe('series config', () => {
       })
     }
   })
-  it('carries the two Nasdaq index series (美股股價指數)', () => {
-    const byId = new Map(SERIES_SPECS.map(s => [s.seriesId, s]))
-    expect(byId.get('us-sox')?.sourceCode).toBe('SOX')
-    expect(byId.get('us-nasdaq-comp')?.sourceCode).toBe('COMP')
-    for (const id of ['us-sox', 'us-nasdaq-comp']) {
-      expect(byId.get(id)?.source).toBe('nasdaq')
-      expect(byId.get(id)?.section).toBe('us-equity')
-      expect(byId.get(id)?.unit).toBe('點')
-      expect(byId.get(id)?.frequency).toBe('daily')
-      expect(byId.get(id)?.transform).toBe('level')
-      expect(byId.get(id)?.kind).toBe('level')
-    }
+  // #262：Nasdaq 條款禁止自動擷取與 AI 用途、api.nasdaq.com 的 robots 全站 Disallow，維護者決定停接。
+  it('does not fetch SOX or COMP from Nasdaq', () => {
+    const sources: string[] = SERIES_SPECS.map(s => s.source)
+    expect(sources).not.toContain('nasdaq')
+    const ids = SERIES_SPECS.map(s => s.seriesId)
+    expect(ids).not.toContain('us-sox')
+    expect(ids).not.toContain('us-nasdaq-comp')
   })
   it('carries the 10Y real-rate + breakeven FRED series (real-rate frame)', () => {
     const byId = new Map(SERIES_SPECS.map(s => [s.seriesId, s]))

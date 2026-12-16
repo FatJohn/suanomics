@@ -194,7 +194,7 @@ describe('loadMarketContext', () => {
       lagCycles: 0,
       state: 'fresh',
     })
-    expect(ctx.dataFreshness.find(f => f.seriesId === 'us-sox')?.state).toBe('missing')
+    expect(ctx.dataFreshness.find(f => f.seriesId === 'us-10y-yield')?.state).toBe('missing')
     expect(ctx.snapshotBlock).toContain('加權指數')
     expect(ctx.calendarBlock).toContain('FOMC')
     expect(ctx.taiexCloseDate).toBe('2026-06-11')
