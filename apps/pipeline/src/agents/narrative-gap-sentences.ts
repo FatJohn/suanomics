@@ -17,6 +17,10 @@ const GAP_SENTENCE_PATTERNS: readonly RegExp[] = [
 // 半形句點不當句界：數字的小數點（2.43%）會被切開。
 const SENTENCE = /[^。！？!?；\n]*[。！？!?；]+[」』）"]*|[^。！？!?；\n]+|\n/g
 
+export function sentencesOf(text: string): string[] {
+  return text.match(SENTENCE) ?? []
+}
+
 function isGapSentence(sentence: string): boolean {
   return GAP_SENTENCE_PATTERNS.some(p => p.test(sentence))
 }
@@ -27,7 +31,7 @@ export function stripGapSentences(text: string): { text: string, removed: string
 
 export function stripSentencesBy(text: string, isBad: (sentence: string) => boolean): { text: string, removed: string[] } {
   const removed: string[] = []
-  const kept = (text.match(SENTENCE) ?? []).filter((s) => {
+  const kept = sentencesOf(text).filter((s) => {
     if (!isBad(s))
       return true
     removed.push(s.trim())

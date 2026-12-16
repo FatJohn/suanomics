@@ -1,0 +1,1 @@
+ALTER TABLE "storylines" ADD COLUMN "thesis_sources" jsonb;

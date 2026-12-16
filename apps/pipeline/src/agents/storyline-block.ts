@@ -1,5 +1,6 @@
 import type { Storyline } from '../db/repos/storylines-repo.js'
 import { STORYLINE_BLOCK_USER_TEXT } from '../prompts/storyline-block.user-content.js'
+import { withoutUnverifiedNumbers } from './storyline-sources.js'
 
 export interface StorylineBlockEntry {
   title: string
@@ -37,12 +38,14 @@ function makeEntry(
     (acc, u) => (acc === null || u.briefDate > acc.briefDate ? u : acc),
     null,
   )
+  // 出處檢查上線前寫的舊內容，帶數字的句子不餵給下游（#264）。
+  const priorNote = last ? withoutUnverifiedNumbers(last.note, last.sources !== undefined) : ''
   return {
     title: s.title,
-    thesis: s.thesis,
+    thesis: withoutUnverifiedNumbers(s.thesis, s.thesisSources != null),
     valence,
     note,
-    priorNote: last?.note ?? null,
+    priorNote: priorNote || null,
     priorDate: last?.briefDate ?? null,
     arcDays: distinctDays.size + 1,
     resolveToday,

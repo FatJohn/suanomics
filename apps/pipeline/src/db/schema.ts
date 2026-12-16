@@ -161,6 +161,8 @@ export const storylines = pgTable('storylines', {
   status: text('status').notNull().default('open'),
   entities: jsonb('entities').notNull().default(sql`'[]'::jsonb`),
   updates: jsonb('updates').notNull().default(sql`'[]'::jsonb`),
+  // thesis 裡數字的出處（#264）；null 是出處檢查上線前建的線。
+  thesisSources: jsonb('thesis_sources'),
   lastTouchedBriefDate: date('last_touched_brief_date'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => ({

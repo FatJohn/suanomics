@@ -1,7 +1,7 @@
 import type { SeriesAnchor, SeriesFreshness } from '@suanomics/shared'
 import type { MarketDataGap } from '../../db/repos/market-data-repo.js'
 import type { SeriesSection, SeriesSpec } from './series-config.js'
-import { buildCrossMarketSignals, classifyFreshness, closeEnough, formatLagLabel, HOLIDAY_COVERAGE_START } from '@suanomics/shared'
+import { buildCrossMarketSignals, classifyFreshness, closeEnough, formatLagLabel, HOLIDAY_COVERAGE_START, previousTradingDay } from '@suanomics/shared'
 import { findLastChange } from './last-change.js'
 import { BACKGROUND_ONLY_LABEL, BACKGROUND_TREND_DAYS, isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { displayValueOf, formatDelta, formatSeriesValue, trimTrailingZeros } from './series-format.js'
@@ -165,17 +165,32 @@ function resolvePrev(item: SeriesLatest, latest: { date: string, value: number }
   return { point: prev, text: `、${prevWord} ${formatSeriesValue(prev.value, spec)}${delta ? `、${delta}` : ''}` }
 }
 
-// 只當背景的序列在快照裡多印的走勢點，最新在前；其他序列一律是空陣列。
+// 只當背景與 dailyTrend 的序列在快照裡多印的走勢點，最新在前；其他序列一律是空陣列。
 function trendPoints(item: SeriesLatest, latest: { date: string, value: number }): { date: string, value: number }[] {
-  if (!isBackgroundOnly(item.spec))
+  if (!isBackgroundOnly(item.spec) && !item.spec.dailyTrend)
     return []
   const start = new Date(Date.parse(`${latest.date}T00:00:00Z`) - BACKGROUND_TREND_DAYS * MS_PER_DAY).toISOString().slice(0, 10)
   return item.points.filter(p => p.date >= start)
 }
 
+function dailyChange(item: SeriesLatest, p: { date: string, value: number }): string {
+  const prev = item.points[item.points.indexOf(p) + 1]
+  // 資料缺一天時前一筆跨了兩個交易日，算出來的不是單日漲跌幅。
+  if (!prev || prev.value === 0 || prev.date !== previousTradingDay(p.date, 'tw'))
+    return ''
+  const pct = (p.value / prev.value - 1) * 100
+  return `（${pct >= 0 ? '+' : '-'}${trimTrailingZeros(Math.abs(pct).toFixed(2))}%）`
+}
+
 function trendNote(item: SeriesLatest, latest: { date: string, value: number }): string {
   const { spec } = item
   const points = trendPoints(item, latest)
+  if (spec.dailyTrend) {
+    if (points.length < 2)
+      return ''
+    const list = [...points].reverse().map(p => `${p.date} ${formatSeriesValue(p.value, spec)}${dailyChange(item, p)}`).join('、')
+    return `；截至 ${latest.date} 的近兩週收盤與漲跌幅（由舊到新）：${list}`
+  }
   const oldest = points.at(-1)
   if (!oldest)
     return ''

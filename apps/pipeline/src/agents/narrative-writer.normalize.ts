@@ -1,6 +1,6 @@
 import type { EvidenceClaim, Narrative } from '@suanomics/shared'
 import { truncateAtSentence } from './_truncate.js'
-import { clampString, stripControlChars } from './narrative-shared.js'
+import { clampString, rewriteText, stripControlChars } from './narrative-shared.js'
 
 // 讀者面「一句話結論」：schema 是 nullable、所以不合格的值一律收斂成 null、
 // 不讓整份 narrative 因為這一句被 Zod reject（degrade 的粒度是這一句、不是整篇）。
@@ -153,4 +153,22 @@ export function clampNarrativeStringFields(n: Narrative): Narrative {
     })),
     outro: truncateAtSentence(n.outro, 320, 120) as string,
   }
+}
+
+// NARRATIVE_REWRITE_MAP / rewriteText 已移到 narrative-shared.ts
+// podcast-writer 共用同一份 forbidden 替換表
+
+export function sanitizeNarrativeForbidden(n: Narrative): { sanitized: Narrative, count: number } {
+  const counter = { count: 0 }
+  const sanitized: Narrative = {
+    intro: rewriteText(n.intro, counter),
+    sections: n.sections.map(s => ({
+      ...s,
+      heading: rewriteText(s.heading, counter),
+      takeaway: s.takeaway === null ? null : rewriteText(s.takeaway, counter),
+      body: rewriteText(s.body, counter),
+    })),
+    outro: rewriteText(n.outro, counter),
+  }
+  return { sanitized, count: counter.count }
 }

@@ -42,6 +42,11 @@ export interface SeriesSpec {
    * 只在決議時才變的序列（目標區間）：前一個點幾乎永遠一樣，比了只會顯示持平。
    */
   prevBasis?: 'last-change'
+  /**
+   * 快照多印近兩週每個交易日的值與漲跌幅，讓報告引用前幾天的行情時有來源（#264）。
+   * 和 {@link isBackgroundOnly} 是兩回事：這條序列照樣拿來推論現況、算跨市場訊號。
+   */
+  dailyTrend?: true
 }
 
 /**
@@ -109,7 +114,7 @@ export const SERIES_SPECS: SeriesSpec[] = [
   { seriesId: 'us-sox', source: 'nasdaq', sourceCode: 'SOX', displayName: '費城半導體指數', unit: '點', frequency: 'daily', transform: 'level', section: 'us-equity', kind: 'level', freshness: US_TRADING_T1 },
   { seriesId: 'us-nasdaq-comp', source: 'nasdaq', sourceCode: 'COMP', displayName: '納斯達克綜合指數', unit: '點', frequency: 'daily', transform: 'level', section: 'us-equity', kind: 'level', freshness: US_TRADING_T1 },
   { seriesId: 'usd-twd', source: 'fred', sourceCode: 'DEXTAUS', displayName: '美元兌台幣', unit: '元', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: FRED_H10_WEEKLY },
-  { seriesId: 'taiex-close', source: 'twse', sourceCode: '/v1/exchangeReport/FMTQIK', displayName: '加權指數', unit: '點', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1 },
+  { seriesId: 'taiex-close', source: 'twse', sourceCode: '/v1/exchangeReport/FMTQIK', displayName: '加權指數', unit: '點', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1, dailyTrend: true },
   // TPEx OpenAPI tpex_index 當日 23:30 前後更新（2026-11-27 實測 Last-Modified 15:30 UTC），05:00 起跑時已有前一交易日。
   { seriesId: 'tpex-close', source: 'tpex', sourceCode: '/tpex_index', displayName: '櫃買指數', unit: '點', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1 },
   // OpenAPI 的 BFI82U 已下架（404/302）。改用傳統 JSON API（legacy host www.twse.com.tw）、

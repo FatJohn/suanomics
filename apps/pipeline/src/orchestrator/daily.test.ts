@@ -23,7 +23,7 @@ function fakeDeps(overrides: Partial<DailyDeps> = {}): DailyDeps & { events: Dai
     selectNews: vi.fn(async () => ({
       news: [{ id: 1, title: 't', url: 'u', text: 'x', publishedAt: null }],
       selection: null,
-      storyline: { storylineTouches: [], resolveStorylines: [], newStorylines: [{ title: 'a', thesis: 'b', entities: [] }] },
+      storyline: { storylineTouches: [], resolveStorylines: [], newStorylines: [{ title: 'a', thesis: 'b', entities: [], thesisSources: [] }] },
       storylineBlock: null,
       continuityHint: null,
     })),
@@ -140,9 +140,9 @@ describe('runDaily', () => {
 
   it('重跑或補跑（當日或之後已有完整報告）不新建 storyline，其餘寫回照做', async () => {
     const storyline = {
-      storylineTouches: [{ storylineId: 1, valence: 'support' as const, note: 'n' }],
-      resolveStorylines: [{ storylineId: 2, disposition: 'confirmed' as const, note: 'n' }],
-      newStorylines: [{ title: 'a', thesis: 'b', entities: [] }],
+      storylineTouches: [{ storylineId: 1, valence: 'support' as const, note: 'n', sources: [] }],
+      resolveStorylines: [{ storylineId: 2, disposition: 'confirmed' as const, note: 'n', sources: [] }],
+      newStorylines: [{ title: 'a', thesis: 'b', entities: [], thesisSources: [] }],
     }
     const deps = fakeDeps({
       hasCompleteBriefOnOrAfter: vi.fn(async () => true),

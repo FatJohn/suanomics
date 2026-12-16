@@ -1,5 +1,7 @@
+import type { NumberSource } from '../../agents/number-sources.js'
 import { and, asc, eq, lte, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { NumberSourceSchema } from '../../agents/number-sources.js'
 import { getDb } from '../client.js'
 import { storylines } from '../schema.js'
 
@@ -8,12 +10,15 @@ export const StorylineUpdateSchema = z.object({
   valence: z.enum(['support', 'challenge', 'extend']),
   // max(200)：prompt 要求 ≤100、200 是防禦上限、不要往下修
   note: z.string().min(1).max(200),
+  // note 裡數字的出處（#264）。沒有這個欄位的是出處檢查上線前寫的，數字沒核對過；空陣列是核對過、但數字不需要出處或沒有數字。
+  sources: z.array(NumberSourceSchema).optional(),
 })
 export type StorylineUpdate = z.infer<typeof StorylineUpdateSchema>
 
 // 讀取 boundary 驗證 jsonb 欄位、對齊 articles-repo 慣例（不信任 DB row 裸型別）
 const UpdatesSchema = z.array(StorylineUpdateSchema).default([])
 const EntitiesSchema = z.array(z.string()).default([])
+const ThesisSourcesSchema = z.array(NumberSourceSchema).nullable().default(null)
 const StatusSchema = z.enum(['open', 'confirmed', 'refuted', 'dormant'])
 
 export interface Storyline {
@@ -23,6 +28,8 @@ export interface Storyline {
   status: 'open' | 'confirmed' | 'refuted' | 'dormant'
   entities: string[]
   updates: StorylineUpdate[]
+  // thesis 裡數字的出處；null 或缺欄位是出處檢查上線前建的線，語意同 StorylineUpdate.sources 缺欄位。
+  thesisSources?: NumberSource[] | null
   lastTouchedBriefDate: string | null
 }
 
@@ -38,6 +45,7 @@ function toStorylineSafe(row: typeof storylines.$inferSelect): Storyline | null 
       status: StatusSchema.parse(row.status),
       entities: EntitiesSchema.parse(row.entities ?? []),
       updates: UpdatesSchema.parse(row.updates ?? []),
+      thesisSources: ThesisSourcesSchema.parse(row.thesisSources),
       lastTouchedBriefDate: row.lastTouchedBriefDate,
     }
   }
@@ -139,9 +147,9 @@ export function isoDateMinusDays(date: string, n: number): string {
 
 export interface ApplyEditorResultParams {
   briefDate: string
-  touches: { storylineId: number, valence: 'support' | 'challenge' | 'extend', note: string }[]
-  resolves: { storylineId: number, disposition: 'confirmed' | 'refuted', note: string }[]
-  newStorylines: { title: string, thesis: string, entities: string[] }[]
+  touches: { storylineId: number, valence: 'support' | 'challenge' | 'extend', note: string, sources?: NumberSource[] }[]
+  resolves: { storylineId: number, disposition: 'confirmed' | 'refuted', note: string, sources?: NumberSource[] }[]
+  newStorylines: { title: string, thesis: string, entities: string[], thesisSources?: NumberSource[] }[]
   /**
    * open 線上限，預設 `OPEN_CAP`（10）。**只有測試會傳**：cap 看的是全表 open 數，
    * 本機有真實資料時會把測試想新建的線一併吃掉（症狀是 `created` 回 0 而非 1）。
@@ -229,7 +237,7 @@ export async function applyEditorResult(p: ApplyEditorResultParams): Promise<{ t
       // parse 失敗（如空 note 被 min(1) 擋下）只 skip 該 touch + warn、不 throw 整批 rollback（與 unknown-id 同款防呆）
       let update: StorylineUpdate
       try {
-        update = StorylineUpdateSchema.parse({ briefDate: p.briefDate, valence: t.valence, note: t.note.slice(0, 200) })
+        update = StorylineUpdateSchema.parse({ briefDate: p.briefDate, valence: t.valence, note: t.note.slice(0, 200), sources: t.sources })
       }
       catch (err) {
         const summary = err instanceof z.ZodError ? err.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : String(err)
@@ -275,7 +283,7 @@ export async function applyEditorResult(p: ApplyEditorResultParams): Promise<{ t
       }
       let update: StorylineUpdate
       try {
-        update = StorylineUpdateSchema.parse({ briefDate: p.briefDate, valence: DISPOSITION_TO_VALENCE[r.disposition], note: r.note.slice(0, 200) })
+        update = StorylineUpdateSchema.parse({ briefDate: p.briefDate, valence: DISPOSITION_TO_VALENCE[r.disposition], note: r.note.slice(0, 200), sources: r.sources })
       }
       catch (err) {
         const summary = err instanceof z.ZodError ? err.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : String(err)
@@ -309,7 +317,7 @@ export async function applyEditorResult(p: ApplyEditorResultParams): Promise<{ t
     if (toCreate.length < p.newStorylines.length)
       console.warn(`[storylines-repo] open cap ${cap} reached: dropped ${p.newStorylines.length - toCreate.length} new storyline(s)`)
     for (const n of toCreate)
-      await tx.insert(storylines).values({ title: n.title, thesis: n.thesis, entities: n.entities })
+      await tx.insert(storylines).values({ title: n.title, thesis: n.thesis, entities: n.entities, thesisSources: n.thesisSources ?? null })
 
     return { touched, created: toCreate.length, dormanted: dormantRes.length, resolved, openCap: cap }
   })

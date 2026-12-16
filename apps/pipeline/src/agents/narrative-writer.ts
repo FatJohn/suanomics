@@ -1,6 +1,7 @@
 import type { EvidenceClaim, MarketBrief, MarketBriefCitation, Narrative } from '@suanomics/shared'
 import type { LlmCallRecord } from './call-agent.js'
 import type { RetryReason } from './narrative-shared.js'
+import type { SourcePool } from './number-sources.js'
 import type { AnalystOutput, NewsItem } from './types.js'
 import process from 'node:process'
 import {
@@ -19,13 +20,12 @@ import { READER_SNAPSHOT_HEADING } from './market-snapshot-section.js'
 import { checkNarrativeClaimBinding, warnClaimBindingIssues } from './narrative-claim-binding.js'
 import { stripNarrativeFactSentences } from './narrative-fact-sentences.js'
 import { stripNarrativeGapSentences, warnGapSentences } from './narrative-gap-sentences.js'
+import { stripUnsourcedNumberSentences } from './narrative-number-sources.js'
 import {
   clampString,
   classifyError,
-
-  rewriteText,
 } from './narrative-shared.js'
-import { clampNarrativeStringFields, preNormalizeNarrativeRaw } from './narrative-writer.normalize.js'
+import { clampNarrativeStringFields, preNormalizeNarrativeRaw, sanitizeNarrativeForbidden } from './narrative-writer.normalize.js'
 import { dropWrongRateSteps } from './rate-steps.js'
 import { relativeDayLabel } from './relative-time.js'
 import { NarrativeWriterResponse } from './response-schemas.js'
@@ -75,6 +75,8 @@ export interface CallNarrativeWriterParams {
   weeklyRecapBlock?: string | null
   // 休市後第一個交易日的統整指示（market-closure.ts）；一般交易日為 null。
   closureBlock?: string | null
+  // 當天不是模型寫的素材裡的數字（#264）。給了才刪數字對不上的句子；缺則不檢查。
+  numberSources?: SourcePool
   onCallRecord?: (r: LlmCallRecord) => void
 }
 
@@ -182,7 +184,8 @@ export async function callNarrativeWriter(
       const { sanitized, count } = sanitizeNarrativeForbidden(narrative)
       const gap = stripNarrativeGapSentences(clampNarrativeStringFields(sanitized))
       warnGapSentences(gap)
-      const clamped = stripNarrativeFactSentences(gap.narrative, p.reportKind === 'weekend' ? null : p.marketSnapshot)
+      const factChecked = stripNarrativeFactSentences(gap.narrative, p.reportKind === 'weekend' ? null : p.marketSnapshot)
+      const clamped = p.numberSources ? stripUnsourcedNumberSentences(factChecked, p.numberSources, { date: p.briefDate, attempt }) : factChecked
       // sanity re-parse（sanitize+clamp+刪缺口句後仍然合 schema）
       const reCandidate = { ...p.brief, narrative: clamped }
       const reParsed = MarketBriefSchema.parse(reCandidate)
@@ -277,24 +280,6 @@ function emitAudit(
     narrativeClaimCheckedNumbers: audit.claimCheckedNumbers,
     narrativeClaimIdsTruncated: audit.claimIdsTruncated,
   })
-}
-
-// NARRATIVE_REWRITE_MAP / rewriteText 已移到 narrative-shared.ts
-// podcast-writer 共用同一份 forbidden 替換表
-
-function sanitizeNarrativeForbidden(n: Narrative): { sanitized: Narrative, count: number } {
-  const counter = { count: 0 }
-  const sanitized: Narrative = {
-    intro: rewriteText(n.intro, counter),
-    sections: n.sections.map(s => ({
-      ...s,
-      heading: rewriteText(s.heading, counter),
-      takeaway: s.takeaway === null ? null : rewriteText(s.takeaway, counter),
-      body: rewriteText(s.body, counter),
-    })),
-    outro: rewriteText(n.outro, counter),
-  }
-  return { sanitized, count: counter.count }
 }
 
 // clampString 已移到 narrative-shared.ts (top import)
