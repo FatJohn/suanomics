@@ -1,5 +1,5 @@
 import type { SourceFetchDay } from '../../ingest/news/source-failure-alert.js'
-import { desc, gte, sql } from 'drizzle-orm'
+import { desc, eq, gte, max, sql } from 'drizzle-orm'
 import { getDb } from '../client.js'
 import { sourceFetchResults } from '../schema.js'
 
@@ -28,4 +28,11 @@ export async function getSourceFetchHistory(since: string): Promise<Map<string, 
     history.set(row.slug, days)
   }
   return history
+}
+
+// 抓新聞有一個來源成功的那輪，該來源的列一定是 failed = false 且 recorded_at 為當下，所以取最大值就是最近一次有抓成的時間。
+// 例外：同一天稍早成功過的來源，之後整輪失敗時 recorded_at 也會被更新；最多把同一天內較早的成功當成較晚。
+export async function getLastSuccessfulFetchAt(): Promise<Date | null> {
+  const [row] = await getDb().select({ at: max(sourceFetchResults.recordedAt) }).from(sourceFetchResults).where(eq(sourceFetchResults.failed, false))
+  return row?.at ?? null
 }

@@ -6,6 +6,7 @@ import type { MarketContext } from '../ingest/market-data/context.js'
 import type { EditorStageResult } from './editor-stage.js'
 import type { GenerateBriefParams } from './run-brief.js'
 import { DailyCostLimitExceededError } from '../agents/cost-gate.js'
+import { checkNewsFreshness } from './news-freshness.js'
 
 const STAGE_NAMES = ['ingest', 'market-context', 'editor', 'decompose', 'retrieve', 'analyst', 'synthesize', 'finalize', 'persist'] as const
 
@@ -20,6 +21,8 @@ export type DailyLogEvent
     | { event: 'storylines_new_skipped', date: string, count: number }
     | { event: 'run_end', date: string, status: DailyResult['status'], calls: number, usd: number }
     | { event: 'non_trading_classify', date: string, pending: number, categorized: number, tagged: number, calls: number, usd: number }
+    | { event: 'news_freshness_failed', message: string }
+    | { event: 'news_stale', lastFetchedAt: string | null }
 
 /** complete 時與 brief 一起存下的 generateBrief 輸入，影子報告拿它重跑。storyline 是寫回用的，重跑不需要。 */
 export interface BriefRunInputs {
@@ -64,6 +67,10 @@ export interface DailyDeps {
   saveBrief: (date: string, newsIds: number[], summary: string, brief: MarketBrief, runInputs: BriefRunInputs) => Promise<number>
   saveIncompleteBrief: (date: string, newsIds: number[], progress: DailyProgress) => Promise<void>
   applyStorylines: (date: string, storyline: NonNullable<EditorStageResult['storyline']>) => Promise<void>
+  now: () => Date
+  // 最近一次有來源抓成功的時間；沒有新文章時 news_items 不會變，不能拿來判斷（#251）。
+  lastNewsFetchAt: () => Promise<Date | null>
+  reportStaleNews: (lastFetchedAt: Date | null) => Promise<void>
 }
 
 function roundUsd(usd: number): number {
@@ -157,6 +164,10 @@ export async function runDaily(options: { date: string, force: boolean }, deps: 
     if (existing)
       return { status: 'skipped', reason: 'already-exists', date }
   }
+
+  // 補跑舊日期時新聞本來就不是當天抓的。放在報告階段之前，後面失敗時通知也已經送出。
+  if (date === deps.today())
+    await checkNewsFreshness(date, deps)
 
   deps.gate.setReportDate(date)
   // 要在寫入 brief 之前判定，否則每次都會看到自己剛寫的那份。

@@ -31,6 +31,9 @@ function fakeDeps(overrides: Partial<DailyDeps> = {}): DailyDeps & { events: Dai
     saveBrief: vi.fn(async () => 7),
     saveIncompleteBrief: vi.fn(async () => undefined),
     applyStorylines: vi.fn(async () => undefined),
+    now: () => new Date('2026-11-09T05:00:00+08:00'),
+    lastNewsFetchAt: vi.fn(async () => new Date('2026-11-09T04:40:00+08:00')),
+    reportStaleNews: vi.fn(async () => undefined),
     ...overrides,
   }
 }
@@ -249,6 +252,55 @@ describe('runDaily', () => {
 })
 
 // 交易日只看 TWSE：用正式的 isTwseTradingDay，不是 fake。
+describe('runDaily 檢查新聞新舊（#251）', () => {
+  const STALE = new Date('2026-11-08T22:40:00+08:00')
+
+  it('最近一次抓新聞太舊時通知，早報照常產出', async () => {
+    const deps = fakeDeps({ lastNewsFetchAt: vi.fn(async () => STALE) })
+    expect((await runDaily({ date: DATE, force: false }, deps)).status).toBe('complete')
+    expect(deps.reportStaleNews).toHaveBeenCalledWith(STALE)
+    expect(deps.saveBrief).toHaveBeenCalled()
+  })
+
+  it('要在報告階段之前通知：後面失敗也收得到', async () => {
+    const deps = fakeDeps({ lastNewsFetchAt: vi.fn(async () => STALE), ingest: vi.fn(async () => Promise.reject(new Error('db down'))) })
+    await expect(runDaily({ date: DATE, force: false }, deps)).rejects.toThrow('db down')
+    expect(deps.reportStaleNews).toHaveBeenCalledWith(STALE)
+  })
+
+  it('新聞夠新時不通知', async () => {
+    const deps = fakeDeps()
+    await runDaily({ date: DATE, force: false }, deps)
+    expect(deps.lastNewsFetchAt).toHaveBeenCalled()
+    expect(deps.reportStaleNews).not.toHaveBeenCalled()
+  })
+
+  it('補跑過去的日期不檢查', async () => {
+    const deps = fakeDeps({ today: () => '2026-11-11', lastNewsFetchAt: vi.fn(async () => STALE) })
+    await runDaily({ date: DATE, force: true }, deps)
+    expect(deps.lastNewsFetchAt).not.toHaveBeenCalled()
+    expect(deps.reportStaleNews).not.toHaveBeenCalled()
+  })
+
+  it('當日已有 brief 而略過的備援不檢查', async () => {
+    const deps = fakeDeps({ findExistingBrief: vi.fn(async () => ({ status: 'complete' })), lastNewsFetchAt: vi.fn(async () => STALE) })
+    await runDaily({ date: DATE, force: false }, deps)
+    expect(deps.lastNewsFetchAt).not.toHaveBeenCalled()
+  })
+
+  it('非交易日不檢查', async () => {
+    const deps = fakeDeps({ isTradingDay: () => false, lastNewsFetchAt: vi.fn(async () => STALE) })
+    await runDaily({ date: DATE, force: false }, deps)
+    expect(deps.lastNewsFetchAt).not.toHaveBeenCalled()
+  })
+
+  it('檢查本身失敗時留 log，早報照常產出', async () => {
+    const deps = fakeDeps({ lastNewsFetchAt: vi.fn(async () => Promise.reject(new Error('timeout'))) })
+    expect((await runDaily({ date: DATE, force: false }, deps)).status).toBe('complete')
+    expect(deps.events).toContainEqual({ event: 'news_freshness_failed', message: 'timeout' })
+  })
+})
+
 describe('runDaily 依 TWSE 開休市決定是否產出', () => {
   it.each([
     ['2026-09-12', '週六'],

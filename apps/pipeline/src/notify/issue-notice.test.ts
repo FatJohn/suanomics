@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net'
 import { Buffer } from 'node:buffer'
 import { createServer } from 'node:http'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { llmAccountNotice, openOrComment, schemaBehindNotice } from './issue-notice.js'
+import { llmAccountNotice, openOrComment, schemaBehindNotice, staleNewsNotice } from './issue-notice.js'
 
 interface Issue { number: number, state: string, user: { login: string }, title: string, body: string | null, assignees?: string[], comments: string[], pull_request?: object }
 
@@ -121,5 +121,21 @@ describe('openOrComment', () => {
     expect(issues[1]?.body).toContain('https://github.com/o/r/actions/runs/2')
     expect(issues[1]?.body).toContain('https://github.com/o/r/blob/main/docs/operations/production-migration.md')
     expect(issues[1]?.comments).toEqual([expect.stringMatching(/0022_market_data_gaps[\s\S]*runs\/3/)])
+  })
+
+  it('新聞太舊的通知附早報 run 與最近一次抓新聞的時間，開著時再觸發只留言', async () => {
+    const staleNews = (runId: string, lastFetch: string): Promise<unknown> => openOrComment(
+      { apiUrl: api, repo: 'o/r', owner: 'o', token: 't' },
+      staleNewsNotice(`https://github.com/o/r/actions/runs/${runId}`, lastFetch),
+    )
+    await notify('1')
+    await staleNews('2', '2026-12-17 22:40（台北時間）')
+    await staleNews('3', '2026-12-17 22:40（台北時間）')
+    expect(issues).toHaveLength(2)
+    expect(issues[0]?.comments).toEqual([])
+    expect(issues[1]?.body).toContain('<!-- suanomics:stale-news -->')
+    expect(issues[1]?.body).toContain('https://github.com/o/r/actions/runs/2')
+    expect(issues[1]?.body).toContain('2026-12-17 22:40（台北時間）')
+    expect(issues[1]?.comments).toEqual([expect.stringMatching(/2026-12-17 22:40[\s\S]*runs\/3/)])
   })
 })

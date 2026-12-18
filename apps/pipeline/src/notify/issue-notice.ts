@@ -1,4 +1,4 @@
-// 需要維護者處理的狀況開成 GitHub issue，已有開著的就留言（#248）：`node src/notify/issue-notice.ts <llm-account|schema-behind>`。
+// 需要維護者處理的狀況開成 GitHub issue，已有開著的就留言（#248）：`node src/notify/issue-notice.ts <llm-account|schema-behind|stale-news>`。
 // 通知 job 不跑 pnpm install，直接用 Node 執行：本檔只能 import node: 模組，也不能用需要轉譯的 TypeScript 語法。
 import process from 'node:process'
 
@@ -78,6 +78,22 @@ export function schemaBehindNotice(runUrl: string, missingMigrations: string, re
   }
 }
 
+export function staleNewsNotice(runUrl: string, lastFetch: string): Notice {
+  return {
+    marker: '<!-- suanomics:stale-news -->',
+    title: '早報開跑時新聞太舊，抓新聞可能停了',
+    body: `Daily Brief 檢查到抓新聞超過 3 小時沒有成功（以台北 05:00 的正常開跑時間計），最近一次成功是 ${lastFetch}：${runUrl}
+
+早報照常產出，但用的是這個時間以前抓到的新聞。
+
+1. 到 Actions 看 News Refresh 最近的 run：有失敗就從 log 找原因；沒有 run 就檢查 Cloudflare Worker 的 Cron Trigger 與它用的 GitHub token。
+2. 修好後手動跑一次 News Refresh。
+3. 關閉這張 issue。開著的期間再檢查到只會留言，不會另開一張。
+`,
+    comment: `早報開跑時新聞仍然太舊，最近一次抓新聞成功是 ${lastFetch}：${runUrl}`,
+  }
+}
+
 export async function openOrComment(p: NotifyParams, notice: Notice): Promise<{ action: 'opened' | 'commented' }> {
   const existing = await findOpenNotice(p, notice.marker)
   if (existing !== undefined) {
@@ -100,6 +116,8 @@ function noticeFor(kind: string | undefined, runUrl: string, repoUrl: string): N
     return llmAccountNotice(runUrl)
   if (kind === 'schema-behind')
     return schemaBehindNotice(runUrl, requiredEnv('MISSING_MIGRATIONS'), repoUrl)
+  if (kind === 'stale-news')
+    return staleNewsNotice(runUrl, requiredEnv('LAST_NEWS_FETCH'))
   throw new Error(`不認得的通知種類：${kind}`)
 }
 
