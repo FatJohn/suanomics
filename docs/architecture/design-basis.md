@@ -57,6 +57,7 @@ flowchart LR
 | 每日花費閘 | pipeline 累計每次 LLM 呼叫的 `totalCostUsd`，超過設定上限即停止並標記該日報告未完成 | pipeline 內 | — |
 | LLM 用量帳本 | 每次 LLM 呼叫寫一列 `llm_calls`（不含 provider 專屬欄位），Actions job summary 與 `llm:usage` CLI 由此取數；寫入失敗不擋 run，但留 annotation 與整列 log。每日路徑的 CLI 與 judge 建閘時讀一次帳本，取今天已花的金額扣在當日總額上。本機單篇分析 CLI（`analyze`）不寫資料庫，也不寫帳本，花費只印在輸出結尾 | pipeline 內 | — |
 | 資料庫結構檢查 | `db:check` CLI 比對 migration 定義的資料表、欄位、索引與唯一鍵在資料庫裡存不存在。migration 進 `main` 時由 Schema Check workflow 執行，Daily Brief 每次開頭也執行；少套用時開一張 GitHub issue，已有開著的就留言，不擋早報。套用由維護者在本機手動做，步驟見 [對 production 套用 migration](../operations/production-migration.md) | GitHub Actions | [持久狀態放 Neon Postgres、沿用 drizzle](../adr/0003-neon-postgres.md) |
+| 新聞新舊檢查 | Daily Brief 產當天報告前讀 `source_fetch_results` 裡最後一次有來源抓成功的時間，早於台北 05:00 三小時以上就由 Daily Brief workflow 的通知 job 開一張 GitHub issue，已有開著的就留言，不擋早報；補跑舊日期與略過的備援不檢查 | pipeline 內，通知在 GitHub Actions | [抓新聞與寫早報分成兩個 workflow](../adr/0012-split-news-refresh-from-daily-brief.md) |
 | LLM 帳務錯誤 | 額度、帳務、認證錯誤穿透所有降級 catch 讓 run 失敗，不發佈殘缺報告；辨識不了的錯誤照一般錯誤重試與降級。報告步驟因此失敗時，Daily Brief workflow 的通知 job 開一張 GitHub issue，已有開著的就留言 | pipeline 內，通知在 GitHub Actions | [抓新聞與寫早報分成兩個 workflow](../adr/0012-split-news-refresh-from-daily-brief.md) |
 
 Pipeline 的一次執行是固定順序的 DAG，不是 agent 自主迴圈：每個階段「給 system prompt 與結構化輸入，要一份符合 Zod schema 的 JSON」。

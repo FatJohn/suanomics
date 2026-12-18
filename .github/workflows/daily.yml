@@ -8,6 +8,7 @@ name: Daily Brief
 # 新聞由 news-refresh.yml 另外抓，這裡只讀 DB。LLM 帳務或認證錯誤讓 run 失敗時，notify job 開
 # GitHub issue；已有開著的就留言，所以主跑、備援、schedule 各失敗一次也只有一張。見 ADR 0012。
 # 資料庫少套用 migration 時不擋早報，由 notify-schema job 用同樣方式通知，見 ADR 0003 的後續。
+# 開跑時抓新聞超過 3 小時沒成功也不擋早報，由 notify-news job 用同樣方式通知（#251）。
 
 on:
   workflow_dispatch:
@@ -40,6 +41,7 @@ jobs:
     outputs:
       llm_account_error: ${{ steps.pipeline.outputs.llm_account_error }}
       missing_migrations: ${{ steps.schema.outputs.missing_migrations }}
+      stale_news_last_fetch: ${{ steps.pipeline.outputs.stale_news_last_fetch }}
     # 每日 LLM 總額（#131）：各步驟建閘時扣掉 llm_calls 今天已花的金額（含 judge、備援與重跑），
     # 各步的 DAILY_COST_LIMIT_USD 是子上限。judge.yml 用同一個值，要改兩邊一起改。
     env:
@@ -208,3 +210,33 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           MISSING_MIGRATIONS: ${{ needs.daily.outputs.missing_migrations }}
         run: node --run notify:schema-behind
+
+  # 早報成功或失敗都要通知：檢查在報告階段之前，pipeline 後面失敗時 output 已經寫好。
+  # 只有本 workflow 發這種通知，workflow 層的 concurrency 已讓各 run 排隊，不另設 group。
+  notify-news:
+    needs: daily
+    if: ${{ !cancelled() && needs.daily.outputs.stale_news_last_fetch != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # 腳本沒有相依套件，不用 pnpm install。
+      - name: Open or update issue
+        working-directory: apps/pipeline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LAST_NEWS_FETCH: ${{ needs.daily.outputs.stale_news_last_fetch }}
+        run: node --run notify:stale-news

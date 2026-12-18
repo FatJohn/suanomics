@@ -1,8 +1,10 @@
 import type { DailyDeps } from './daily.js'
+import process from 'node:process'
 import { isTwseTradingDay, taipeiDateOf } from '@suanomics/shared'
 import { getDailyCostGate } from '../agents/cost-gate.js'
 import { hasCompleteBriefOnOrAfter } from '../db/repos/brief-rerun.js'
 import { getDailyBriefByDate, saveDailyBrief, saveIncompleteDailyBrief } from '../db/repos/news-repo.js'
+import { getLastSuccessfulFetchAt } from '../db/repos/source-fetch-repo.js'
 import { applyEditorResult } from '../db/repos/storylines-repo.js'
 import { EMPTY_MARKET_CONTEXT, loadMarketContext } from '../ingest/market-data/context.js'
 import { candidateBasis } from '../ingest/news/candidate-window.js'
@@ -10,6 +12,7 @@ import { classifyPendingNews } from '../ingest/news/classify.js'
 import { runIngest } from '../ingest/run.js'
 import { selectNewsViaEditor } from './editor-stage.js'
 import { generateBrief } from './run-brief.js'
+import { appendStaleNewsOutput } from './stale-news-output.js'
 
 export function createDailyDeps(): DailyDeps {
   // 整次執行用同一個今天，跨過午夜時選稿的候選窗才不會換一套。
@@ -46,5 +49,8 @@ export function createDailyDeps(): DailyDeps {
         newStorylines: storyline.newStorylines,
       })
     },
+    now: () => now,
+    lastNewsFetchAt: getLastSuccessfulFetchAt,
+    reportStaleNews: lastFetchedAt => appendStaleNewsOutput(process.env.GITHUB_OUTPUT, lastFetchedAt),
   }
 }

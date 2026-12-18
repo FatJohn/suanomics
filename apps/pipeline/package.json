@@ -18,6 +18,7 @@
     "daily:shadow": "tsx --env-file-if-exists=.env src/orchestrator/shadow.cli.ts",
     "notify:llm-account": "node src/notify/issue-notice.ts llm-account",
     "notify:schema-behind": "node src/notify/issue-notice.ts schema-behind",
+    "notify:stale-news": "node src/notify/issue-notice.ts stale-news",
     "podcast": "tsx --env-file-if-exists=.env src/podcast/podcast.cli.ts",
     "analyze": "tsx --env-file-if-exists=.env src/analyze/analyze.cli.ts",
     "corpus:refresh": "tsx --env-file-if-exists=.env src/corpus/corpus-refresh.cli.ts",
