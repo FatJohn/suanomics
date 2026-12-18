@@ -14,7 +14,8 @@ export async function recordSourceFetchResults(runDate: string, results: readonl
     set: {
       failed: sql`${sourceFetchResults.failed} and excluded.failed`,
       httpStatus: sql`case when ${sourceFetchResults.failed} and excluded.failed then excluded.http_status end`,
-      recordedAt: sql`now()`,
+      // 成功過的列不被之後失敗的那輪推進時間，getLastSuccessfulFetchAt 才拿得到真正成功的時間（#251）。
+      recordedAt: sql`case when not ${sourceFetchResults.failed} and excluded.failed then ${sourceFetchResults.recordedAt} else now() end`,
     },
   })
 }
@@ -30,8 +31,7 @@ export async function getSourceFetchHistory(since: string): Promise<Map<string, 
   return history
 }
 
-// 抓新聞有一個來源成功的那輪，該來源的列一定是 failed = false 且 recorded_at 為當下，所以取最大值就是最近一次有抓成的時間。
-// 例外：同一天稍早成功過的來源，之後整輪失敗時 recorded_at 也會被更新；最多把同一天內較早的成功當成較晚。
+// failed = false 的列，recorded_at 是該來源當天最後一次抓成功的時間，取最大值就是抓新聞最後一次有抓成的時間。
 export async function getLastSuccessfulFetchAt(): Promise<Date | null> {
   const [row] = await getDb().select({ at: max(sourceFetchResults.recordedAt) }).from(sourceFetchResults).where(eq(sourceFetchResults.failed, false))
   return row?.at ?? null

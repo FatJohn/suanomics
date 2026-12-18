@@ -84,7 +84,7 @@ export function staleNewsNotice(runUrl: string, lastFetch: string): Notice {
     title: '早報開跑時新聞太舊，抓新聞可能停了',
     body: `Daily Brief 檢查到抓新聞超過 3 小時沒有成功（以台北 05:00 的正常開跑時間計），最近一次成功是 ${lastFetch}：${runUrl}
 
-早報照常產出，但用的是這個時間以前抓到的新聞。
+這項檢查不擋早報，但早報用的是這個時間以前抓到的新聞。
 
 1. 到 Actions 看 News Refresh 最近的 run：有失敗就從 log 找原因；沒有 run 就檢查 Cloudflare Worker 的 Cron Trigger 與它用的 GitHub token。
 2. 修好後手動跑一次 News Refresh。
