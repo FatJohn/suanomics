@@ -251,7 +251,6 @@ describe('runDaily', () => {
   })
 })
 
-// 交易日只看 TWSE：用正式的 isTwseTradingDay，不是 fake。
 describe('runDaily 檢查新聞新舊（#251）', () => {
   const STALE = new Date('2026-11-08T22:40:00+08:00')
 
@@ -301,6 +300,7 @@ describe('runDaily 檢查新聞新舊（#251）', () => {
   })
 })
 
+// 交易日只看 TWSE：用正式的 isTwseTradingDay，不是 fake。
 describe('runDaily 依 TWSE 開休市決定是否產出', () => {
   it.each([
     ['2026-09-12', '週六'],
