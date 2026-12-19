@@ -38,14 +38,6 @@ describe('checkedNumbers', () => {
 })
 
 describe('checkSentence', () => {
-  // #270：黃金現貨的快照行尾附來源網址，網址裡的 v1 不能讓報告裡任一個 1 都算有出處。
-  it('快照行的來源網址不算素材數字', () => {
-    const line = '- 黃金現貨臺銀金（每台錢）：14734元（2026-12-18）；來源 https://www.tpex.org.tw/openapi/v1/tpex_gold_latest'
-    const anchors = [{ seriesId: 'tw-gold-spot', displayName: '黃金現貨臺銀金（每台錢）', asOf: '2026-12-18', value: 14734, displayValue: 14734 }]
-    const goldPool = buildSourcePool(snapshotMaterials(line, anchors), anchorValues(anchors))
-    expect(checkSentence('金價 14734 元，央行升息 1 碼。', goldPool).unsourced).toEqual([1])
-  })
-
   it('2026-12-15 的「單日下跌 5.31%」「單週跌幅 10.13%」在當天素材找不到，判為沒有來源', () => {
     const r = checkSentence('前一個交易日（12/11）加權指數單日下跌 5.31% 至 36,814 點、單週跌幅 10.13%，外資賣超 502 億元。', pool())
     expect(r.unsourced).toEqual([5.31, 10.13])

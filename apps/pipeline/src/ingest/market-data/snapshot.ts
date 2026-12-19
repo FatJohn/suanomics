@@ -212,8 +212,7 @@ function renderRow(item: SeriesLatest, now: Date, reportDate: string): string {
   const lagPart = freshness.state === 'lagging' && freshness.lagCycles != null
     ? `、${formatLagLabel(spec.freshness, freshness.lagCycles)}`
     : ''
-  const sourcePart = spec.sourceUrl ? `；來源 ${spec.sourceUrl}` : ''
-  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}）${trendNote(item, latest)}${gapNote(item, latest.date, freshness)}${sourcePart}`
+  return `- ${spec.displayName}：${formatSeriesValue(latest.value, spec)}（${dateLabel(spec, latest.date)}${lagPart}${prevPart}）${trendNote(item, latest)}${gapNote(item, latest.date, freshness)}`
 }
 
 // 只註記「報告日此刻應該要有、卻因缺基期而沒有」的月份：比最新點新、且不晚於期望資料日。

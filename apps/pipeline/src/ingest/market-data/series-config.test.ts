@@ -13,7 +13,7 @@ describe('series config', () => {
   it('每週才發布的三個序列與黃金現貨只當背景', () => {
     expect(SERIES_SPECS.filter(isBackgroundOnly).map(s => s.seriesId)).toEqual(['usd-index', 'wti-oil', 'usd-twd', 'tw-gold-spot'])
   })
-  it('黃金現貨走 TPEx OpenAPI，台股交易日 T-1，行上附來源網址', () => {
+  it('黃金現貨走 TPEx OpenAPI，台股交易日 T-1', () => {
     expect(SERIES_SPECS.find(s => s.seriesId === 'tw-gold-spot')).toMatchObject({
       source: 'tpex',
       sourceCode: '/tpex_gold_latest',
@@ -21,7 +21,6 @@ describe('series config', () => {
       section: 'taiwan',
       kind: 'level',
       freshness: { cadence: 'trading-daily', market: 'tw', lagTradingDays: 1 },
-      sourceUrl: 'https://www.tpex.org.tw/openapi/v1/tpex_gold_latest',
     })
   })
   // #174：FEDFUNDS 是有效利率的月平均，不是 Fed 設定的目標；目標區間另接 DFEDTARU／DFEDTARL。
