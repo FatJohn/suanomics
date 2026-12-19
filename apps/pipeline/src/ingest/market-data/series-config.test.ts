@@ -4,13 +4,24 @@ import { isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { FLOW_PHRASES } from './series-format.js'
 
 describe('series config', () => {
-  it('has 32 series with unique ids', () => {
-    expect(SERIES_SPECS).toHaveLength(32)
-    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(32)
+  it('has 33 series with unique ids', () => {
+    expect(SERIES_SPECS).toHaveLength(33)
+    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(33)
   })
   // #256：「哪些序列只當背景」只由 isBackgroundOnly 決定，快照走勢、跨市場訊號與 prompt 標記都從它來。
-  it('只有每週才發布的三個序列只當背景', () => {
-    expect(SERIES_SPECS.filter(isBackgroundOnly).map(s => s.seriesId)).toEqual(['usd-index', 'wti-oil', 'usd-twd'])
+  // #270：黃金現貨每個台股交易日都有，但只涵蓋台灣時段、不含前一晚的國際行情，所以也只當背景。
+  it('每週才發布的三個序列與黃金現貨只當背景', () => {
+    expect(SERIES_SPECS.filter(isBackgroundOnly).map(s => s.seriesId)).toEqual(['usd-index', 'wti-oil', 'usd-twd', 'tw-gold-spot'])
+  })
+  it('黃金現貨走 TPEx OpenAPI，台股交易日 T-1', () => {
+    expect(SERIES_SPECS.find(s => s.seriesId === 'tw-gold-spot')).toMatchObject({
+      source: 'tpex',
+      sourceCode: '/tpex_gold_latest',
+      unit: '元',
+      section: 'taiwan',
+      kind: 'level',
+      freshness: { cadence: 'trading-daily', market: 'tw', lagTradingDays: 1 },
+    })
   })
   // #174：FEDFUNDS 是有效利率的月平均，不是 Fed 設定的目標；目標區間另接 DFEDTARU／DFEDTARL。
   it('names FEDFUNDS as the monthly-average effective rate', () => {

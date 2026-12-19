@@ -120,6 +120,12 @@ describe('只當背景的序列與只有標題的新聞（#256）', () => {
       expect(BACKGROUND_ONLY_SECTION).not.toContain(s.displayName)
   })
 
+  // #270：黃金現貨每天更新，但只涵蓋台灣時段，數字不是前一晚的行情。
+  it('不只講每週發布，也不寫成前一晚的變動', () => {
+    expect(BACKGROUND_ONLY_SECTION).toContain('只涵蓋台灣交易時段')
+    expect(BACKGROUND_ONLY_SECTION).toContain('不寫成前一晚的變動')
+  })
+
   it('不拿來推論現況，且不看落後幾天', () => {
     expect(BACKGROUND_ONLY_SECTION).toContain('不拿它推論今天或最近一個交易日的狀況')
     expect(BACKGROUND_ONLY_SECTION).toContain('不論資料日距今幾天，一律適用')
