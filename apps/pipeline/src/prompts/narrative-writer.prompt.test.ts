@@ -2,8 +2,19 @@ import type { MarketBrief } from '@suanomics/shared'
 import { FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
 import { formatUserContent } from '../agents/narrative-writer.js'
-import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
+import { NARRATIVE_CLAIM_LEDGER_INSTRUCTION, NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
+
+// 停接 Nasdaq 後快照沒有這兩個指數（#262、#266），範例寫它們會讓模型寫出沒有出處的數字。
+describe('範例只用快照仍有的序列', () => {
+  it.each([
+    ['NARRATIVE_WRITER_SYSTEM_PROMPT', NARRATIVE_WRITER_SYSTEM_PROMPT],
+    ['NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
+    ['NARRATIVE_CLAIM_LEDGER_INSTRUCTION', NARRATIVE_CLAIM_LEDGER_INSTRUCTION],
+  ])('%s 不提費城半導體指數與那斯達克綜合指數', (_name, prompt) => {
+    expect(prompt).not.toMatch(/費城半導體|費半|那斯達克|納斯達克|那指|納指/)
+  })
+})
 
 describe('跨日連續性節', () => {
   it('含跨日連續性節 + 三動作關鍵字', () => {
