@@ -122,6 +122,15 @@ export const marketDataFixtures: FixtureManifest = {
       note: 'series tpex-close（櫃買指數）。只留 2026-11-24～27 四列；Date 是西元 yyyymmdd。',
     },
     {
+      file: 'tpex-gold-latest.json',
+      kind: 'json',
+      origin: 'captured',
+      url: 'https://www.tpex.org.tw/openapi/v1/tpex_gold_latest',
+      capturedAt: '2026-12-19',
+      transform: '只用 eslint --fix 重排縮排與空白，鍵值與列數未動',
+      note: 'series tw-gold-spot（#270）。完整回應：AU9901 臺銀金與 AU9902 一銀金兩列；Date 是民國 7 碼，數字是無千分位字串。',
+    },
+    {
       file: 'twse-t187ap04-l.json',
       kind: 'json',
       origin: 'captured',

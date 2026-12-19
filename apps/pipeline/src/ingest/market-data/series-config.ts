@@ -47,6 +47,13 @@ export interface SeriesSpec {
    * 和 {@link isBackgroundOnly} 是兩回事：這條序列照樣拿來推論現況、算跨市場訊號。
    */
   dailyTrend?: true
+  /**
+   * 發布天天有、但內容不是前一晚行情的序列，標了就只當背景（{@link isBackgroundOnly}）。
+   * 每週發布的序列不用標，由 freshness 判定。
+   */
+  backgroundOnly?: true
+  /** 快照行尾附的來源網址，讓寫稿 agent 引用時有出處可寫。 */
+  sourceUrl?: string
 }
 
 /**
@@ -54,7 +61,7 @@ export interface SeriesSpec {
  * 每週才發布一次的序列在早報時通常已落後數天，所以看發布節奏、不看當天落後幾天。
  */
 export function isBackgroundOnly(spec: SeriesSpec): boolean {
-  return spec.freshness.cadence === 'weekly'
+  return spec.freshness.cadence === 'weekly' || spec.backgroundOnly === true
 }
 
 /** 快照行上的標記；prompt 規則靠它認行，兩邊共用同一個字串。 */
@@ -129,4 +136,7 @@ export const SERIES_SPECS: SeriesSpec[] = [
   { seriesId: 'taiex-sbl-balance', source: 'twse', sourceCode: 'https://www.twse.com.tw/rwd/zh/marginTrading/TWT93U?response=json', displayName: '借券賣出餘額', unit: '億股', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1 },
   // TWSE MI_MARGN（與融資餘額同端點）「融券(交易單位)」今日餘額（張、無換算）。散戶信用空方餘額。
   { seriesId: 'taiex-margin-short-balance', source: 'twse', sourceCode: 'https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json', displayName: '融券餘額', unit: '張', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1 },
+  // #270：櫃買中心黃金現貨臺銀金 AU9901 的成交均價，每台錢（3.75 公克）。台灣時段 16:30 收盤後產出，
+  // 2026-12-19 實測 Last-Modified 15:32 UTC，05:00 起跑時已有前一交易日；新台幣計價、不含前一晚紐約盤，所以只當背景。
+  { seriesId: 'tw-gold-spot', source: 'tpex', sourceCode: '/tpex_gold_latest', displayName: '黃金現貨臺銀金（每台錢）', unit: '元', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1, backgroundOnly: true, sourceUrl: 'https://www.tpex.org.tw/openapi/v1/tpex_gold_latest' },
 ]

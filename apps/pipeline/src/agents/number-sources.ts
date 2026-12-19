@@ -87,7 +87,8 @@ export function snapshotMaterials(snapshotBlock: string | null, anchors: readonl
   return snapshotBlock.split('\n').map((line) => {
     const name = /^- (.+?)：/.exec(line)?.[1]
     const latest = anchors.filter(a => a.displayName === name).sort((a, b) => b.asOf.localeCompare(a.asOf))[0]
-    return { text: line, source: latest ? { kind: 'series', seriesId: latest.seriesId, asOf: latest.asOf } : null }
+    // 行尾的來源網址（黃金現貨）不是數據，網址裡的 v1 不能讓報告裡的 1 都算有出處。
+    return { text: line.replace(/https?:\/\/\S+/g, ''), source: latest ? { kind: 'series', seriesId: latest.seriesId, asOf: latest.asOf } : null }
   })
 }
 
