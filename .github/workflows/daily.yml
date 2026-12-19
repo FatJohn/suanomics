@@ -150,7 +150,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler@4.158.0 pages deploy apps/web/dist --project-name suanomics --branch main
 
-  # issues: write 只給這個 job；它不掛 production environment，拿不到其他 secret。
+  # issues: write 只給通知類 job（notify、notify-schema、notify-news）；它們不掛 production environment，拿不到其他 secret。
   notify:
     needs: daily
     if: failure() && needs.daily.outputs.llm_account_error == 'true'
