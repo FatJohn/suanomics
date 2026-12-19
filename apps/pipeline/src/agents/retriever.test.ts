@@ -411,27 +411,21 @@ describe('證交所公告的正文年增率句（keyFigures）', () => {
   const ENTITY = '__retriever_kf212__'
   const URL_PREFIX = 'https://test.example.com/__kf212__/'
   let twseSourceId: string
-  let createdTwseSource = false
 
   beforeAll(async () => {
     // 上一輪在 afterAll 前中斷時留下的列（固定 urlHash 會撞 unique）
     await getDb().delete(externalArticles).where(like(externalArticles.url, `${URL_PREFIX}%`))
-    const [existing] = await getDb().select({ id: externalSources.id }).from(externalSources).where(eq(externalSources.slug, 'twse-announcements'))
-    if (existing) {
-      twseSourceId = existing.id
-      return
-    }
-    const [s] = await getDb().insert(externalSources).values({ slug: 'twse-announcements', displayName: 'Test (kf212)', kind: 'official-feed', tier: 2, config: {} }).returning()
+    // 這個來源列建了就不刪：articles-repo.db.test.ts 平行時也要用同一個 slug，
+    // 一邊刪掉時另一邊正要寫文章就撞外鍵（#272）。停用是為了不被撈進 corpus 與來源活動統計。
+    await getDb().insert(externalSources).values({ slug: 'twse-announcements', displayName: 'Test (kf212)', kind: 'official-feed', tier: 2, config: {}, enabled: false }).onConflictDoNothing({ target: externalSources.slug })
+    const [s] = await getDb().select({ id: externalSources.id }).from(externalSources).where(eq(externalSources.slug, 'twse-announcements'))
     if (!s)
-      throw new Error('failed to insert twse source')
+      throw new Error('failed to get twse source')
     twseSourceId = s.id
-    createdTwseSource = true
   })
 
   afterAll(async () => {
     await getDb().delete(externalArticles).where(like(externalArticles.url, `${URL_PREFIX}%`))
-    if (createdTwseSource)
-      await getDb().delete(externalSources).where(eq(externalSources.id, twseSourceId))
   })
 
   async function insertWithBody(source: string, title: string): Promise<void> {

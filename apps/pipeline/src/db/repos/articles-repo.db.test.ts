@@ -215,8 +215,11 @@ describe('getExternalArticlesByUrls (real DB)', () => {
   // #212：analyst 會看到證交所公告正文裡摘要沒寫的年增率句（keyFigures），judge 的底本要一樣看得到，
   // 否則有來源的數字會被判成捏造。
   it('證交所公告：摘要後面接上正文的年增率句', async () => {
-    const [existing] = await getDb().select({ id: externalSources.id }).from(externalSources).where(eq(externalSources.slug, 'twse-announcements'))
-    const twseId = existing?.id ?? (await getDb().insert(externalSources).values({ slug: 'twse-announcements', displayName: 'Test (kf212 judge)', kind: 'official-feed', tier: 2, config: {} }).returning({ id: externalSources.id }))[0]?.id
+    // 這個來源列建了就不刪：retriever.test.ts 平行時也要用同一個 slug，
+    // 一邊刪掉時另一邊正要寫文章就撞外鍵（#272）。停用是為了不被撈進 corpus 與來源活動統計。
+    await getDb().insert(externalSources).values({ slug: 'twse-announcements', displayName: 'Test (kf212 judge)', kind: 'official-feed', tier: 2, config: {}, enabled: false }).onConflictDoNothing({ target: externalSources.slug })
+    const [twse] = await getDb().select({ id: externalSources.id }).from(externalSources).where(eq(externalSources.slug, 'twse-announcements'))
+    const twseId = twse?.id
     if (!twseId)
       throw new Error('failed to get twse source')
     const url = `https://example.invalid/kf212-judge/${randomUUID()}`
@@ -227,8 +230,6 @@ describe('getExternalArticlesByUrls (real DB)', () => {
     }
     finally {
       await getDb().delete(externalArticles).where(eq(externalArticles.url, url))
-      if (!existing)
-        await getDb().delete(externalSources).where(eq(externalSources.id, twseId))
     }
   })
 
