@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 
+// 停接 Nasdaq 後快照沒有這兩個指數（#262、#266），範例寫它們會讓模型講出沒有出處的數字。
+describe('podcastWriter prompt — 範例只用快照仍有的序列', () => {
+  it('不提費城半導體指數與那斯達克綜合指數', () => {
+    expect(PODCAST_WRITER_SYSTEM_PROMPT).not.toMatch(/費城半導體|費半|那斯達克|納斯達克|那指|納指/)
+  })
+})
+
 describe('podcastWriter prompt — 子軸2 兜底保留（防誤刪）', () => {
   it('keeps the de-jargon framing + denylist interpolation', () => {
     expect(PODCAST_WRITER_SYSTEM_PROMPT).toContain('白話優先')
