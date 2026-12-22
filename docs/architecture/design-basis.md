@@ -157,4 +157,5 @@ Prompt 研究工具（從 YouTube 逐字稿等素材蒸餾分析框架、編成 
 | 0008 | [Prompt 研究工具拆成獨立 repo，介面是檔案](../adr/0008-split-prompt-research.md) |
 | 0009 | [觸發器以 Cloudflare Worker 為主、Actions schedule 為備援](../adr/0009-cron-trigger-via-cloudflare-worker.md) |
 | 0010 | [Podcast 語音只用 Azure Speech](../adr/0010-azure-tts-only.md) |
+| 0011 | [保留 corpus 背景庫](../adr/0011-keep-corpus.md) |
 | 0012 | [抓新聞與寫早報分成兩個 workflow](../adr/0012-split-news-refresh-from-daily-brief.md) |

@@ -68,7 +68,7 @@ CI（`.github/workflows/ci.yml`）跑上面全部指令，資料庫是 Postgres 
 
 ## 規則
 
-每行是一條規則的完整判斷依據，理由與機械化方式在 [程式碼規則](docs/rules/coding.md) 的同名標題下。標「待 lint 化」的規則有現成檢查可接、還沒接上。
+每行是一條規則的完整判斷依據，理由與機械化方式在 [程式碼規則](docs/rules/coding.md) 的同名標題下。
 
 <!-- BEGIN GENERATED RULES -->
 
@@ -111,7 +111,7 @@ CI（`.github/workflows/ci.yml`）跑上面全部指令，資料庫是 Postgres 
 |---|---|
 | 系統長什麼樣、為什麼這樣設計、不做什麼 | [設計依據](docs/architecture/design-basis.md) |
 | 每個重大取捨的完整理由 | [決策紀錄](docs/adr/) |
-| 規則的理由、待 lint 化的檢查 | [程式碼規則](docs/rules/coding.md) |
+| 規則的理由 | [程式碼規則](docs/rules/coding.md) |
 | 分支、commit、PR 流程與文件檢查 | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | 本機環境與資料庫 | [本機開發](docs/operations/local-dev.md) |
 | 對 production 套用 migration、資料庫角色 | [對 production 套用 migration](docs/operations/production-migration.md) |

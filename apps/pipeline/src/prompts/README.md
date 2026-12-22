@@ -1,6 +1,10 @@
 # apps/pipeline/src/prompts
 
-每個 LLM agent 送給模型的文字集中放在這個目錄，與 `apps/pipeline/src/agents/` 底下的 agent runner 邏輯分開。
+讀者：調整 agent prompt 的開發者與 AI coding agent
+型別：參考
+
+LLM agent 送給模型的文字集中放在這個目錄，與 `apps/pipeline/src/agents/` 底下的 agent runner 邏輯分開。
+例外是 `corpus-entity-summary`：它的 prompt 在 `apps/pipeline/src/corpus/entity-summary-prompt.ts`。
 分兩種檔：
 
 - `*.prompt.ts`：system prompt（與少數配套的 schema／輔助函式）。
@@ -35,6 +39,12 @@ analyst tier1／tier2、synthesizer、narrative-writer 共用，換場景時也�
 
 `market-reading.ts` 是 analyst tier1／tier2、synthesizer、narrative-writer、podcast-writer、viewpoints-debate 共用的判讀檢查（`MARKET_READING_SECTION`：法人買賣超拆項、通膨與利率定價、行情標籤基準、融資資料日、衝擊與信用的檢查問題），#150 取自 baguanomics 蒸餾的框架，換場景時也要一起換。
 
+`data-reading.ts` 是判讀市場數據的共用規則：資料日一致、只當背景的序列、利率路徑、目標區間的生效日與碼數。
+analyst tier1／tier2、synthesizer、editor、narrative-writer、podcast-writer、viewpoints-debate 使用；editor 不帶利率路徑，改帶目標區間那一段。換場景時也要一起換。
+
+`trend-attribution.ts` 是「轉述走向說法要標出處」的共用規則（`TREND_ATTRIBUTION_SECTION`）。
+analyst tier1／tier2、synthesizer、editor、narrative-writer、podcast-writer 使用，換場景時也要一起換。
+
 評測用的 judge prompt 不放這裡：judge 屬於量測工具，不是 production pipeline 的一部分。judge 在 `apps/pipeline/tools/eval/`（#33 從 v0 的 `apps/server/tools/eval/` 接回）。
 
 ## 換語言／市場
@@ -57,8 +67,8 @@ analyst tier1／tier2、synthesizer、narrative-writer 共用，換場景時也�
 - **`agents/` 以外、同樣會進到模型輸入的中文區塊**：`apps/pipeline/src/ingest/market-data/snapshot.ts`（市場數據快照）、
   `apps/pipeline/src/ingest/market-data/calendar.ts`（行事曆區塊）、`apps/pipeline/src/brief/official-announcements.ts`
   （官方公告區塊）產生的標題與說明文字寫在各自的資料格式化程式裡，沒有抽到這個目錄。
-- `apps/pipeline/src/db/news-categories.ts` 的 `ITEM_CATEGORY_LABEL`（新聞類別的中文標籤）會出現在 editor 的輸入裡；
-  它也是資料層的類別定義，所以留在 `apps/pipeline/src/db`。
+- `apps/pipeline/src/db/news-categories.ts` 的 `ITEM_CATEGORY_LABEL`（新聞類別的中文標籤）也在 editor 的輸入裡；
+  它同時是資料層的類別定義，所以留在 `apps/pipeline/src/db`。
 - `packages/shared/src/compliance.ts` 的 `FORBIDDEN_PHRASES`（投信投顧法禁用語，例如「建議買」
   「建議賣」）是中文字串，硬式攔截在合規檢查裡。
 - `apps/pipeline/src/ingest/market-data/` 有台灣專屬資料源（`twse-client.ts`、`taifex-client.ts`），
