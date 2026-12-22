@@ -35,9 +35,9 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 這些項目是刻意排除的範圍，不是漏做。清單見 [設計依據的〈不做的事〉](../architecture/design-basis.md#不做的事)。
 
-### agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者以 merge commit 合併（HIGH）
+### agent 不 push 到 `main`，也不自行 merge PR；PR 開進 `main`，只有維護者當次指明要 merge 的 PR 才由 agent 以 merge commit 合併（HIGH）
 
-合併時機與方式由維護者決定；`main` 的 ruleset 要求走 PR，直接 push 會被擋，但 merge 按鈕擋不住有權限的 agent。
+合併時機與方式由維護者決定；`main` 的 ruleset 要求走 PR，直接 push 會被擋，但 merge 按鈕擋不住有權限的 agent。授權只對當次指明的那個 PR 有效，不延續到下一個。
 
 ## LLM 與報告內容
 

@@ -82,7 +82,7 @@ CI（`.github/workflows/ci.yml`）跑上面全部指令，資料庫是 Postgres 
 - 不用 `--no-verify` 或任何方式跳過 husky 的 pre-commit 與 commit-msg hook；hook 擋下時修正內容再 commit（CRITICAL）
 - 不更換 `AGENTS.md`〈Tech Stack〉表裡的選型，也不引入表外的同類替代品；要換先開 issue（HIGH）
 - 實作碰到設計依據〈不做的事〉列出的項目（線上即時分析、註冊登入、agent 框架、OpenAI 相容端點、向量檢索、換後端語言等）時，停下來開 issue 或問維護者（HIGH）
-- agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者以 merge commit 合併（HIGH）
+- agent 不 push 到 `main`，也不自行 merge PR；PR 開進 `main`，只有維護者當次指明要 merge 的 PR 才由 agent 以 merge commit 合併（HIGH）
 **LLM 與報告內容**
 - 呼叫 LLM 只用 `ai` 套件的 `generateText` 加 `Output.object({ schema })`（HIGH）
 - `apps/web` 不 import 任何 LLM SDK，網站只讀 pipeline 寫進 Postgres 的結果（HIGH）

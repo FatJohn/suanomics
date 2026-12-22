@@ -8,10 +8,10 @@
 ## 流程
 
 1. 先有 issue。改動範圍、驗收條件寫在 issue 裡；要換 Tech Stack 或碰設計依據〈不做的事〉的項目，先在 issue 討論。
-2. 先 `git fetch`，再從 `origin/main` 開分支，命名 `<type>/<issue 編號>-<主題>`，`<type>` 用 commit 的 type（例如 `feat/21-skeleton`、`docs/28-rules-and-docs`）。
+2. 先 `git fetch`，再從 `origin/main` 開分支，命名 `<type>/<issue 編號>-<主題>`，`<type>` 用 commit 的 type（例如 `feat/21-skeleton`、`docs/28-rules-and-docs`）。維護者的 agent session 在 worktree 裡工作，分支用 `JohnShu/<issue 編號>`；沒有 issue 時用 `JohnShu/<主題>`。
 3. 小而頻繁地 commit，structural 與 behavioral 分開（見〈Commit〉）。
 4. push 分支、開 PR 進 `main`，說明寫清楚改了什麼、怎麼驗的、關聯的 issue。
-5. CI 的 `ci` 與 `gitleaks` 兩個 check 都綠，維護者 review 後以 merge commit 合併（不 squash）。agent 不自行 merge。
+5. CI 的 `ci` 與 `gitleaks` 兩個 check 都綠，維護者 review 後以 merge commit 合併（不 squash）。agent 不自行 merge，只有維護者當次指明要 merge 的 PR 才代為合併。
 
 ## Commit
 
