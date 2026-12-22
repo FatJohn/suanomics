@@ -19,13 +19,7 @@ metadata:
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-postgres
 ---
 
-**FIRST**: Use the parent `neon` skill for a Neon overview, getting started with Neon, Neon development best practices, and more.
-
-If the `neon` skill is not installed, fetch it from https://neon.com/docs/ai/skills/neon/SKILL.md or install it with:
-
-```bash
-neon skills -s neon -y
-```
+<!-- Modified from upstream: removed the instructions to use, fetch or install the parent `neon` skill, which this repo does not include (see .agents/skills/README.md). -->
 
 # Lakebase Postgres
 
