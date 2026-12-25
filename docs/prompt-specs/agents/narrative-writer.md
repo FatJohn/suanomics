@@ -642,6 +642,7 @@ Citations：
           "heading",
           "takeaway",
           "body",
+          "relatedNewsIds",
           "citationUrls"
         ],
         "additionalProperties": false

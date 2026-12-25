@@ -167,9 +167,8 @@ async function settleFinalize<A, B>(calls: [Promise<A>, Promise<B>]): Promise<[A
 }
 
 // 撐不起一段的新聞不寫進詳解（#282），改列線索，讀者才看得到選了它。文章沒產出時無從判斷，不列。
-// 有段落既沒標新聞也沒標 claim 時同樣不列：硬列會把寫過的新聞說成沒寫。
 function unplacedNews(analyzable: Decomposed[], narrative: Narrative | null, claims: readonly EvidenceClaim[]): BriefLead[] {
-  if (!narrative || narrative.sections.some(s => s.relatedNewsIds.length === 0 && s.claimIds.length === 0))
+  if (!narrative)
     return []
   // citationUrls 每段只留 3 個，被截掉的來源要從 claim 找回來。
   const claimUrls = new Map(claims.map(c => [c.id, c.evidenceRefs.flatMap(ref => ref.kind === 'citation' ? [ref.url] : [])] as const))

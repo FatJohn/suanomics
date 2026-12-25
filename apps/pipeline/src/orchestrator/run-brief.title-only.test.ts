@@ -187,10 +187,10 @@ describe('generateBrief 只有標題的新聞', () => {
       expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
     })
 
-    // 模型可以省略這兩個欄位；硬列會把寫過的新聞說成沒寫。
-    it('有段落沒標新聞也沒標 claim 時無從判斷，不列', async () => {
+    // 只寫盤面數據的段落沒有新聞可標，不能因此漏列其他沒寫進去的新聞。
+    it('段落只寫盤面數據、沒標新聞也沒標 claim 時照樣列', async () => {
       vi.mocked(callNarrativeWriter).mockResolvedValue(narrative([], []))
-      expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+      expect((await generateBrief(params())).leads?.map(l => l.url)).toEqual([ROBOT.url, ...FULL.map(n => n.url)])
     })
 
     it('網址不是 http(s) 時不列', async () => {

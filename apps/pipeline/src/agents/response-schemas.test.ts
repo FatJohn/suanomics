@@ -22,6 +22,14 @@ const RUNTIME_AGENT_SCHEMAS: [string, z.ZodType][] = [
   ['podcast-writer', schemas.PodcastWriterResponse],
 ]
 
+// 漏填會讓寫過的新聞被列成「沒有寫進詳解」，所以沒有新聞時要明確給空陣列。
+it('narrative-writer 每一段都要填 relatedNewsIds', () => {
+  const section = { heading: 'h', takeaway: 't', body: 'b', citationUrls: [] }
+  const parse = (s: object) => schemas.NarrativeWriterResponse.safeParse({ intro: 'i', outro: 'o', sections: [s] }).success
+  expect(parse(section)).toBe(false)
+  expect(parse({ ...section, relatedNewsIds: [] })).toBe(true)
+})
+
 // 官方文件列的 structured outputs 不支援關鍵字；model 的 400 要真端點才看得到，這裡先擋形狀。
 const UNSUPPORTED = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'maxItems', 'uniqueItems']
 

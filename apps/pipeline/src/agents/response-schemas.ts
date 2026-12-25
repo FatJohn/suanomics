@@ -113,14 +113,15 @@ export const EditorResponse = z.object({
 
 export const CounterpointsResponse = z.object({ points: z.array(z.string()) })
 
-// claimIds 與 relatedNewsIds 刻意 optional：沒東西可掛時省略，不要為了滿足 schema 硬掰 id。
+// claimIds 刻意 optional：沒東西可掛時省略，不要為了滿足 schema 硬掰 id。
+// relatedNewsIds 必填：沒寫進任何一段的新聞靠它判斷，漏填分不出是沒有還是忘了；沒有新聞時給空陣列。
 export const NarrativeWriterResponse = z.object({
   intro: z.string(),
   sections: z.array(z.object({
     heading: z.string(),
     takeaway: z.string(),
     body: z.string(),
-    relatedNewsIds: z.array(z.string()).optional(),
+    relatedNewsIds: z.array(z.string()),
     claimIds: z.array(z.string()).optional(),
     citationUrls: z.array(z.string()),
   })),
