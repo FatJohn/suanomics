@@ -24,6 +24,8 @@ export interface CallEditorParams {
   closureBlock?: string | null
   // 台股最近收盤時間框架（market-close-framing.ts）；算不出台股資料日時為空。
   marketCloseFraming?: string | null
+  // 上次輸出不能用的原因；有值代表這次是重試。
+  retryIssues?: string[]
   onCallRecord?: (r: LlmCallRecord) => void
 }
 
@@ -82,6 +84,10 @@ export function formatUserContent(p: CallEditorParams): string {
   if (p.marketCloseFraming) {
     lines.push('')
     lines.push(p.marketCloseFraming)
+  }
+  if (p.retryIssues && p.retryIssues.length > 0) {
+    lines.push('')
+    lines.push(EDITOR_USER_TEXT.retryFeedback(p.retryIssues))
   }
   return lines.join('\n')
 }

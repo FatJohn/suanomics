@@ -6,6 +6,7 @@ import {
   parseEditorOutput,
   sanitizeSelection,
   sanitizeStoryline,
+  selectionShortageIssue,
 } from './editor-output.js'
 
 const VALID_SELECTION = {
@@ -141,6 +142,32 @@ describe('parseEditorOutput — 兩層互不拖累', () => {
       expect(r.selection).toBeNull()
       expect(r.storyline).toEqual({ storylineTouches: [], resolveStorylines: [], newStorylines: [] })
     }
+  })
+})
+
+// #278：12/16、12/24 的選稿不能用時 log 沒寫原因，查不出是哪個欄位。
+describe('選稿不能用的原因', () => {
+  it.each([
+    ['當日論點過長', { dailyThesis: '論'.repeat(180) }, ['dailyThesis 有 180 字，上限 150']],
+    ['當日論點過短', { dailyThesis: '太短' }, ['dailyThesis 有 2 字，下限 10']],
+    ['選稿為空', { selectedNewsIds: [] }, ['selectedNewsIds 有 0 個，下限 1']],
+    ['主軸是空字串', { mainThemes: ['a', ''] }, ['mainThemes.1 有 0 字，下限 1']],
+    ['缺欄位與多個問題並列', { mainThemes: undefined, selectedNewsIds: [] }, ['mainThemes 不合格：Invalid input: expected array, received undefined', 'selectedNewsIds 有 0 個，下限 1']],
+  ])('%s', (_label, patch, issues) => {
+    const r = parseEditorOutput({ ...VALID, ...patch })
+    expect(r.selection).toBeNull()
+    expect(r.selectionIssues).toEqual(issues)
+  })
+
+  it('合格時沒有原因', () => {
+    expect(parseEditorOutput(VALID).selectionIssues).toEqual([])
+  })
+
+  it('編號不在候選裡時，寫出過濾後剩幾則與被濾掉的編號', () => {
+    expect(selectionShortageIssue({ ...VALID_SELECTION, selectedNewsIds: [1, 1, 98, 99, 98] }, [1, 2, 3]))
+      .toBe('selectedNewsIds 過濾後剩 1 則，下限 2；不在候選清單的編號：98、99')
+    expect(selectionShortageIssue({ ...VALID_SELECTION, selectedNewsIds: [1, 1] }, [1, 2, 3]))
+      .toBe('selectedNewsIds 過濾後剩 1 則，下限 2')
   })
 })
 

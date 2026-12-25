@@ -13,4 +13,13 @@ export const EDITOR_USER_TEXT = {
   marketSnapshotHeading: '## 市場數據快照（判斷市場是否大幅變動）',
   officialHeading: '## 主管機關公告（一手消息、判斷今日是否有政策事件）',
   officialNote: '★ 這是背景素材，**不保證出現在候選新聞清單裡**；只有清單裡真的存在的 id 才可寫進 selectedNewsIds。無論有沒有選到，都要把這裡的內容納入主軸與 dailyThesis 的判斷。',
+  // 選稿不能用的原因（#278）：同一句寫進執行紀錄，也在重試時給模型看。
+  tooLong: (field: string, actual: number, unit: string, limit: number) => `${field} 有 ${actual} ${unit}，上限 ${limit}`,
+  tooShort: (field: string, actual: number, unit: string, limit: number) => `${field} 有 ${actual} ${unit}，下限 ${limit}`,
+  invalidField: (field: string, message: string) => `${field} 不合格：${message}`,
+  tooFewCandidates: (left: number, limit: number, unknownIds: number[]) => `selectedNewsIds 過濾後剩 ${left} 則，下限 ${limit}${unknownIds.length > 0 ? `；不在候選清單的編號：${unknownIds.join('、')}` : ''}`,
+  unparsable: (message: string, finishReason: string | undefined) => `輸出無法解析：${message}${finishReason !== undefined ? `（finishReason：${finishReason}）` : ''}`,
+  charUnit: '字',
+  itemUnit: '個',
+  retryFeedback: (issues: string[]) => `# 你上次輸出的選稿不能用\n${issues.map(i => `- ${i}`).join('\n')}\n請修正上列問題，重新輸出完整的 JSON；selectedNewsIds 照職責 1 選 5-8 則，只能用候選清單裡的 id。`,
 }
