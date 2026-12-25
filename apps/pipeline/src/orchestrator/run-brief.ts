@@ -1,4 +1,4 @@
-import type { BriefLead, MarketBrief, Narrative } from '@suanomics/shared'
+import type { BriefLead, EvidenceClaim, MarketBrief, Narrative } from '@suanomics/shared'
 import type { AnalystOutput, DecomposerOutput, NewsItem, RetrievedArticle } from '../agents/types.js'
 import type { MarketContext } from '../ingest/market-data/context.js'
 import type { DailyProgress, RunStage } from './daily.js'
@@ -167,10 +167,13 @@ async function settleFinalize<A, B>(calls: [Promise<A>, Promise<B>]): Promise<[A
 }
 
 // 撐不起一段的新聞不寫進詳解（#282），改列線索，讀者才看得到選了它。文章沒產出時無從判斷，不列。
-function unplacedNews(analyzable: Decomposed[], narrative: Narrative | null): BriefLead[] {
-  if (!narrative)
+// 有段落既沒標新聞也沒標 claim 時同樣不列：硬列會把寫過的新聞說成沒寫。
+function unplacedNews(analyzable: Decomposed[], narrative: Narrative | null, claims: readonly EvidenceClaim[]): BriefLead[] {
+  if (!narrative || narrative.sections.some(s => s.relatedNewsIds.length === 0 && s.claimIds.length === 0))
     return []
-  const placed = new Set(narrative.sections.flatMap(s => [...s.relatedNewsIds, ...s.citationUrls]))
+  // citationUrls 每段只留 3 個，被截掉的來源要從 claim 找回來。
+  const claimUrls = new Map(claims.map(c => [c.id, c.evidenceRefs.flatMap(ref => ref.kind === 'citation' ? [ref.url] : [])] as const))
+  const placed = new Set(narrative.sections.flatMap(s => [...s.relatedNewsIds, ...s.citationUrls, ...s.claimIds.flatMap(id => claimUrls.get(id) ?? [])]))
   return analyzable
     .filter(({ news }) => !placed.has(news.id) && !placed.has(news.url) && isHttpUrl(news.url))
     .map(({ news }) => ({ title: news.title, url: news.url }))
@@ -269,6 +272,6 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
     calendarEvents: market.calendarEvents,
     calendarCoverage: market.calendarCoverage,
     claimLedger: claimLedger.claims,
-    ...(titleOnlyRule ? { leads: [...leads, ...unplacedNews(analyzable, narrative.narrative)] } : {}),
+    ...(titleOnlyRule ? { leads: [...leads, ...unplacedNews(analyzable, narrative.narrative, claimLedger.claims)] } : {}),
   }
 }

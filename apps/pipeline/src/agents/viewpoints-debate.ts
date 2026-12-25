@@ -6,6 +6,7 @@ import { VIEWPOINTS_DEBATE_USER_TEXT } from '../prompts/viewpoints-debate.user-c
 import { hasGarbledChars } from './_garbled-text.js'
 import { callAgent } from './call-agent.js'
 import { CostGateError } from './cost-gate.js'
+import { sentencesOf } from './narrative-gap-sentences.js'
 import { checkSentence } from './number-sources.js'
 import { dropWrongRateSteps } from './rate-steps.js'
 import { CounterpointsResponse } from './response-schemas.js'
@@ -18,7 +19,7 @@ export interface RunCounterpointsParams extends DebateMaterialArgs {
 const POINTS_MAX = 4
 
 function dropUnsourced(points: string[], pool: SourcePool): string[] {
-  const checked = points.map(point => ({ point, numbers: checkSentence(point, pool).unsourced }))
+  const checked = points.map(point => ({ point, numbers: sentencesOf(point).flatMap(s => checkSentence(s, pool).unsourced) }))
   const removed = checked.filter(c => c.numbers.length > 0)
   // 事件名與詳解的 narrative_unsourced_numbers 分開，詳解的刪句統計才不會混進反證。
   if (removed.length > 0)
@@ -40,6 +41,8 @@ export async function runCounterpoints(p: RunCounterpointsParams): Promise<strin
       .map(x => dropWrongRateSteps(x.trim(), p.marketSnapshot))
       .filter(x => x && checkCompliance(x) === null && !hasGarbledChars(x))
     const sourced = p.numberSources ? dropUnsourced(clean, p.numberSources) : clean
+    // 反證沒寫進報告時成品看不出原因，由這筆紀錄分辨是沒產出還是全被濾掉。
+    console.warn(JSON.stringify({ event: 'counterpoints', received: points.length, kept: sourced.length }))
     return sourced.slice(0, POINTS_MAX)
   }
   catch (err) {

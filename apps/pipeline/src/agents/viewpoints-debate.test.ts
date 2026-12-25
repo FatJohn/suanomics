@@ -69,6 +69,13 @@ describe('runCounterpoints', () => {
       expect(JSON.parse(logged ?? '{}')).toMatchObject({ removed: [{ numbers: [10.13] }] })
     })
 
+    // 差值只能由同一句的兩個數字算出；整則一起查會放行第二句憑空的 40。
+    it('一則有兩句時逐句檢查', async () => {
+      const pool = buildSourcePool([{ text: '外資買超 120 億元，投信買超 80 億元', source: null }])
+      mockPoints('外資買超 120 億元、投信買超 80 億元。自營商賣超 40 億元。')
+      expect(await runCounterpoints({ ...PARAMS, numberSources: pool })).toEqual([])
+    })
+
     it('沒給素材時不檢查', async () => {
       mockPoints('加權指數單週下跌 10.13%')
       expect(await runCounterpoints(PARAMS)).toHaveLength(1)
@@ -79,6 +86,12 @@ describe('runCounterpoints', () => {
   it('升息碼數與快照不符時拿掉碼數', async () => {
     mockPoints('Fed 升息 2 碼推升資金成本')
     expect(await runCounterpoints({ ...PARAMS, marketSnapshot: '- 聯邦資金利率目標區間上限：4.25%（2026-12-13、調整前 4%、2026-12-10 起調升 0.25 個百分點、即 1 碼）' })).toEqual(['Fed 升息推升資金成本'])
+  })
+
+  it('反證全被濾掉時留下則數紀錄', async () => {
+    mockPoints('佈局科技股')
+    expect(await runCounterpoints(PARAMS)).toEqual([])
+    expect(vi.mocked(console.warn).mock.calls.map(c => c[0])).toContain('{"event":"counterpoints","received":1,"kept":0}')
   })
 
   it('呼叫失敗時回空陣列，不往外丟', async () => {

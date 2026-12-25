@@ -162,7 +162,7 @@ describe('generateBrief 只有標題的新聞', () => {
 
   // #282：撐不起一段的新聞不寫進詳解，讀者仍要看得到它。
   describe('有送分析但沒寫進任何一段的新聞', () => {
-    const narrative = (relatedNewsIds: string[], citationUrls: string[]) => ({ narrative: { intro: 'i', outro: 'o', sections: [{ heading: 'h', takeaway: null, body: 'b', relatedNewsIds, claimIds: [], citationUrls }] } }) as never
+    const narrative = (relatedNewsIds: string[], citationUrls: string[], claimIds: string[] = []) => ({ narrative: { intro: 'i', outro: 'o', sections: [{ heading: 'h', takeaway: null, body: 'b', relatedNewsIds, claimIds, citationUrls }] } }) as never
 
     it('列進線索，接在只有標題的新聞後面', async () => {
       vi.mocked(callNarrativeWriter).mockResolvedValue(narrative(['1'], []))
@@ -172,6 +172,24 @@ describe('generateBrief 只有標題的新聞', () => {
 
     it('段落引用了它的網址就算寫進去了', async () => {
       vi.mocked(callNarrativeWriter).mockResolvedValue(narrative(['1'], ['https://gov.example.com/2']))
+      expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+    })
+
+    // 段落出處只留 3 個網址，被截掉的來源仍是這一段寫到的新聞。
+    it('段落的 claim 以它為來源就算寫進去了', async () => {
+      vi.mocked(callAnalystTier1).mockImplementation(async p => ({
+        primaryImpact: 'p',
+        reasoning: 'r',
+        claims: [{ id: 'x', kind: 'fact', claimType: 'dated-event', claim: `事件 ${p.newsId}`, evidenceRefs: [{ kind: 'citation', url: p.newsUrl ?? '' }], asOf: '2026-12-01', checks: [] }],
+        cascadeChains: [],
+      }))
+      vi.mocked(callNarrativeWriter).mockResolvedValue(narrative(['1'], [], ['c2']))
+      expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+    })
+
+    // 模型可以省略這兩個欄位；硬列會把寫過的新聞說成沒寫。
+    it('有段落沒標新聞也沒標 claim 時無從判斷，不列', async () => {
+      vi.mocked(callNarrativeWriter).mockResolvedValue(narrative([], []))
       expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
     })
 

@@ -159,7 +159,7 @@ function presentSources(citations: CitationLink[], news: readonly BriefNews[], l
     const n = byUrl.get(c.url)
     return { title: c.title, url: c.url, ...(n ? fromNews(n) : { sourceName: new URL(c.url).hostname.replace(/^www\./, ''), date: null, newsId: null }) }
   })
-  const selectedOnly = news.filter(n => n.selected && !leadUrls.has(n.url) && !listed.has(n.url) && listed.add(n.url)).map(n => ({
+  const selectedOnly = news.filter(n => n.selected && !leadUrls.has(safeHttpUrl(n.url) ?? '') && !listed.has(n.url) && listed.add(n.url)).map(n => ({
     title: redactBlockedSentences(n.title) || WITHHELD_NEWS_TITLE,
     url: safeHttpUrl(n.url),
     ...fromNews(n),
@@ -177,6 +177,7 @@ function presentLeads(brief: MarketBrief): CitationLink[] {
 
 export function presentBrief(date: string, brief: MarketBrief, news: readonly BriefNews[], audioUrl: string | null = null): BriefView {
   const citations = citationLinks(brief)
+  const leads = presentLeads(brief)
   return {
     date,
     headline: redactBlockedSentences(brief.headline) || `${date} 總經報告`,
@@ -185,8 +186,8 @@ export function presentBrief(date: string, brief: MarketBrief, news: readonly Br
     narrative: presentNarrative(brief, citations),
     viewpoints: presentViewpoints(brief),
     industries: presentIndustries(brief, citations),
-    sources: presentSources(citations, news, new Set((brief.leads ?? []).map(l => l.url))),
-    leads: presentLeads(brief),
+    sources: presentSources(citations, news, new Set(leads.map(l => l.url))),
+    leads,
     audioUrl: httpsUrl(audioUrl),
   }
 }

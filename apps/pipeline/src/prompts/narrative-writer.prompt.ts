@@ -175,7 +175,7 @@ export const NARRATIVE_CLAIM_LEDGER_INSTRUCTION = `
 - kind 為 \`inference\`／\`scenario\` 的是推論與情境、不是已發生的事實：可以採用它的判斷、
   但描述時不得寫成既成事實。
 - ledger 的 claim 文字**不要照抄成句**——它是給你核對數字與來源用的、文章仍照「具名數字紀律」自己寫。
-- 採用反證的段落、反證依據的 claim 也要列進該段的 claimIds。
+- 採用反證的段落、反證依據的 claim 也要列進該段的 claimIds，而且排在最前面（該段出處只取最前面的來源）。
 - ledger 不是數字的唯一來源：沒被 ledger 收錄的數字仍可用，規則照「具名數字紀律」（只能用 input 出現過的）。
 
 # 輸出 JSON schema（ledger 版、取代上面那份）

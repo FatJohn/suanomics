@@ -245,6 +245,15 @@ describe('presentBrief 線索清單', () => {
     expect(view.sources.map(s => s.url)).toEqual([CITE_A.url])
   })
 
+  it('標題被攔截而不列線索的選稿仍列在出處', () => {
+    const title = '建議買進台積電'
+    const selected = { id: 5, title, url: LEAD.url, publishedAt: null, sourceName: '來源站', selected: true }
+    const view = presentBrief('2095-01-01', { ...BASE, leads: [{ ...LEAD, title }] }, [selected])
+    expect(view.leads).toEqual([])
+    expect(view.sources.map(s => s.url)).toEqual([CITE_A.url, LEAD.url])
+    expect(view.sources[1]?.title).not.toContain('建議買進')
+  })
+
   it('標題有一部分被攔截時整則不列，不顯示截斷的標題', () => {
     expect(presentBrief('2095-01-01', { ...BASE, leads: [{ ...LEAD, title: '外資喊進AI股。分析師建議買進台積電' }] }, []).leads).toEqual([])
   })
