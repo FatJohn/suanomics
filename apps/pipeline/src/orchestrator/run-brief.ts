@@ -1,6 +1,5 @@
-import type { BriefLead, MarketBrief, Viewpoints } from '@suanomics/shared'
+import type { BriefLead, MarketBrief, Narrative } from '@suanomics/shared'
 import type { AnalystOutput, DecomposerOutput, NewsItem, RetrievedArticle } from '../agents/types.js'
-import type { RunViewpointsDebateParams } from '../agents/viewpoints-debate.js'
 import type { MarketContext } from '../ingest/market-data/context.js'
 import type { DailyProgress, RunStage } from './daily.js'
 import type { BriefNews, EditorStageResult } from './editor-stage.js'
@@ -20,7 +19,7 @@ import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { briefSourceMaterials, marketSourcePool } from '../agents/source-materials.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
 import { runTier2Fanout, stampTier1 } from '../agents/tier2-fanout.js'
-import { runViewpointsDebate } from '../agents/viewpoints-debate.js'
+import { runCounterpoints } from '../agents/viewpoints-debate.js'
 import { assembleDailyBrief, isHttpUrl } from '../brief/assemble.js'
 import { FANOUT, fanoutSettled } from './fanout.js'
 
@@ -158,7 +157,7 @@ async function analyzeNews(
 }
 
 // 不用 Promise.all：它在第一個 reject 就返回，其餘 LLM 呼叫會在 run 收尾後繼續計費且不進統計。
-async function settleFinalize<A, B, C>(calls: [Promise<A>, Promise<B>, Promise<C>]): Promise<[A, B, C]> {
+async function settleFinalize<A, B>(calls: [Promise<A>, Promise<B>]): Promise<[A, B]> {
   const results = await Promise.allSettled(calls)
   const rejected = results.filter(r => r.status === 'rejected').map(r => r.reason as unknown)
   const firstError = rejected.find(e => e instanceof LlmAccountError) ?? rejected.find(e => e instanceof DailyCostLimitExceededError) ?? rejected[0]
@@ -167,15 +166,14 @@ async function settleFinalize<A, B, C>(calls: [Promise<A>, Promise<B>, Promise<C
   return Promise.all(calls)
 }
 
-// 論點要標出依據的詳解段落，所以辯論要等 narrative 產出段落後才能跑。
-function debateAfterNarrative(
-  narrativeCall: Promise<Awaited<ReturnType<typeof callNarrativeWriter>>>,
-  p: Omit<RunViewpointsDebateParams, 'sections'>,
-): Promise<Viewpoints | null> {
-  return narrativeCall.then(n => runViewpointsDebate({
-    ...p,
-    sections: (n.narrative?.sections ?? []).map(s => ({ heading: s.heading, takeaway: s.takeaway, body: s.body })),
-  }))
+// 撐不起一段的新聞不寫進詳解（#282），改列線索，讀者才看得到選了它。文章沒產出時無從判斷，不列。
+function unplacedNews(analyzable: Decomposed[], narrative: Narrative | null): BriefLead[] {
+  if (!narrative)
+    return []
+  const placed = new Set(narrative.sections.flatMap(s => [...s.relatedNewsIds, ...s.citationUrls]))
+  return analyzable
+    .filter(({ news }) => !placed.has(news.id) && !placed.has(news.url) && isHttpUrl(news.url))
+    .map(({ news }) => ({ title: news.title, url: news.url }))
 }
 
 export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief> {
@@ -213,44 +211,45 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
 
   const finalized: NonNullable<DailyProgress['finalize']> = {}
   progress.finalize = finalized
-  const [viewpoints, narrative, { groupedChains, industries }] = await stage('finalize', () => {
-    const narrativeCall = callNarrativeWriter({
-      brief: assembled,
-      analystOutputs,
-      news: analyzable.map(s => s.news),
+  const [narrative, { groupedChains, industries }] = await stage('finalize', () => {
+    const numberSources = marketSourcePool(market, [buildMarketClosureBlock(date), marketCloseFraming], briefSourceMaterials({
+      news: p.news,
+      retrieved,
       citations: assembled.citations,
-      calendarBlock: market.calendarBlock,
-      officialBlock: market.officialBlock,
-      storylineBlock: editor.storylineBlock,
-      briefDate: date,
-      closureBlock: buildMarketClosureBlock(date),
-      marketCloseFraming,
-      marketSnapshot: market.snapshotBlock,
+      chains: mergedChains,
       leadTitles,
-      claimLedger: claimLedger.claims,
-      numberSources: marketSourcePool(market, [buildMarketClosureBlock(date), marketCloseFraming], briefSourceMaterials({
-        news: p.news,
-        retrieved,
+      storylineBlock: editor.storylineBlock,
+    }))
+    const writeNarrative = async () => {
+      let counterpoints: string[] = []
+      if (thesis) {
+        counterpoints = await runCounterpoints({ thesis, headline: assembled.headline, summary: assembled.summary, marketSnapshot: market.snapshotBlock, leadTitles, marketCloseFraming, cascadeChains: mergedChains, claimLedger: claimLedger.claims, numberSources })
+        finalized.counterpoints = counterpoints
+      }
+      const result = await callNarrativeWriter({
+        brief: assembled,
+        analystOutputs,
+        news: analyzable.map(s => s.news),
         citations: assembled.citations,
-        chains: mergedChains,
-        leadTitles,
+        calendarBlock: market.calendarBlock,
+        officialBlock: market.officialBlock,
         storylineBlock: editor.storylineBlock,
-      })),
-      ...(editor.selection?.mainThemes ? { mainThemes: editor.selection.mainThemes } : {}),
-      ...(thesis ? { dailyThesis: thesis } : {}),
-    }).then((r) => {
-      finalized.narrative = r
-      return r
-    })
-    const viewpointsCall = thesis
-      ? debateAfterNarrative(narrativeCall, { thesis, headline: assembled.headline, summary: assembled.summary, marketSnapshot: market.snapshotBlock, leadTitles, marketCloseFraming, cascadeChains: mergedChains, claimLedger: claimLedger.claims }).then((r) => {
-          finalized.viewpoints = r
-          return r
-        })
-      : Promise.resolve(null)
+        briefDate: date,
+        closureBlock: buildMarketClosureBlock(date),
+        marketCloseFraming,
+        marketSnapshot: market.snapshotBlock,
+        leadTitles,
+        claimLedger: claimLedger.claims,
+        numberSources,
+        counterpoints,
+        ...(editor.selection?.mainThemes ? { mainThemes: editor.selection.mainThemes } : {}),
+        ...(thesis ? { dailyThesis: thesis } : {}),
+      })
+      finalized.narrative = result
+      return result
+    }
     return settleFinalize([
-      viewpointsCall,
-      narrativeCall,
+      writeNarrative(),
       tagChainForceGroups({ chains: assembled.cascadeChains ?? [], forceNames: assembled.affectedIndustries.map(i => i.name) }).then(async (groupedChains) => {
         finalized.groupedChains = groupedChains
         const industries = await attachIndustryCitations({ industries: assembled.affectedIndustries, chains: groupedChains, citations: assembled.citations })
@@ -265,12 +264,11 @@ export async function generateBrief(p: GenerateBriefParams): Promise<MarketBrief
     affectedIndustries: industries,
     cascadeChains: groupedChains,
     narrative: narrative.narrative ?? null,
-    viewpoints,
     newsTitlesById: Object.fromEntries(analyzable.map(s => [s.news.id, s.news.title])),
     dataFreshness: market.dataFreshness,
     calendarEvents: market.calendarEvents,
     calendarCoverage: market.calendarCoverage,
     claimLedger: claimLedger.claims,
-    ...(titleOnlyRule ? { leads } : {}),
+    ...(titleOnlyRule ? { leads: [...leads, ...unplacedNews(analyzable, narrative.narrative)] } : {}),
   }
 }

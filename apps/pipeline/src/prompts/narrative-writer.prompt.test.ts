@@ -214,3 +214,40 @@ describe('takeaway 一句話結論', () => {
     expect(NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT).toContain('"takeaway"')
   })
 })
+
+// #282：舊指示的「3 段最自然」加全文字數下限算下來就是三段，素材不夠時會湊段數。
+describe('段數由站得住的主線決定', () => {
+  const PROMPTS = [['平日', NARRATIVE_WRITER_SYSTEM_PROMPT], ['週末', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT]] as const
+
+  it.each(PROMPTS)('%s prompt 沒有偏好的段數與全文字數下限', (_, prompt) => {
+    expect(prompt).not.toMatch(/3 段最自然|1500|2500|2-4 段|2-3 個/)
+    expect(prompt).toContain('不為了湊段數或字數加段')
+  })
+
+  it('撐不起一段的新聞不寫，範例也示範略過一則', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('線索')
+    const shots = NARRATIVE_WRITER_SYSTEM_PROMPT.split('# 範例（few-shot）')[1] ?? ''
+    const [input, output] = shots.split('## 輸出示例')
+    expect(input).toContain('n-visa')
+    expect(output?.split('```')[0]?.match(/"relatedNewsIds": \[.*\]/g)?.join('')).not.toContain('n-visa')
+  })
+
+  it('user content 的主軸指示不要求固定段數', () => {
+    const base = { brief: { headline: 'h', summary: 's', citations: [] } as unknown as MarketBrief, analystOutputs: [], news: [], citations: [], briefDate: '2026-12-22' }
+    for (const p of [base, { ...base, mainThemes: ['主軸'] }])
+      expect(formatUserContent(p, false)).toContain('不湊段數')
+  })
+})
+
+describe('反證寫進它反駁的段落，結尾寫改判條件', () => {
+  it('要求至少採用一則、寫在同一段，不另開反方段', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('## 反證素材')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('至少採用一則')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('不另開一段')
+  })
+
+  it('outro 要寫目前的判斷與改判條件', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('目前的判斷')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('改判條件')
+  })
+})

@@ -59,6 +59,8 @@ export interface CallNarrativeWriterParams {
   mainThemes?: string[]
   // 本日論點脊椎、intro 立論／sections 用內容承接／outro 回到主線收尾（措辭見 formatUserContent）
   dailyThesis?: string
+  // 能反駁本日論點的反證，由強到弱；缺或空則略過，文章照常寫
+  counterpoints?: readonly string[]
   // 時間框架：報告日 D（'YYYY-MM-DD'）、用於相對時間標籤 + 取代 new Date()
   briefDate: string
   // 市場收盤時間框架 block（台股結構化錨）；orchestrator 注入、缺則略過
@@ -310,6 +312,12 @@ export function formatUserContent(p: CallNarrativeWriterParams, withLedger: bool
     lines.push(NARRATIVE_WRITER_USER_TEXT.mainThemesInstructionMissing)
   }
   lines.push('')
+  if (p.counterpoints && p.counterpoints.length > 0) {
+    lines.push(NARRATIVE_WRITER_USER_TEXT.counterpointsHeading(p.counterpoints.length))
+    p.counterpoints.forEach((c, i) => lines.push(`${i + 1}. ${c}`))
+    lines.push(NARRATIVE_WRITER_USER_TEXT.counterpointsInstruction)
+    lines.push('')
+  }
   lines.push('## 1. Synthesizer brief')
   lines.push(`headline: ${p.brief.headline}`)
   lines.push(`summary: ${p.brief.summary}`)

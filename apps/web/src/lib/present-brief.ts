@@ -11,7 +11,7 @@ export interface BriefNews { id: number, title: string, url: string, publishedAt
 export interface SourceView { title: string, url: string | null, sourceName: string, date: string | null, newsId: number | null }
 export type IndustryView = Pick<MarketBrief['affectedIndustries'][number], 'name' | 'direction' | 'confidence' | 'reasoning'> & { citations: CitationLink[] }
 
-// section：讀者看到的「詳解 N」序號；'overall'＝整體性論點；null＝舊報告沒有參照，不標。
+// section：讀者看到的第幾段，頁面用它連到該段；'overall'＝整體性論點；null＝舊報告沒有參照，不標。
 export interface ViewpointView { text: string, section: number | 'overall' | null }
 
 export interface BriefView {
@@ -27,7 +27,7 @@ export interface BriefView {
   viewpoints: { supportPoints: ViewpointView[], riskPoints: ViewpointView[], netRead: string } | null
   industries: IndustryView[]
   sources: SourceView[]
-  // 只有標題、沒檢索到文件的選稿：只列標題與連結，不附任何說明。
+  // 沒寫進詳解的選稿：只列標題與連結，不附任何說明。
   leads: CitationLink[]
   audioUrl: string | null
 }
@@ -72,7 +72,7 @@ function presentNarrative(brief: MarketBrief, citations: CitationLink[]): BriefV
       if (!body)
         return []
       return [{
-        heading: redactBlockedSentences(s.heading),
+        heading: redactBlockedSentences(s.heading) || '詳解',
         takeaway: redactBlockedSentences(s.takeaway ?? ''),
         body,
         citations: s.citationUrls.flatMap((u) => {
@@ -86,7 +86,7 @@ function presentNarrative(brief: MarketBrief, citations: CitationLink[]): BriefV
 }
 
 // 原始段落號（1 起算）→ 讀者看到的序號。本文整段被攔截的段落不輸出（presentNarrative），
-// 後面的段落序號會往前補，參照要跟著換，否則「見詳解 3」會跳到別段。
+// 後面的段落序號會往前補，參照要跟著換，否則「見該段」會跳到別段。
 function displayedSectionNumbers(brief: MarketBrief): Map<number, number> {
   const map = new Map<number, number>()
   brief.narrative?.sections.forEach((s, i) => {
@@ -146,7 +146,7 @@ function httpsUrl(url: string | null): string | null {
 
 // 引用依報告順序在前，沒被引用的選稿接在後面；同網址只列一次（#146 項目 4）。
 // 引用對不到新聞表時（非新聞資料源）來源名退回網域，沒有日期。
-// 線索的選稿未據以分析，已在線索段列出，不再列成出處。
+// 線索的選稿已在線索段列出，沒被引用就不再列成出處。
 function presentSources(citations: CitationLink[], news: readonly BriefNews[], leadUrls: ReadonlySet<string>): SourceView[] {
   const byUrl = new Map<string, BriefNews>()
   for (const n of news) {

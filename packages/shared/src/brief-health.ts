@@ -112,7 +112,8 @@ export function summarizeClaimLedger(ledger: unknown): ClaimLedgerHealth | null 
 export interface BriefContentHealth {
   narrative: boolean
   dailyThesis: boolean
-  viewpoints: boolean
+  /** `null` = 這份報告沒有 viewpoints 欄位（#282 起反證寫進文章），不算不健康。 */
+  viewpoints: boolean | null
   podcast: boolean
   audio: boolean
   /** `null` = 這份報告沒有 claimLedger 欄位（或根本沒有這份報告）。 */
@@ -128,7 +129,7 @@ function pick(v: unknown, key: string): unknown {
  *
  * **欄位名字一律關在這裡**：呼叫端只傳三個 jsonb／text 欄位進來，拼錯 key 的機會就只剩
  * 這一處，而這一處有測試。缺報（row 不存在）時三個參數都是 undefined，旗標全 false、
- * claims 為 null——與「報告存在但內容是空的」在數值上長得一樣，兩者由呼叫端的 `exists`
+ * viewpoints 與 claims 為 null——與「報告存在但內容是空的」在數值上長得一樣，兩者由呼叫端的 `exists`
  * 分開，不在這裡混判。
  */
 export function summarizeBriefContent(p: {
@@ -136,10 +137,11 @@ export function summarizeBriefContent(p: {
   podcastJson: unknown
   podcastAudioPath: unknown
 }): BriefContentHealth {
+  const viewpoints = pick(p.briefJson, 'viewpoints')
   return {
     narrative: hasNarrativeContent(pick(p.briefJson, 'narrative')),
     dailyThesis: hasThesisContent(pick(p.briefJson, 'dailyThesis')),
-    viewpoints: hasViewpointsContent(pick(p.briefJson, 'viewpoints')),
+    viewpoints: viewpoints === undefined ? null : hasViewpointsContent(viewpoints),
     podcast: hasPodcastContent(p.podcastJson),
     audio: hasAudioPath(p.podcastAudioPath),
     claims: summarizeClaimLedger(pick(p.briefJson, 'claimLedger')),

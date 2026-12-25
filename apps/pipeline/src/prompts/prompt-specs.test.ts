@@ -26,7 +26,7 @@ import { NEWS_TAGGER_SYSTEM_PROMPT } from './news-tagger.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
 import { THINKING_METHODS } from './thinking-methods.js'
-import { NET_READ_PROMPT, RISK_PROMPT, SUPPORT_PROMPT } from './viewpoints-debate.prompt.js'
+import { COUNTERPOINT_PROMPT } from './viewpoints-debate.prompt.js'
 
 // 產生 docs/prompt-specs/agents/<agent>.md：baguanomics 讀的「目標 prompt 規格」（ADR 0008）。
 // prompt 全文、schema 與禁用語都直接取自程式常數，file snapshot 不符時 CI 的 pnpm -r test 會紅，
@@ -80,8 +80,8 @@ const SPECS: Record<AgentName, AgentSpec> = {
   'editor': { frameStyle: 'none', prompts: { EDITOR_SYSTEM_PROMPT }, schemas: { EditorResponse: schemas.EditorResponse }, thinkingMethods: THINKING_METHODS },
   'viewpoints-debate': {
     frameStyle: 'none',
-    prompts: { SUPPORT_PROMPT, RISK_PROMPT, NET_READ_PROMPT },
-    schemas: { ViewpointsPointsResponse: schemas.ViewpointsPointsResponse, ViewpointsNetReadResponse: schemas.ViewpointsNetReadResponse },
+    prompts: { COUNTERPOINT_PROMPT },
+    schemas: { CounterpointsResponse: schemas.CounterpointsResponse },
   },
   'narrative-writer': {
     frameStyle: 'none',

@@ -1,6 +1,6 @@
 import { BACKGROUND_ONLY_LABEL } from '../ingest/market-data/series-config.js'
 
-// 會把市場數據快照寫成因果句或利率判讀的 agent 共用（analyst tier1／tier2、synthesizer、narrative-writer、辯論三個 agent、podcast-writer；editor 不帶利率路徑）。
+// 會把市場數據快照寫成因果句或利率判讀的 agent 共用（analyst tier1／tier2、synthesizer、narrative-writer、viewpoints-debate、podcast-writer；editor 不帶利率路徑）。
 // #113：2026-11-26 的報告把 11/25 的融資融券寫成 11/24 大漲的「同期」數字（G5），
 // 並在 2 年期殖利率高於有效聯邦資金利率時仍以降息為框架（G3）。
 // #240：#174 曾允許拿 2 年期殖利率與政策利率的差距寫成「方向一致」，12/7 影子報告照寫，被判為沒有來源的方向推論，
