@@ -251,3 +251,28 @@ describe('反證寫進它反駁的段落，結尾寫改判條件', () => {
     expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('改判條件')
   })
 })
+
+// 2026-12-23 的新舊版比較：分析句尾接了「素材未涵蓋」，整句被缺口句檢查刪掉，產業分析跟著消失。
+describe('分析句不帶素材缺口，結論強度前後一致', () => {
+  const shots = NARRATIVE_WRITER_SYSTEM_PROMPT.split('# 範例（few-shot）')[1] ?? ''
+
+  it('要求保留產業傳導，且不把缺口接在分析句後面', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('整句會被系統刪掉')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('優先寫出輸入已有的台股產業傳導')
+  })
+
+  it('intro、heading、takeaway 不得比 body 肯定', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('不得比 body 肯定')
+  })
+
+  it('範例不預告段數，導讀與結論句也不寫 body 已打折的「整條」', () => {
+    const output = shots.split('## 輸出示例')[1] ?? ''
+    expect(output).not.toContain('以下兩個主題')
+    for (const m of output.matchAll(/"(?:intro|heading|takeaway)": "([^"]*)"/g))
+      expect(m[1]).not.toContain('整條')
+  })
+
+  it('沒有共同影響管道的新聞不併成一段', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('共用同一個具體的影響管道')
+  })
+})

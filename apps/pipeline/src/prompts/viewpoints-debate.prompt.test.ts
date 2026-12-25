@@ -16,6 +16,11 @@ describe('反證 system prompt', () => {
   })
 
   // 超過 4 則時程式保留前 4 則，寫文章的步驟也優先採用第一則，順序要有意義。
+  it('反證要針對論點自己的主張，素材缺口不算反證', () => {
+    expect(COUNTERPOINT_PROMPT).toContain('論點沒有主張的事')
+    expect(COUNTERPOINT_PROMPT).toContain('不是反證')
+  })
+
   it('要求由強到弱排序', () => {
     expect(COUNTERPOINT_PROMPT).toContain('由強到弱')
   })
