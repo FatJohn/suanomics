@@ -1,7 +1,8 @@
 import type { LlmCallRecord } from '../agents/call-agent.js'
-import { generateText, NoObjectGeneratedError } from 'ai'
+import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, TypeValidationError } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DailyCostGate, DailyCostLimitExceededError, getDailyCostGate } from '../agents/cost-gate.js'
+import { EditorResponse } from '../agents/response-schemas.js'
 import { getRecentBriefSummaries, selectNewsForBrief } from '../db/repos/news-repo.js'
 import { getOpenStorylines } from '../db/repos/storylines-repo.js'
 import { EMPTY_MARKET_CONTEXT } from '../ingest/market-data/context.js'
@@ -53,7 +54,7 @@ describe('selectNewsViaEditor 選稿不能用時重試', () => {
     expect(issueLogs()).toEqual([{ event: 'editor_selection_unusable', date: '2026-11-09', attempt: 1, issues: [issue] }])
     expect(promptOf(0)).not.toContain('上次輸出')
     expect(promptOf(1).startsWith(promptOf(0))).toBe(true)
-    expect(promptOf(1)).toContain(`- ${issue}`)
+    expect(promptOf(1)).toContain(`\n# 你上次輸出的選稿不能用\n- ${issue}\n`)
     expect(out.news.map(n => n.id)).toEqual([2, 1])
     expect(out.selection?.dailyThesis).toBe(GOOD.dailyThesis)
     expect(out.storyline?.storylineTouches.map(t => t.note)).toEqual(['第二次的進展'])
@@ -84,6 +85,36 @@ describe('selectNewsViaEditor 選稿不能用時重試', () => {
     reply(GOOD)
     expect((await selectNewsViaEditor(params)).selection?.ok).toBe(true)
     expect(issueLogs()).toEqual([expect.objectContaining({ issues: ['輸出無法解析：could not parse（finishReason：length）'] })])
+  })
+
+  it('輸出不符回應格式時，原因寫出是哪個欄位', async () => {
+    const value = { ...GOOD, dailyThesis: undefined, selectedNewsIds: '1,2' }
+    const cause = TypeValidationError.wrap({ value, cause: EditorResponse.safeParse(value).error })
+    generate.mockRejectedValueOnce(new NoObjectGeneratedError({ message: 'response did not match schema', cause, response: {} as never, usage: usage as never, finishReason: 'stop' }))
+    reply(GOOD)
+    await selectNewsViaEditor(params)
+    expect(issueLogs()).toEqual([expect.objectContaining({ issues: [
+      'dailyThesis 不合格：Invalid input: expected string, received undefined',
+      'selectedNewsIds 不合格：Invalid input: expected array, received string',
+    ] })])
+  })
+
+  it('模型沒有回任何文字時，記原因並重試', async () => {
+    generate.mockResolvedValueOnce({
+      usage,
+      get output() {
+        throw new NoOutputGeneratedError({ message: 'no output' })
+      },
+    } as never)
+    reply(GOOD)
+    expect((await selectNewsViaEditor(params)).selection?.ok).toBe(true)
+    expect(issueLogs()).toEqual([expect.objectContaining({ issues: ['輸出無法解析：no output'] })])
+  })
+
+  it('兩次都不合格、第二次沒有故事線時，保留第一次的故事線', async () => {
+    reply(TOO_LONG)
+    reply({ ...TOO_LONG, storylineTouches: [] })
+    expect((await selectNewsViaEditor(params)).storyline?.storylineTouches.map(t => t.note)).toEqual(['第一次的進展'])
   })
 
   it('重試那次呼叫失敗時退回依時間挑新聞，保留第一次的故事線', async () => {

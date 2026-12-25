@@ -21,5 +21,5 @@ export const EDITOR_USER_TEXT = {
   unparsable: (message: string, finishReason: string | undefined) => `輸出無法解析：${message}${finishReason !== undefined ? `（finishReason：${finishReason}）` : ''}`,
   charUnit: '字',
   itemUnit: '個',
-  retryFeedback: (issues: string[]) => `## 你上次輸出的選稿不能用\n${issues.map(i => `- ${i}`).join('\n')}\n請修正上列問題，重新輸出完整的 JSON；selectedNewsIds 照職責 1 選 5-8 則，只能用候選清單裡的 id。`,
+  retryFeedback: (issues: string[]) => `# 你上次輸出的選稿不能用\n${issues.map(i => `- ${i}`).join('\n')}\n請修正上列問題，重新輸出完整的 JSON；selectedNewsIds 照職責 1 選 5-8 則，只能用候選清單裡的 id。`,
 }

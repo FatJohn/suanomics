@@ -5,6 +5,7 @@ import type { SourcedStorylineState } from '../agents/storyline-sources.js'
 import type { CandidateBasis, RelevanceCandidate } from '../db/repos/news-repo.js'
 import type { MarketContext } from '../ingest/market-data/context.js'
 import { NoObjectGeneratedError, NoOutputGeneratedError } from 'ai'
+import { z } from 'zod'
 import { CostGateError } from '../agents/cost-gate.js'
 import { sanitizeSelection, sanitizeStoryline, selectionShortageIssue } from '../agents/editor-output.js'
 import { callEditor } from '../agents/editor.js'
@@ -49,11 +50,19 @@ interface SelectNewsParams {
 
 interface EditorDecision { selection: SanitizedSelection | null, storyline: EditorStorylineState | null }
 
-function unusableOutputIssue(err: unknown): string | null {
-  if (NoObjectGeneratedError.isInstance(err))
-    return EDITOR_USER_TEXT.unparsable(err.message, err.finishReason)
-  return NoOutputGeneratedError.isInstance(err) ? EDITOR_USER_TEXT.unparsable(err.message, undefined) : null
+/** 錯誤代表模型的輸出不能用時回原因，其他錯誤回 null。 */
+function unusableOutputIssues(err: unknown): string[] | null {
+  if (NoObjectGeneratedError.isInstance(err)) {
+    // 不符回應格式時 SDK 的 message 是固定字串，欄位在內層的 zod 錯誤裡。
+    const root = err.cause instanceof Error ? err.cause.cause : undefined
+    return root instanceof z.core.$ZodError
+      ? root.issues.map(i => EDITOR_USER_TEXT.invalidField(i.path.join('.'), i.message))
+      : [EDITOR_USER_TEXT.unparsable(err.message, err.finishReason)]
+  }
+  return NoOutputGeneratedError.isInstance(err) ? [EDITOR_USER_TEXT.unparsable(err.message, undefined)] : null
 }
+
+const hasStorylineChange = (st: EditorStorylineState): boolean => st.storylineTouches.length + st.resolveStorylines.length + st.newStorylines.length > 0
 
 // 選稿不能用時帶著原因重試一次（#278）。API 錯誤與 timeout 不在這裡重試：callAgent 已處理過。
 async function decideWithRetry(date: string, input: CallEditorParams, snapshot: string | null): Promise<EditorDecision> {
@@ -65,22 +74,23 @@ async function decideWithRetry(date: string, input: CallEditorParams, snapshot: 
       const parsed = dropWrongRateSteps(await callEditor(attempt > 1 ? { ...input, retryIssues: issues } : input), snapshot)
       if (parsed.schemaDroppedEntries > 0)
         console.warn(`[editor] storyline 層丟棄 ${parsed.schemaDroppedEntries} 筆不合 schema 的項目`)
-      storyline = parsed.storyline
       const selection = parsed.selection ? sanitizeSelection(parsed.selection, candidateIds) : null
       if (selection?.ok)
-        return { selection, storyline }
+        return { selection, storyline: parsed.storyline }
+      if (storyline === null || hasStorylineChange(parsed.storyline))
+        storyline = parsed.storyline
       issues = parsed.selection ? [selectionShortageIssue(parsed.selection, candidateIds)] : parsed.selectionIssues
     }
     catch (err) {
-      const issue = unusableOutputIssue(err)
-      if (issue === null) {
+      const outputIssues = unusableOutputIssues(err)
+      if (outputIssues === null) {
         // 重試的呼叫失敗時，第一次輸出的故事線判斷仍要寫回。
         if (storyline === null || err instanceof CostGateError)
           throw err
         console.warn('[editor] 重試失敗：', err instanceof Error ? err.message : String(err))
         break
       }
-      issues = [issue]
+      issues = outputIssues
     }
     console.warn(JSON.stringify({ event: 'editor_selection_unusable', date, attempt, issues }))
   }
