@@ -30,6 +30,20 @@ describe('extractArticleText', () => {
     const html = `<html><body><article><p>台積電本季財報優於市場預期、半導體產業展現明顯的復甦跡象與動能。</p></article></body></html>`
     expect(extractArticleText(html)).toBe('台積電本季財報優於市場預期、半導體產業展現明顯的復甦跡象與動能。')
   })
+
+  // 外部頁面不可信：巢狀過深時舊版 domutils 會 RangeError，整篇正文就丟了。
+  it('巢狀很深的內文照樣抽得出文字', () => {
+    const depth = 20_000
+    const text = '這是一段長度足夠通過最低字數門檻的公告內容，內文被包在很多層標籤裡面。'
+    const html = `<body><p>${'<span>'.repeat(depth)}${text}${'</span>'.repeat(depth)}</p></body>`
+    expect(extractArticleText(html)).toBe(text)
+  })
+
+  // parse5 8.1.1 之前會把兩個低位 surrogate 併成超出範圍的 code point 而丟 RangeError。
+  it('連續的低位 surrogate 不會讓解析失敗', () => {
+    const text = '這是一段長度足夠通過最低字數門檻的公告內容，後面接著不成對的字元，仍要能解析。'
+    expect(extractArticleText(`<body><p>${text}</p>\uDC00\uDC00</body>`)).toBe(text)
+  })
 })
 
 // **呼叫失敗**與**呼叫成功但沒有內容**
