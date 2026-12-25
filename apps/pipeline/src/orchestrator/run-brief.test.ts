@@ -11,7 +11,7 @@ import { checkSentence } from '../agents/number-sources.js'
 import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
 import { runTier2Fanout } from '../agents/tier2-fanout.js'
-import { runViewpointsDebate } from '../agents/viewpoints-debate.js'
+import { runCounterpoints } from '../agents/viewpoints-debate.js'
 import { assembleDailyBrief } from '../brief/assemble.js'
 import { EMPTY_MARKET_CONTEXT } from '../ingest/market-data/context.js'
 import { generateBrief } from './run-brief.js'
@@ -126,16 +126,45 @@ describe('generateBrief', () => {
     expect(p.progress.analystOutputs?.map(a => a.newsId)).toEqual(['1'])
   })
 
-  // 論點要標出依據的詳解段落，辯論得在 narrative 之後跑、拿到段落。
-  it('正反觀點拿到 narrative 的詳解段落', async () => {
-    const section = { heading: '小標', takeaway: '結論', body: '內文', relatedNewsIds: [], claimIds: [], citationUrls: ['https://e.com/1'] }
-    vi.mocked(callSynthesizer).mockResolvedValue({} as never)
-    vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', dailyThesis: '主軸', citations: [], affectedIndustries: [], cascadeChains: [] } as never)
-    vi.mocked(tagChainForceGroups).mockResolvedValue([])
-    vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: { intro: 'i', sections: [section], outro: 'o' } } as never)
-    vi.mocked(runViewpointsDebate).mockResolvedValue(null)
-    await generateBrief(params().p)
-    expect(vi.mocked(runViewpointsDebate).mock.calls[0]?.[0].sections).toEqual([{ heading: '小標', takeaway: '結論', body: '內文' }])
+  describe('反證先於文章', () => {
+    beforeEach(() => {
+      vi.mocked(callSynthesizer).mockResolvedValue({} as never)
+      vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', dailyThesis: '主軸', citations: [], affectedIndustries: [], cascadeChains: [] } as never)
+      vi.mocked(tagChainForceGroups).mockResolvedValue([])
+      vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: null } as never)
+    })
+
+    it('反證交給寫文章的步驟，兩邊拿到同一份數字素材，報告不含正反觀點', async () => {
+      vi.mocked(runCounterpoints).mockResolvedValue(['反證一'])
+      const { p } = params()
+      const brief = await generateBrief(p)
+      const narrativeParams = vi.mocked(callNarrativeWriter).mock.calls[0]?.[0]
+      expect(narrativeParams?.counterpoints).toEqual(['反證一'])
+      expect(narrativeParams?.numberSources).toBeDefined()
+      expect(vi.mocked(runCounterpoints).mock.calls[0]?.[0].numberSources).toBe(narrativeParams?.numberSources)
+      expect(brief).not.toHaveProperty('viewpoints')
+      expect(p.progress.finalize?.counterpoints).toEqual(['反證一'])
+    })
+
+    it('反方步驟沒有產出時文章照常產出', async () => {
+      const narrative = { intro: 'i', sections: [], outro: 'o' }
+      vi.mocked(runCounterpoints).mockResolvedValue([])
+      vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative } as never)
+      expect((await generateBrief(params().p)).narrative).toEqual(narrative)
+    })
+
+    it('反方步驟觸發花費閘時往外丟，不再呼叫寫文章的步驟', async () => {
+      vi.mocked(runCounterpoints).mockRejectedValue(new DailyCostLimitExceededError(1, 2))
+      await expect(generateBrief(params().p)).rejects.toBeInstanceOf(DailyCostLimitExceededError)
+      expect(callNarrativeWriter).not.toHaveBeenCalled()
+    })
+
+    it('沒有主軸時不找反證，文章照常產出', async () => {
+      vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', citations: [], affectedIndustries: [], cascadeChains: [] } as never)
+      await generateBrief(params().p)
+      expect(runCounterpoints).not.toHaveBeenCalled()
+      expect(callNarrativeWriter).toHaveBeenCalledTimes(1)
+    })
   })
 
   // #264：檢索到的文章、各條連動鏈的引文與故事線區塊都算數字出處；近三日報告與 analyst 推理不算。
@@ -154,16 +183,6 @@ describe('generateBrief', () => {
       throw new Error('narrative 沒拿到 numberSources')
     expect(checkSentence('出口年增 58.9%，支出 2.397 兆美元、年增 53%，加權 36,814 點。', pool).unsourced).toEqual([])
     expect(checkSentence('推論 66.6%、77.7%。', pool).unsourced).toEqual([66.6, 77.7])
-  })
-
-  it('narrative 降級時正反觀點照跑、不帶段落', async () => {
-    vi.mocked(callSynthesizer).mockResolvedValue({} as never)
-    vi.mocked(assembleDailyBrief).mockReturnValue({ headline: 'h', summary: 's', dailyThesis: '主軸', citations: [], affectedIndustries: [], cascadeChains: [] } as never)
-    vi.mocked(tagChainForceGroups).mockResolvedValue([])
-    vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: null } as never)
-    vi.mocked(runViewpointsDebate).mockResolvedValue(null)
-    await generateBrief(params().p)
-    expect(vi.mocked(runViewpointsDebate).mock.calls[0]?.[0].sections).toEqual([])
   })
 
   // #255：出處要等連動鏈歸好產業才有候選可以核對。

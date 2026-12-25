@@ -4,7 +4,7 @@ import { generateText, Output } from 'ai'
 import { describe, expect, it } from 'vitest'
 import * as schemas from './response-schemas.js'
 
-// 13 個 runtime agent（judge 不在每日路徑上）。tier1 與 viewpoints-debate 各有兩個形狀。
+// 13 個 runtime agent（judge 不在每日路徑上）。tier1 有兩個形狀。
 const RUNTIME_AGENT_SCHEMAS: [string, z.ZodType][] = [
   ['news-categorizer', schemas.NewsCategorizerResponse],
   ['news-tagger', schemas.NewsTaggerResponse],
@@ -17,11 +17,18 @@ const RUNTIME_AGENT_SCHEMAS: [string, z.ZodType][] = [
   ['analyst-tier2', schemas.AnalystTier2Response],
   ['synthesizer', schemas.SynthesizerResponse],
   ['editor', schemas.EditorResponse],
-  ['viewpoints-debate (points)', schemas.ViewpointsPointsResponse],
-  ['viewpoints-debate (netRead)', schemas.ViewpointsNetReadResponse],
+  ['viewpoints-debate', schemas.CounterpointsResponse],
   ['narrative-writer', schemas.NarrativeWriterResponse],
   ['podcast-writer', schemas.PodcastWriterResponse],
 ]
+
+// 漏填會讓寫過的新聞被列成「沒有寫進詳解」，所以沒有新聞時要明確給空陣列。
+it('narrative-writer 每一段都要填 relatedNewsIds', () => {
+  const section = { heading: 'h', takeaway: 't', body: 'b', citationUrls: [] }
+  const parse = (s: object) => schemas.NarrativeWriterResponse.safeParse({ intro: 'i', outro: 'o', sections: [s] }).success
+  expect(parse(section)).toBe(false)
+  expect(parse({ ...section, relatedNewsIds: [] })).toBe(true)
+})
 
 // 官方文件列的 structured outputs 不支援關鍵字；model 的 400 要真端點才看得到，這裡先擋形狀。
 const UNSUPPORTED = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'maxItems', 'uniqueItems']

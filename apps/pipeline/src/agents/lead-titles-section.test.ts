@@ -6,7 +6,7 @@ import { appendLeadTitlesSection } from './lead-titles-section.js'
 import { callNarrativeWriter } from './narrative-writer.js'
 import { callPodcastWriter } from './podcast-writer.js'
 import { callSynthesizer } from './synthesizer.js'
-import { runViewpointsDebate } from './viewpoints-debate.js'
+import { runCounterpoints } from './viewpoints-debate.js'
 
 vi.mock('./call-agent.js')
 
@@ -46,7 +46,7 @@ describe('線索標題進到每個寫報告的 agent 的素材', () => {
     ['synthesizer', () => callSynthesizer({ analystOutputs: [], date: '2026-12-14', leadTitles })],
     ['narrative-writer', () => callNarrativeWriter({ brief, analystOutputs: [], news: [], citations: [], briefDate: '2026-12-14', leadTitles })],
     ['podcast-writer', () => callPodcastWriter({ briefDate: '2026-12-14', brief })],
-    ['viewpoints-debate', () => runViewpointsDebate({ thesis: 't', headline: 'h', summary: 's', marketSnapshot: null, cascadeChains: [], leadTitles })],
+    ['viewpoints-debate', () => runCounterpoints({ thesis: 't', headline: 'h', summary: 's', marketSnapshot: null, cascadeChains: [], leadTitles })],
   ])('%s', async (_, call) => {
     await call().catch(() => {})
     expect(vi.mocked(callAgent).mock.calls.length).toBeGreaterThan(0)

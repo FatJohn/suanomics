@@ -203,11 +203,11 @@ describe('summarizeBriefContent', () => {
     })
   })
 
-  it('缺報（三個欄位皆 undefined）旗標全 false、claims null', () => {
+  it('缺報（三個欄位皆 undefined）旗標全 false、viewpoints 與 claims null', () => {
     expect(summarizeBriefContent({ briefJson: undefined, podcastJson: undefined, podcastAudioPath: undefined })).toEqual({
       narrative: false,
       dailyThesis: false,
-      viewpoints: false,
+      viewpoints: null,
       podcast: false,
       audio: false,
       claims: null,
@@ -232,7 +232,17 @@ describe('summarizeBriefContent', () => {
 
   it('briefJson 不是物件時不炸、旗標 false', () => {
     expect(summarizeBriefContent({ briefJson: 'oops', podcastJson: PODCAST_OK, podcastAudioPath: 'a.mp3' }))
-      .toMatchObject({ narrative: false, dailyThesis: false, viewpoints: false, podcast: true, audio: true, claims: null })
+      .toMatchObject({ narrative: false, dailyThesis: false, viewpoints: null, podcast: true, audio: true, claims: null })
+  })
+
+  // #282 起反證寫進文章，報告沒有 viewpoints 欄位；算成 false 會每天誤報不健康。
+  it('報告沒有 viewpoints 欄位時是 null，不是不健康', () => {
+    const { viewpoints: _omit, ...briefJson } = HEALTHY.briefJson
+    expect(summarizeBriefContent({ ...HEALTHY, briefJson }).viewpoints).toBeNull()
+  })
+
+  it.each([['null（舊報告降級）', null], ['空陣列', []], ['undefined 以外的壞形狀', { supportPoints: [] }]])('有 viewpoints 欄位但沒有內容時仍是 false：%s', (_, viewpoints) => {
+    expect(summarizeBriefContent({ ...HEALTHY, briefJson: { ...HEALTHY.briefJson, viewpoints } }).viewpoints).toBe(false)
   })
 
   it('★ 欄位名字釘死在這裡：拼錯 key 的話這一條會紅', () => {

@@ -55,7 +55,7 @@ describe('presentBrief', () => {
   })
 })
 
-// 每個論點旁的「見詳解 N」要指到讀者實際看到的第 N 段
+// 每個論點旁的「見該段」要連到讀者實際看到的那一段
 describe('presentBrief 正反觀點的段落參照', () => {
   const section = (heading: string, body: string) => ({ ...NARRATIVE.sections[0] as NonNullable<typeof NARRATIVE.sections[0]>, heading, body })
   const narrative = { ...NARRATIVE, sections: [section('甲', '甲本文。'), section('乙', '建議買進。'), section('丙', '丙本文。')] }
@@ -91,6 +91,12 @@ describe('presentBrief 敘事 markdown', () => {
 })
 
 describe('presentBrief 過濾後的空內容', () => {
+  // 標題與目錄只剩小標，被攔截成空字串時會變成沒有文字的 h2 與連結。
+  it('小標被攔截時改用通用小標', () => {
+    const narrative = { ...NARRATIVE, sections: [{ ...NARRATIVE.sections[0] as NonNullable<typeof NARRATIVE.sections[0]>, heading: '建議買進' }] }
+    expect(presentBrief('2095-01-01', { ...BASE, narrative }, []).narrative?.sections[0]?.heading).toBe('詳解')
+  })
+
   it('本文整段被攔截的段落不輸出', () => {
     const narrative = { ...NARRATIVE, sections: [{ ...NARRATIVE.sections[0] as NonNullable<typeof NARRATIVE.sections[0]>, body: '建議買進。' }] }
     expect(presentBrief('2095-01-01', { ...BASE, narrative }, []).narrative?.sections).toEqual([])
@@ -237,6 +243,15 @@ describe('presentBrief 線索清單', () => {
     const selected = { id: 5, title: LEAD.title, url: LEAD.url, publishedAt: null, sourceName: '來源站', selected: true }
     const view = presentBrief('2095-01-01', { ...BASE, leads: [LEAD] }, [selected])
     expect(view.sources.map(s => s.url)).toEqual([CITE_A.url])
+  })
+
+  it('標題被攔截而不列線索的選稿仍列在出處', () => {
+    const title = '建議買進台積電'
+    const selected = { id: 5, title, url: LEAD.url, publishedAt: null, sourceName: '來源站', selected: true }
+    const view = presentBrief('2095-01-01', { ...BASE, leads: [{ ...LEAD, title }] }, [selected])
+    expect(view.leads).toEqual([])
+    expect(view.sources.map(s => s.url)).toEqual([CITE_A.url, LEAD.url])
+    expect(view.sources[1]?.title).not.toContain('建議買進')
   })
 
   it('標題有一部分被攔截時整則不列，不顯示截斷的標題', () => {

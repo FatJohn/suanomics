@@ -9,7 +9,7 @@ import { callNarrativeWriter } from '../agents/narrative-writer.js'
 import { retrieveForDecomposed } from '../agents/retrieve-for-decomposed.js'
 import { callSynthesizer } from '../agents/synthesizer.js'
 import { runTier2Fanout } from '../agents/tier2-fanout.js'
-import { runViewpointsDebate } from '../agents/viewpoints-debate.js'
+import { runCounterpoints } from '../agents/viewpoints-debate.js'
 import { EMPTY_MARKET_CONTEXT } from '../ingest/market-data/context.js'
 import { generateBrief } from './run-brief.js'
 
@@ -65,7 +65,7 @@ describe('generateBrief 只有標題的新聞', () => {
     vi.mocked(tagChainForceGroups).mockResolvedValue([])
     vi.mocked(attachIndustryCitations).mockImplementation(async p => p.industries)
     vi.mocked(callNarrativeWriter).mockResolvedValue({ narrative: null } as never)
-    vi.mocked(runViewpointsDebate).mockResolvedValue(null)
+    vi.mocked(runCounterpoints).mockResolvedValue([])
   })
 
   describe('沒檢索到文件', () => {
@@ -93,7 +93,7 @@ describe('generateBrief 只有標題的新聞', () => {
     // #256：線索標題與報告同頁，寫報告的 agent 看不到它就會寫出相反的結論。
     it('把線索標題交給每個寫報告內容的 agent', async () => {
       await generateBrief({ ...params(), editor: { ...params().editor, selection: { dailyThesis: '出口管制延伸到機器人供應鏈' } as never } })
-      for (const call of [callAnalystTier1, runTier2Fanout, callSynthesizer, callNarrativeWriter, runViewpointsDebate])
+      for (const call of [callAnalystTier1, runTier2Fanout, callSynthesizer, callNarrativeWriter, runCounterpoints])
         expect(vi.mocked(call).mock.calls[0]?.[0]).toMatchObject({ leadTitles: [ROBOT.title] })
     })
   })
@@ -158,5 +158,50 @@ describe('generateBrief 只有標題的新聞', () => {
     for (const c of vi.mocked(callAnalystTier1).mock.calls)
       expect(c[0]).not.toHaveProperty('titleOnly')
     expect(brief.leads).toBeUndefined()
+  })
+
+  // #282：撐不起一段的新聞不寫進詳解，讀者仍要看得到它。
+  describe('有送分析但沒寫進任何一段的新聞', () => {
+    const narrative = (relatedNewsIds: string[], citationUrls: string[], claimIds: string[] = []) => ({ narrative: { intro: 'i', outro: 'o', sections: [{ heading: 'h', takeaway: null, body: 'b', relatedNewsIds, claimIds, citationUrls }] } }) as never
+
+    it('列進線索，接在只有標題的新聞後面', async () => {
+      vi.mocked(callNarrativeWriter).mockResolvedValue(narrative(['1'], []))
+      const brief = await generateBrief(params())
+      expect(brief.leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }, { title: '官方新聞稿 2', url: 'https://gov.example.com/2' }])
+    })
+
+    it('段落引用了它的網址就算寫進去了', async () => {
+      vi.mocked(callNarrativeWriter).mockResolvedValue(narrative(['1'], ['https://gov.example.com/2']))
+      expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+    })
+
+    // 段落出處只留 3 個網址，被截掉的來源仍是這一段寫到的新聞。
+    it('段落的 claim 以它為來源就算寫進去了', async () => {
+      vi.mocked(callAnalystTier1).mockImplementation(async p => ({
+        primaryImpact: 'p',
+        reasoning: 'r',
+        claims: [{ id: 'x', kind: 'fact', claimType: 'dated-event', claim: `事件 ${p.newsId}`, evidenceRefs: [{ kind: 'citation', url: p.newsUrl ?? '' }], asOf: '2026-12-01', checks: [] }],
+        cascadeChains: [],
+      }))
+      vi.mocked(callNarrativeWriter).mockResolvedValue(narrative(['1'], [], ['c2']))
+      expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+    })
+
+    // 只寫盤面數據的段落沒有新聞可標，不能因此漏列其他沒寫進去的新聞。
+    it('段落只寫盤面數據、沒標新聞也沒標 claim 時照樣列', async () => {
+      vi.mocked(callNarrativeWriter).mockResolvedValue(narrative([], []))
+      expect((await generateBrief(params())).leads?.map(l => l.url)).toEqual([ROBOT.url, ...FULL.map(n => n.url)])
+    })
+
+    it('網址不是 http(s) 時不列', async () => {
+      vi.mocked(callNarrativeWriter).mockResolvedValue(narrative(['1'], []))
+      const news = [FULL[0], { ...FULL[1], url: 'urn:x:2' }] as typeof FULL
+      expect((await generateBrief(params(news))).leads).toEqual([])
+    })
+
+    // 文章沒產出時全部新聞都不在段落裡，全列成線索會說錯。
+    it('文章沒產出時不列', async () => {
+      expect((await generateBrief(params())).leads).toEqual([{ title: ROBOT.title, url: ROBOT.url }])
+    })
   })
 })
