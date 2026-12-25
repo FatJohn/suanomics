@@ -61,8 +61,7 @@ describe('twIndexFuturesSettlement', () => {
     expect(twIndexFuturesSettlement(2026, 2, rules)).toBe('2026-02-23')
   })
 
-  // 2027 台股休市表是暫定的（TW_HOLIDAYS_PROVISIONAL_UNTIL）；這筆跟著 09-15 中秋節走。
-  it('2027-09 第三個週三 09-15 中秋節休市，順延到 09-16（依賴暫定休市表）', () => {
+  it('2027-09 第三個週三 09-15 中秋節休市，順延到 09-16', () => {
     expect(twIndexFuturesSettlement(2027, 9)).toBe('2027-09-16')
   })
 

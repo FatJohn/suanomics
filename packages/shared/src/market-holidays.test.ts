@@ -156,13 +156,15 @@ describe('美股 2027 休市表', () => {
   })
 })
 
-// 2027 台股暫定表：TWSE 尚未公告 116 年開休市日期，逐筆對照人事行政總處「中華民國一百一十六年
-// 政府行政機關辦公日曆表」（https://www.dgpa.gov.tw/information?uid=83&pid=13114，查證日 2026-11-11）
-// 的平日放假日。TWSE 公告後要逐筆核對，尤其春節前「僅辦理結算交割」的日子。
-describe('台股 2027 休市表（暫定）', () => {
-  it('與 116 年辦公日曆表的平日放假日逐筆相符', () => {
+// 逐筆對照 TWSE「116 年市場開休市日期」的平日休市日（查證日 2026-12-25）：
+// https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?date=20270101&response=json
+// 公告也列了開始交易日與最後交易日（01-04、02-01、02-11），那三天有開市，不在表內。
+describe('台股 2027 休市表', () => {
+  it('與 TWSE 116 年開休市日期的平日休市日逐筆相符', () => {
     expect(TW_MARKET_HOLIDAYS.filter(d => d.startsWith('2027-'))).toEqual([
       '2027-01-01',
+      '2027-02-02',
+      '2027-02-03',
       '2027-02-04',
       '2027-02-05',
       '2027-02-08',
@@ -184,11 +186,14 @@ describe('台股 2027 休市表（暫定）', () => {
   it('涵蓋終點推到 2027-12-31', () => {
     expect(HOLIDAY_COVERAGE_END).toBe('2027-12-31')
   })
-  it('春節：除夕前一日起休市、開春首日開市', () => {
+  it('春節：02-02、02-03 僅辦理結算交割，封關日 02-01 與開春首日 02-11 開市', () => {
+    expect(isTwseTradingDay('2027-02-01')).toBe(true)
+    expect(isTwseTradingDay('2027-02-02')).toBe(false)
+    expect(isTwseTradingDay('2027-02-03')).toBe(false)
     expect(isTwseTradingDay('2027-02-04')).toBe(false)
     expect(isTwseTradingDay('2027-02-10')).toBe(false)
     expect(isTwseTradingDay('2027-02-11')).toBe(true)
-    expect(previousTradingDay('2027-02-11', 'tw')).toBe('2027-02-03')
+    expect(previousTradingDay('2027-02-11', 'tw')).toBe('2027-02-01')
   })
   it('春節補假週一：台股休、前夜週日無美股 → skip', () => {
     expect(classifyPublicationDay('2027-02-08')).toEqual({ kind: 'skip', reason: 'holiday-no-material' })
@@ -209,7 +214,7 @@ describe('台股 2027 休市表（暫定）', () => {
   })
 })
 
-// 暫定表核對期限：TWSE 公告 116 年開休市日期後，照公告核對 2027 台股表（春節前僅交割日最可能要補），
+// 暫定表核對期限：TWSE 尚未公告而先用其他來源補表時設期限，公告後逐筆核對（春節前僅交割日最可能要補），
 // 核對完把 TW_HOLIDAYS_PROVISIONAL_UNTIL 設為 null。期限到了 TWSE 仍未公告時，延後期限並寫明原因。
 describe('台股暫定表核對期限', () => {
   // 邊界用固定日期，常數改成 null 之後仍測得到比較邏輯。
@@ -227,8 +232,8 @@ describe('台股暫定表核對期限', () => {
   it('暫定表須在期限前照 TWSE 公告核對', () => {
     expect(
       isTwHolidayProvisionalReviewOverdue(new Date()),
-      `2027 台股休市表仍是暫定版（依人事總處辦公日曆表），已過核對期限 ${TW_HOLIDAYS_PROVISIONAL_UNTIL}；`
-      + `請照 TWSE 116 年市場開休市日期核對 packages/shared/src/market-holidays.ts，核對完把 TW_HOLIDAYS_PROVISIONAL_UNTIL 設為 null；`
+      `台股休市表仍是暫定版，已過核對期限 ${TW_HOLIDAYS_PROVISIONAL_UNTIL}；`
+      + `請照 TWSE 市場開休市日期核對 packages/shared/src/market-holidays.ts，核對完把 TW_HOLIDAYS_PROVISIONAL_UNTIL 設為 null；`
       + `TWSE 仍未公告時延後期限並在註解寫明原因，不要刪除本測試`,
     ).toBe(false)
   })

@@ -2,7 +2,7 @@ import type { CalendarEvent } from '@suanomics/shared'
 import { HOLIDAY_COVERAGE_END, HOLIDAY_COVERAGE_START, isNyseTradingDay, isTwseTradingDay } from '@suanomics/shared'
 
 // 衍生品到期日：照日期規則加休市表在執行時算出，不寫進種子檔——休市表已是單一真相，
-// 再存一份算好的日期會在休市表更新（例如 2027 台股暫定表核對後）時分岔。
+// 再存一份算好的日期會在休市表更新時分岔。
 //
 // 規則來源（2026-11-11 查）：
 // - 台指期：期交所臺股期貨契約規格「最後交易日為各該契約交割月份第三個星期三……若為假日或因
@@ -10,9 +10,6 @@ import { HOLIDAY_COVERAGE_END, HOLIDAY_COVERAGE_START, isNyseTradingDay, isTwseT
 //   春節前「無交易僅辦理結算交割」的日子也不是營業日（2023-01-18 起停止交易，官方結算日 01-30）。
 // - 美股四巫日：3、6、9、12 月第三個週五，遇休市提前到前一個營業日（Cboe 2026 到期日曆：06-19
 //   Juneteenth 休市，6 月標準到期標在 06-18）。
-//
-// 2027 台股休市表是暫定的（market-holidays.ts 的 TW_HOLIDAYS_PROVISIONAL_UNTIL），算出的
-// 2027 台指期結算日跟著它走；TWSE 公告後核對休市表，這裡不用改。
 
 export interface MarketRules {
   isTradingDay: (date: string) => boolean
@@ -22,7 +19,7 @@ export interface MarketRules {
 }
 
 // isTwseTradingDay 只看週末與 TW_MARKET_HOLIDAYS：春節前「僅辦理結算交割」的日子要列進休市表，
-// 台指期結算日才會跟著順延。2027 暫定表還沒列這些日子，但 2027-02 第三個週三 02-17 在連假之後，不受影響。
+// 台指期結算日才會跟著順延。
 const TW_RULES: MarketRules = {
   isTradingDay: isTwseTradingDay,
   coverageStart: HOLIDAY_COVERAGE_START,
