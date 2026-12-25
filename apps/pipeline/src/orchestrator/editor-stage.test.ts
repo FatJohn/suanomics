@@ -69,6 +69,7 @@ describe('selectNewsViaEditor', () => {
     vi.mocked(callEditor).mockResolvedValue({
       selection: { mainThemes: ['Fed 升息 2 碼後的資金流向'], dailyThesis: 'Fed升息2碼已落地，美股仍重挫，壓力轉向融資疑慮', selectedNewsIds: [1, 2] },
       storyline: { storylineTouches: [], resolveStorylines: [], newStorylines: [{ title: 't', thesis: 'Fed 升息 2 碼壓抑估值', entities: [] }] },
+      selectionIssues: [],
       schemaDroppedEntries: 0,
     })
     const market = { ...EMPTY_MARKET_CONTEXT, snapshotBlock: '- 聯邦資金利率目標區間上限：4.25%（2026-12-13、調整前 4%、2026-12-10 起調升 0.25 個百分點、即 1 碼）' }
@@ -85,6 +86,7 @@ describe('selectNewsViaEditor', () => {
     vi.mocked(callEditor).mockResolvedValue({
       selection: { mainThemes: ['台股'], dailyThesis: '台股急跌後的修復路徑取決於外資', selectedNewsIds: [1, 2] },
       storyline: { storylineTouches: [{ storylineId: 7, valence: 'support', note: '外資賣超502億元。單週跌幅10.13%。' }], resolveStorylines: [], newStorylines: [] },
+      selectionIssues: [],
       schemaDroppedEntries: 0,
     })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
