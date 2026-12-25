@@ -21,6 +21,11 @@ describe('反證 system prompt', () => {
     expect(COUNTERPOINT_PROMPT).toContain('不是反證')
   })
 
+  it('反證的因果要有素材依據，官方澄清不能漏', () => {
+    expect(COUNTERPOINT_PROMPT).toContain('未驗證的另一種解釋')
+    expect(COUNTERPOINT_PROMPT).toContain('官方澄清或否認')
+  })
+
   it('要求由強到弱排序', () => {
     expect(COUNTERPOINT_PROMPT).toContain('由強到弱')
   })

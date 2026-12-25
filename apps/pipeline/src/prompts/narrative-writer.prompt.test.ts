@@ -276,3 +276,25 @@ describe('分析句不帶素材缺口，結論強度前後一致', () => {
     expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('共用同一個具體的影響管道')
   })
 })
+
+// 2026-12-21～23 的比較：日銀、簽證、晶片管制被併成一段且沒有台股落點；淨空縮小卻寫成「續增」；
+// 指數上漲被當成「政策沒有壓力」的證據。
+describe('主題段要有台股落點，判斷與改判條件逐項對應', () => {
+  it('說不出台股影響的國際新聞不寫進正文，主軸撐不起一段時也不湊併', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('影響哪個台股產業或台股的資金條件')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).not.toContain('可以合併或不寫')
+    const base = { brief: { headline: 'h', summary: 's', citations: [] } as unknown as MarketBrief, analystOutputs: [], news: [], citations: [], briefDate: '2026-12-22' }
+    expect(formatUserContent({ ...base, mainThemes: ['主軸'] }, false)).toContain('說不出台股影響的主軸不寫')
+  })
+
+  it('同一判斷全文強度一致、增減方向對得上數字、不用指數漲跌推論消息的影響', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('同一個判斷在 intro、heading、takeaway、body、outro 的強度要一致')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('對照前值與現值')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('不能用來證明某個消息有沒有影響')
+  })
+
+  it('改判條件一項只對一個判斷，並寫出變化方向', () => {
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('一項條件只對應一個')
+    expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('「細節揭露」「出現實質變化」')
+  })
+})
