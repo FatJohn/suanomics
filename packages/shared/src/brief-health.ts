@@ -6,8 +6,8 @@
 // 而且**刻意不做 MarketBriefSchema.parse**——健康訊號若依賴 schema 通過才算得出來，
 // 那 schema 沒守住的形狀就會變成「算不出來」而不是「不健康」，正好是要抓的那一類。
 // 落地路徑也確實不保證 schema：orchestrator 最後一段是
-// `return { ...brief, narrative, viewpoints, claimLedger }`，而 `MarketBriefSchema.parse`
-// 在那之前的 `assembleDailyBrief` 就跑完了，這三個欄位是 parse 之後才貼上去的。
+// `return { ...assembled, narrative, claimLedger, … }`，而 `MarketBriefSchema.parse`
+// 在那之前的 `assembleDailyBrief` 就跑完了，這些欄位是 parse 之後才貼上去的。
 //
 // 判定一律**寬鬆進、嚴格判**：型別不對就是不可用，不 throw。這些函式餵的是告警，
 // 讓它自己炸掉等於把「訊號壞了」變成「端點壞了」。
