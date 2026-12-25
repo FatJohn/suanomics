@@ -50,7 +50,7 @@
 
 | 名稱 | 端點 | 類型 | 條款連結 | 允許用法 |
 |---|---|---|---|---|
-| TWSE OpenAPI | https://openapi.twse.com.tw/v1 底下的 FMTQIK、MI_INDEX、MI_QFIIS_cat、MI_MARGN、STOCK_DAY_ALL、t187ap04_L、holidaySchedule | 官方 OpenAPI | https://www.twse.com.tw/zh/terms/use.html | 數字與事件。OpenAPI 平台歡迎介接；holidaySchedule 只供人工核對休市表，pipeline 不抓取 |
+| TWSE OpenAPI | https://openapi.twse.com.tw/v1 底下的 FMTQIK、MI_INDEX、MI_QFIIS_cat、MI_MARGN、STOCK_DAY_ALL、t187ap04_L、holidaySchedule | 官方 OpenAPI | https://www.twse.com.tw/zh/terms/use.html | 數字與事件。OpenAPI 平台歡迎介接；holidaySchedule 只供人工核對休市表，pipeline 不抓取；要指定年度時用官網 `https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?date=<西元年>0101&response=json` |
 | TWSE 傳統 JSON | https://www.twse.com.tw/rwd/zh/ 底下的 BFI82U、MI_MARGN、TWT93U、FMTQIK | 官方 JSON | https://www.twse.com.tw/zh/terms/use.html | 數字。使用條款限制自動化下載，既有序列沿用，維護者 2026-11-08 複核接受。FMTQIK 是加權指數的備援（OpenAPI 版台北 05:20 前後才更新，晚於 05:00 起跑），#123 新增，待維護者複核 |
 | TPEx OpenAPI | https://www.tpex.org.tw/openapi/v1 底下的 tpex_mainboard_daily_close_quotes、mopsfin_t187ap04_O、tpex_index | 官方 OpenAPI | https://www.tpex.org.tw/zh-tw/gtsm_disclaimer.html?l=zh-tw | 數字與事件。OpenAPI 平台歡迎介接 |
 | TPEx OpenAPI 黃金現貨 | https://www.tpex.org.tw/openapi/v1/tpex_gold_latest | 官方 OpenAPI | https://www.tpex.org.tw/zh-tw/gtsm_disclaimer.html?l=zh-tw | 數字。只取臺銀金 AU9901 的成交均價（新台幣，每台錢），報告只當背景引用。授權依據比照上一行的 TPEx OpenAPI 端點，維護者 2026-12-19 定案（#270）；同一份資料另以[政府資料開放授權第 1 版](https://data.gov.tw/license)登記在 [data.gov.tw 資料集 32443](https://data.gov.tw/dataset/32443)，須註明出處。API 一次只給一個營業日，近兩週走勢由 pipeline 逐日存下 |

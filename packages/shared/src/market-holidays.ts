@@ -14,9 +14,9 @@ export interface PublicationDay {
 // 下方 time-bomb 測試在涵蓋終點前 30 天自動紅、逼更新（比照 econ-calendar 前例）。
 // 來源：
 //   2026 台股：TWSE OpenAPI holidaySchedule（查證日 2026-07-20）
-//   2027 台股（暫定）：TWSE 尚未公告 116 年開休市日期，先用人事行政總處 116 年政府行政機關
-//     辦公日曆表的平日放假日（查證日 2026-11-11）。TWSE 公告後要逐筆核對，春節前「市場無交易，
-//     僅辦理結算交割」的日子不在辦公日曆表上，可能要補。
+//   2027 台股：TWSE「116 年市場開休市日期」（查證日 2026-12-25）。春節前「市場無交易，僅辦理
+//     結算交割」的日子也列入；公告裡的開始交易日與最後交易日有開市，不列入。
+//     https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?date=20270101&response=json
 //   美股：NYSE hours-calendars（full-day holidays；2026 查證日 2026-07-20、2027 查證日 2026-11-11）
 // 涵蓋窗口：HOLIDAY_COVERAGE_START 至 HOLIDAY_COVERAGE_END；台美兩表對稱截於此窗。
 export const TW_MARKET_HOLIDAYS: readonly string[] = [
@@ -25,8 +25,10 @@ export const TW_MARKET_HOLIDAYS: readonly string[] = [
   '2026-10-09', // 國慶日補假（10-10 適逢週六）
   '2026-10-26', // 臺灣光復節補假（10-25 適逢週日）
   '2026-12-25', // 行憲紀念日
-  // 2027（暫定，見上方來源說明）
+  // 2027
   '2027-01-01', // 中華民國開國紀念日
+  '2027-02-02', // 春節前僅辦理結算交割
+  '2027-02-03', // 春節前僅辦理結算交割
   '2027-02-04', // 農曆除夕前一日
   '2027-02-05', // 農曆除夕
   '2027-02-08', // 春節（初三）
@@ -65,7 +67,7 @@ export const US_MARKET_HOLIDAYS: readonly string[] = [
 // 窗口起點之前的休市日沒有收錄，這之前的日期判不出是否休市。
 export const HOLIDAY_COVERAGE_START = '2026-07-21'
 
-// 2027 台股表是暫定版（見上方來源說明）；time-bomb 會在 2027-12 初逼下一次年度更新（屬預期）。
+// time-bomb 會在 2027-12 初逼下一次年度更新（屬預期）。
 export const HOLIDAY_COVERAGE_END = '2027-12-31'
 
 export const HOLIDAY_FRESHNESS_MIN_DAYS = 30
@@ -77,11 +79,11 @@ export function daysUntilHolidayCoverageExhausted(now: Date): number {
   return Math.floor((end - now.getTime()) / MS_PER_DAY)
 }
 
-// 2027 台股表是暫定版，涵蓋終點的 time-bomb 要到 2027-12 才會叫，擋不住「TWSE 公告後沒人核對」。
-// 另設核對期限：期限一到測試就紅。選 2027-01-15 是為了趕在春節前停止交易的日子（往例是除夕前
-// 兩個交易日，2027 推估為 02-02、02-03）之前核對完。核對完設為 null。
+// null＝表內台股休市日都已照 TWSE 公告核對。年度更新時 TWSE 若尚未公告、先用其他來源補表，就在這裡
+// 設核對期限：涵蓋終點的 time-bomb 到年底才會叫，擋不住「公告後沒人核對」；期限一到測試就紅。
+// 期限要早於春節前停止交易的日子（除夕前兩個交易日），那幾天不在行政機關辦公日曆表上。核對完設回 null。
 // 期限以 UTC 00:00 起算（台北 08:00），與上方涵蓋終點的算法一致。
-export const TW_HOLIDAYS_PROVISIONAL_UNTIL: string | null = '2027-01-15'
+export const TW_HOLIDAYS_PROVISIONAL_UNTIL: string | null = null
 
 export function isTwHolidayProvisionalReviewOverdue(
   now: Date,
