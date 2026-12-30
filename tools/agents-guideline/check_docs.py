@@ -34,6 +34,7 @@ TIME_WORDS = r"目前|現在|最新|最近|即將|未來|之後會|將會|預計
 IGNORE_WORDS = ""
 ALLOW_MARKER = "<!-- allow-time-word -->"
 GUIDE_BAD_H2 = ("設計", "架構", "為什麼", "決策", "取捨")
+READER_RE = re.compile(r"^讀者：\S")
 COPY_PREFIX = "> 本文件為副本"
 COPY_LINE_RE = re.compile(
     r"^> 本文件為副本，權威版：\[[^\]]+\]\([^)]+\)。副本同步日：\d{4}-\d{2}-\d{2}。$"
@@ -125,9 +126,9 @@ HARD_IDS = (
     "p1", "p1b", "p2", "p3", "p3-allow", "p4t", "p4c", "p5", "p7", "p7a", "p7-section",
     "p8", "p8-source", "p9a", "p9b", "p9c", "p9d", "p11", "p12",
 )
-HINT_IDS = ("p4h", "p6")
+HINT_IDS = ("p1r", "p4h", "p6")
 TITLES = {
-    "p1": "p1 文件分型：檔頭（讀者／型別）缺漏",
+    "p1": "p1 文件分型：檔頭（型別）缺漏",
     "p1b": "p1b 文件分型：標題與型別不符",
     "p2": "p2 正文只寫現況：歷史用語",
     "p3": "p3 不用時間性與承諾性用語",
@@ -257,7 +258,7 @@ class Settings:
     @property
     def types_re(self) -> "re.Pattern[str]":
         alternatives = "|".join(re.escape(t) for t in self.types)
-        return re.compile(rf"^型別：({alternatives})\s*$")
+        return re.compile(rf"^(?:型別：({alternatives})|<!--\s*型別：({alternatives})\s*-->)\s*$")
 
 
 def load_config(path: Path) -> Dict[str, Any]:
@@ -472,20 +473,20 @@ def check_header(doc: Doc, s: Settings, report: Report, exempt: bool) -> None:
     nonempty = [(i, l) for i, l in enumerate(lines[start:], start) if l.strip()] if problem is None else []
     if nonempty and nonempty[0][1].startswith(COPY_PREFIX):
         nonempty = nonempty[1:]
+    for i, line in nonempty[:2]:
+        if READER_RE.match(line):
+            report.add("p1r", doc.rel, i + 1, show(line))
+        m = s.types_re.match(line)
+        if m and doc.doc_type is None:
+            doc.doc_type = m.group(1) or m.group(2)
+    if nonempty and READER_RE.match(nonempty[0][1]):
+        nonempty = nonempty[1:]
     if problem is None:
-        if not nonempty or not re.match(r"^讀者：\S", nonempty[0][1]):
-            offender = nonempty[0] if nonempty else None
-            problem = (offender[0] + 1 if offender else heading_line, "標題之下第 1 個非空行不是 `讀者：…`")
-        elif len(nonempty) < 2 or not s.types_re.match(nonempty[1][1]):
-            offender = nonempty[1] if len(nonempty) > 1 else None
+        if not nonempty or not s.types_re.match(nonempty[0][1]):
             problem = (
-                offender[0] + 1 if offender else nonempty[0][0] + 1,
-                "標題之下第 2 個非空行不是 `型別：<" + "|".join(s.types) + ">`",
+                nonempty[0][0] + 1 if nonempty else heading_line,
+                "標題之下第 1 個非空行不是 `<!-- 型別：<" + "|".join(s.types) + "> -->`",
             )
-    if len(nonempty) >= 2:
-        m = s.types_re.match(nonempty[1][1])
-        if m:
-            doc.doc_type = m.group(1)
     if problem is not None and not exempt:
         report.add("p1", doc.rel, problem[0], problem[1])
 
@@ -948,9 +949,9 @@ def render(report: Report, scanned: int, repo: Path, s: Settings) -> Tuple[str, 
         out.append("== p8-source：帶出處標示但無證據等級的行（不計 FAIL；verifier 核對是結構事實，不是行為結果）")
         for rel, line, text in report.hits["p8-source"]:
             out.append(f"{rel}:{line}: {text}")
-    if report.hits["p4h"] or report.hits["p6"]:
+    if any(report.hits[key] for key in HINT_IDS):
         out.append("== 提示（不計入 FAIL）")
-        for key, label in (("p4h", "p4h 7–40 位 hex 字串（只能是版本號、雜湊值範例或程式碼範例）"), ("p6", "p6 超過參考上限的位置")):
+        for key, label in (("p1r", "p1r 檔頭的「讀者：」行（不再需要，改到這份文件時刪掉）"), ("p4h", "p4h 7–40 位 hex 字串（只能是版本號、雜湊值範例或程式碼範例）"), ("p6", "p6 超過參考上限的位置")):
             if report.hits[key]:
                 out.append(f"-- {label}")
                 for rel, line, text in report.hits[key]:
@@ -976,7 +977,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--unreleased-phrase", help="未發版固定字樣（覆寫設定 UNRELEASED_PHRASE）")
     p.add_argument("--types", help="額外文件型別，以 | 分隔（與設定 TYPES 合併）")
     p.add_argument("--no-header", action="append", metavar="PATHS", help="免檔頭的路徑，空白分隔，可重複（與設定 NO_HEADER 合併）")
-    p.add_argument("--headerless", action="store_true", help="wiki 讀回檔：沒有 # 標題，檔頭取檔案最前兩個非空行")
+    p.add_argument("--headerless", action="store_true", help="wiki 讀回檔：沒有 # 標題，檔頭取檔案最前面的非空行")
     p.add_argument("--doc-host-re", help="視為『別份文件』的 wiki 網域 regex（覆寫設定 DOC_HOST_RE）")
     p.add_argument(
         "--heading-ref",
