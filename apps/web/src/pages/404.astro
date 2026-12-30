@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro'
+
+// Cloudflare Pages 找不到 404.html 時會把未知網址一律回首頁加 HTTP 200；有這一頁才會回 404。
+---
+
+<Base title="找不到這一頁" description="這個網址沒有對應的講義。" noindex>
+  <h1>這一頁算不出來</h1>
+  <p>網址可能打錯了，或那天不是台股交易日。看看<a href="/">今日講義</a>，或翻翻<a href="/dates">歷史講義</a>。</p>
+</Base>
+
+<style>
+  h1 {
+    margin: 24px 0 8px;
+    font-size: clamp(21px, 1.2rem + 1vw, 30px);
+    font-weight: 900;
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+  }
+</style>
