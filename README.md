@@ -2,7 +2,7 @@
 
 <!-- 型別：入口 -->
 
-掐指連總經在每個台股交易日開盤前自動產出一份總經報告：前一晚世界上發生了什麼、透過什麼機制牽動哪些台股標的、方向為何，每條連動鏈附引用來源。
+掐指連總經在每個台股交易日開盤前自動產出一份總經報告：前一晚世界上發生了什麼、透過什麼機制牽動哪些台股標的、方向為何，並附引用來源。
 
 **English:** Suanomics publishes a macro briefing before every Taiwan stock market open. A multi-agent LLM pipeline reads overnight news, traces how each event reaches Taiwan-listed stocks and in which direction, and links to the news sources it cites. The reports are written in Traditional Chinese.
 

@@ -1,13 +1,12 @@
 # AGENTS.md
 
-讀者：在本 repo 工作的 AI coding agent（Claude Code 經 `CLAUDE.md` 匯入本檔）
-型別：規則
+<!-- 型別：規則 -->
 
 本檔每個 session 全文載入，只放判斷規則適用性所需的一行標題、鎖定的選型與指令；規則的理由與機械化方式在 [程式碼規則](docs/rules/coding.md)。人類貢獻者的流程在 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 專案是什麼
 
-每個台股交易日開盤前自動產出一份總經報告：前一晚世界上發生了什麼、透過什麼機制牽動哪些台股標的、方向為何，每條連動鏈附引用來源。系統是一條排程批次 pipeline 加一個 Astro 靜態網站，沒有常駐 server。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，每個取捨的完整理由見 [決策紀錄](docs/adr/)。
+每個台股交易日開盤前自動產出一份總經報告：前一晚世界上發生了什麼、透過什麼機制牽動哪些台股標的、方向為何，並附引用來源。系統是一條排程批次 pipeline 加一個 Astro 靜態網站，沒有常駐 server。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，每個取捨的完整理由見 [決策紀錄](docs/adr/)。
 
 `main` 是從空樹重寫的版本（原 `rewrite` branch，2026-11 依 ADR 0001 接回），PR 一律開進 `main`；`rewrite` 已凍結，不再開 PR 進去。v0 在 tag `v0-legacy`，只用 `git show v0-legacy:<path>` 讀，不 checkout、不修改。
 
