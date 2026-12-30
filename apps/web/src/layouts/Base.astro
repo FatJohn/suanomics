@@ -18,8 +18,10 @@ interface Props {
   ogType?: 'website' | 'article'
   // schema.org 結構化資料：講義頁用 article（需 title 與 issueDate），首頁用 website，其他頁不輸出。
   structuredData?: 'article' | 'website'
+  // 錯誤頁用：不給搜尋引擎收錄，也不輸出 canonical。
+  noindex?: boolean
 }
-const { title, issueDate, current, description, ogTitle, ogType = 'website', structuredData } = Astro.props
+const { title, issueDate, current, description, ogTitle, ogType = 'website', structuredData, noindex = false } = Astro.props
 const site = Astro.site?.href ?? Astro.url.origin
 const canonical = absoluteUrl(Astro.url.pathname, site)
 const ogImage = absoluteUrl('/og-image.png', site)
@@ -40,7 +42,7 @@ const jsonLd = structuredData === 'website'
     <meta name="theme-color" content="#f4f6f8" />
     <title>{pageTitle(title)}</title>
     <meta name="description" content={desc} />
-    <link rel="canonical" href={canonical} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
