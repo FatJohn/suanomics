@@ -1,4 +1,4 @@
-export const DEFAULT_DESCRIPTION = '每個台股交易日開盤前的總經重點講義：前一晚世界發生了什麼、透過什麼機制牽動哪些台股、方向為何，每條連動鏈附引用來源。'
+export const DEFAULT_DESCRIPTION = '每個台股交易日開盤前的總經重點講義：前一晚世界發生了什麼、透過什麼機制牽動哪些台股、方向為何，並附引用來源。'
 
 // Google 搜尋結果的中文摘要大約顯示 100 字上下，超過的部分會被截掉。
 const DESCRIPTION_MAX = 100
