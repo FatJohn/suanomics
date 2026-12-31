@@ -34,6 +34,11 @@ export interface SentenceCheck {
 // extractCheckedNumbers 認 ISO 日期與中文日期，不認報告常見的 12/11、2026-11。
 const SLASH_DATE = /(?<![\d.,/])\d{1,2}\/\d{1,2}(?![\d.,/])/g
 const YEAR_MONTH = /(?<![\d.,])\d{4}-\d{2}(?![\d-])/g
+// 「12-28」與「10-15%」這種範圍同形，只遮看得出是日期的寫法，其餘照樣受檢：
+// 月或日補零且後面沒有單位（01-04）、括號裡只有日期（（皆為 12-28））、「12-28 的 5.04%」「12-28 的資料日」。
+const PADDED_DASH_DATE = /(?<![\d.,/A-Z-])(?:0[1-9]-(?:0[1-9]|[12]\d|3[01])|1[0-2]-0[1-9])(?![\d/-]|[.,]\d|\s*(?:[%％點元圓億萬兆口碼倍檔年月時]|個(?:百分點|基點|月)|基點|bp))/gi
+const PAREN_DASH_DATE = /(?<=[（(](?:皆為|均為|截至)?\s*)(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?=\s*[）)](?!\s*[%％]))/g
+const DASH_DATE_OF = /(?<![\d.,/A-Z-])(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?=\s*的\s*(?:資料日|收盤|[+-]?(?:\d+\.\d|\d{1,3},\d{3}|\d+\s*[%％])))/gi
 // 名稱裡的數字不是資料。
 const NAMED_NUMBER = /(?:標普|S&P|史坦普)\s*500/gi
 // 「台積電（2330）」的股票代號。
@@ -44,7 +49,7 @@ function blank(text: string, re: RegExp): string {
 }
 
 function masked(text: string): string {
-  return [SLASH_DATE, YEAR_MONTH, NAMED_NUMBER, TICKER_IN_PARENS].reduce(blank, text)
+  return [SLASH_DATE, PADDED_DASH_DATE, PAREN_DASH_DATE, DASH_DATE_OF, YEAR_MONTH, NAMED_NUMBER, TICKER_IN_PARENS].reduce(blank, text)
 }
 
 export function checkedNumbers(text: string): number[] {
@@ -54,6 +59,21 @@ export function checkedNumbers(text: string): number[] {
 // 「10.3 萬口」是素材 103,182 口換成以萬為單位的寫法。
 function tenThousandsWritten(text: string): Set<number> {
   return new Set([...masked(text).matchAll(/(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*萬/g)].map(m => Number((m[1] ?? '').replace(/,/g, ''))))
+}
+
+// 「162 區間」「162 以上」是拿整數稱呼價位，不是報價。帶單位的（3 點以上）、範圍端點（150-162 區間）
+// 不算；同一個數字在句中另有一般寫法時也不算，免得一般寫法跟著放寬。
+const LEVEL = /(?<![\d.,-])(?<!\d(?:\s?(?:日圓|[元圓點%]))?\s?[–—~～至到]\s?)\d+(?:,\d{3})*(?=\s*(?:區間|以上))/g
+
+function levelsWritten(text: string): Set<number> {
+  const s = masked(text)
+  const elsewhere = new Set(checkedNumbers(blank(s, LEVEL)).map(Math.abs))
+  return new Set([...s.matchAll(LEVEL)].map(m => Number(m[0].replace(/,/g, ''))).filter(n => !elsewhere.has(n)))
+}
+
+function levelSources(value: number, pool: SourcePool): (NumberSource | null)[] | null {
+  const hits = pool.entries.filter(e => !Number.isInteger(e.value) && Math.trunc(Math.abs(e.value)) === value)
+  return hits.length > 0 ? hits.map(e => e.source) : null
 }
 
 // 模型常把素材的數字四捨五入到整數或一兩位小數；正負號由「下跌」「賣超」等字表達，只比絕對值。
@@ -142,6 +162,7 @@ export function dedupeSources(sources: readonly (NumberSource | null)[]): Number
 export function checkSentence(sentence: string, pool: SourcePool): SentenceCheck {
   const numbers = checkedNumbers(sentence)
   const tenThousands = tenThousandsWritten(sentence)
+  const levels = levelsWritten(sentence)
   const known = new Map<number, (NumberSource | null)[]>()
   for (const n of numbers) {
     const s = directSources(n, pool, tenThousands.has(Math.abs(n)))
@@ -151,7 +172,7 @@ export function checkSentence(sentence: string, pool: SourcePool): SentenceCheck
   const unsourced: number[] = []
   const sources: (NumberSource | null)[] = []
   for (const n of numbers) {
-    const s = known.get(n) ?? derivedSources(n, sentence, known)
+    const s = known.get(n) ?? derivedSources(n, sentence, known) ?? (levels.has(n) ? levelSources(n, pool) : null)
     if (s)
       sources.push(...s)
     else
