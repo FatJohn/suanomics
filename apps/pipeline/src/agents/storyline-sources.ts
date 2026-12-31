@@ -40,7 +40,7 @@ function filterText(text: string, pool: SourcePool, storyline: number | string, 
 }
 
 function materialsOf(text: string, sources: readonly NumberSource[]): SourceMaterial[] {
-  return sources.length === 0 ? [{ text, source: null }] : sources.map(source => ({ text, source }))
+  return sources.length === 0 ? [{ text, source: null, byModel: true }] : sources.map(source => ({ text, source, byModel: true }))
 }
 
 /** 這條線已核對過的舊內容，數字可以沿用。 */

@@ -37,35 +37,44 @@ describe('checkedNumbers', () => {
   })
 })
 
-describe('checkedNumbers 的「月-日」日期', () => {
+describe('checkSentence 的「月-日」日期', () => {
+  const dated = buildSourcePool([
+    { text: '- 10 年期通膨預期：2.18%（2026-12-29）\n- 2026-10-15：法說會\n- 2027-01-04：開市\n- 2026-10-12、2026-01-03', source: null },
+    { text: '12/28 開低，12 月 30 日公布', source: null },
+  ])
+
   it.each([
-    ['10 年期通膨預期為 2.18%（12-29），尚無直接證據', [2.18]],
-    ['殖利率 5.04%（皆為 12-28），通膨預期 2.18%（12-29）。', [5.04, 2.18]],
-    ['是否偏離 12-28 的 5.04% 與 2.87%；', [5.04, 2.87]],
-    ['殖利率停在 12-28 的資料日', []],
-    ['01-04 加權收 37,028 點', [37028]],
-    ['01-04 日圓貶至 157.3、成交量放大', [157.3]],
-    ['01-04 成交量放大', []],
-    ['10-05 公布', []],
-  ])('%s：不算數字', (text, expected) => {
-    expect(checkedNumbers(text)).toEqual(expected)
+    '通膨預期 2.18%（12-29）。',
+    '通膨預期 2.18%（資料日 12-29）。',
+    '（2.18%，12-29）',
+    '截至 12-29，通膨預期為 2.18%。',
+    '12-29 收盤 2.18%。',
+    '12-28 開低、12-30 公布。',
+    '01-04 日圓走弱、01-04 年增、01-04 月營收、01-04 點陣圖。',
+  ])('素材出現過的日期不算數字：%s', (sentence) => {
+    expect(checkSentence(sentence, dated).unsourced).toEqual([])
   })
 
   it.each([
-    ['年增 10-15%', [10, 15]],
-    ['年增 10-15 %', [10, 15]],
-    ['（年增 10-15）', [10, 15]],
-    ['成長（10-15）%', [10, 15]],
-    ['預估成長 10-15 的區間', [10, 15]],
-    ['本益比 10-15 的 3 檔', [10, 15, 3]],
-    ['上漲 10-12 點', [10, 12]],
-    ['上漲 5-10 點', [5, 10]],
-    ['上漲 05-10 點', [5, 10]],
-    ['約 01-03 個百分點', [1, 3]],
-    ['幅度 -3.61%', [-3.61]],
-    ['（13-28）與（12-32）', [13, 28, 12, 32]],
-  ])('%s：範圍與負數照樣受檢', (text, expected) => {
-    expect(checkedNumbers(text)).toEqual(expected)
+    ['出口年增 10-15%。', [10, 15]],
+    ['出口年增 10-15。', [10, 15]],
+    ['上漲（10-15）點。', [10, 15]],
+    ['本益比（10-12）倍。', [10, 12]],
+    ['同業 10-15 區間。', [10, 15]],
+    ['每桶多 01-03 美元。', [1, 3]],
+    ['約 10-15 個百分點。', [10, 15]],
+    ['截至 12-27 公布。', [12, 27]],
+  ])('範圍，或素材沒出現過的日期，照樣受檢：%s', (sentence, unsourced) => {
+    expect(checkSentence(sentence, dated).unsourced).toEqual(unsourced)
+  })
+
+  it('素材裡的範圍仍可當數字的出處', () => {
+    expect(checkSentence('EPS 預估 10 至 12 元。', buildSourcePool([{ text: 'EPS 預估（10-12）元', source: null }])).unsourced).toEqual([])
+  })
+
+  it('素材裡的日期不能當數字的出處', () => {
+    const p = buildSourcePool([{ text: '通膨預期（12-29），2026-12-29 公布', source: null }])
+    expect(checkSentence('下跌 29 點。', p).unsourced).toEqual([29])
   })
 })
 
@@ -104,6 +113,11 @@ describe('checkSentence 被誤刪過的句子（#292）', () => {
     ['日圓能否離開 161 區間。', [161]],
     ['日圓在 150-162 區間。', [150, 162]],
     ['日圓在 160 至 162 區間。', [160, 162]],
+    ['日圓在 150 - 162 區間。', [150, 162]],
+    ['日圓在 150－162 區間。', [150, 162]],
+    ['日圓在 150 至約 162 區間。', [150, 162]],
+    ['油價在 160 美元至 162 區間。', [160, 162]],
+    ['日圓在 −162 區間。', [162]],
     ['成交 162 億以上。', [162]],
     ['日圓在 162 區間，另一項是 12 點。', [12]],
     ['日圓在 162 區間，較 150 差 12。', [150, 12]],
@@ -111,8 +125,16 @@ describe('checkSentence 被誤刪過的句子（#292）', () => {
     expect(checkSentence(sentence, dec29).unsourced).toEqual(unsourced)
   })
 
-  it('素材找不到的數字範圍仍判為沒有出處', () => {
-    expect(checkSentence('出口年增 10-15%。', dec31).unsourced).toEqual([10, 15])
+  it('快照序列的精確值對得上時，出處只記序列', () => {
+    const series = { kind: 'series', seriesId: 'usd-jpy', asOf: '2026-12-28' } as const
+    const p = buildSourcePool([{ text: '賣超 162.8 億元', source: NEWS }], [{ value: 162.65, source: series }])
+    expect(checkSentence('日圓在 162 區間。', p).sources).toEqual([series])
+  })
+
+  it('模型以前寫的「162 區間」只能再當「162 區間」的出處', () => {
+    const p = buildSourcePool([{ text: '日圓能否離開 162 區間。', source: NEWS, byModel: true }])
+    expect(checkSentence('日圓仍在 162 區間。', p).unsourced).toEqual([])
+    expect(checkSentence('日圓收 162。', p).unsourced).toEqual([162])
   })
 })
 

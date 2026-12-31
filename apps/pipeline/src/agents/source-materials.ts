@@ -37,6 +37,7 @@ export function briefSourceMaterials(p: BriefSourceInputs): SourceMaterial[] {
     ...p.news.map(newsMaterial),
     ...p.retrieved.flat().map(a => newsMaterial({ url: a.url, title: a.title, text: [a.contentSummary, ...(a.keyFigures ?? [])].join('\n') })),
     ...[...p.citations, ...p.chains.flatMap(c => c.citations)].map(c => newsMaterial({ url: c.url, title: c.title, text: c.quote })),
-    { text: [...p.leadTitles, p.storylineBlock ?? ''].join('\n'), source: null },
+    { text: p.leadTitles.join('\n'), source: null },
+    { text: p.storylineBlock ?? '', source: null, byModel: true },
   ]
 }
