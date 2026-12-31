@@ -179,7 +179,9 @@ function formatUserContent(p: CallPodcastWriterParams): string {
     lines.push(PODCAST_WRITER_USER_TEXT.storylineSectionHeading)
     lines.push(p.storylineBlock)
   }
-  appendLeadTitlesSection(lines, p.brief.leads?.map(l => l.title))
+  // 線索也列了有內文、只是沒寫進詳解的新聞；它們已在 News IDs，不能標成「只有標題」。
+  const analyzedTitles = new Set(Object.values(p.brief.newsTitlesById ?? {}))
+  appendLeadTitlesSection(lines, p.brief.leads?.map(l => l.title).filter(t => !analyzedTitles.has(t)))
   lines.push('')
   lines.push(PODCAST_WRITER_USER_TEXT.outputInstruction)
   return lines.join('\n')

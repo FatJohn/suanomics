@@ -312,7 +312,7 @@ export interface SnapshotDeps {
  * 共用的同一個字串——analyst-tier1、tier2-fanout、synthesizer、viewpoints-debate、
  * narrative-writer（以上 orchestrator.ts）、editor（brief-worker.ts）、podcast-writer
  * （podcast/generate.ts）——改這一處等於七個都吃到算好的事實，不必各自重判一次方向。
- * 其中 viewpoints-debate 是唯一刻意產出正／反兩面論述的 agent，把事實扭成方向結論的
+ * 其中 viewpoints-debate 是唯一刻意只找反面論述的 agent，把事實扭成方向結論的
  * 風險最高，故 cross-signal-smoke.ts 一併真跑它。
  *
  * 訊號是快照的**加值**資料：算爆了只略過本小節，不能把整份市場數據一起帶走。

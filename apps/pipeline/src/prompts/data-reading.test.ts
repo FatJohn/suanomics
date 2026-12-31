@@ -8,7 +8,7 @@ import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
 import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
-import { NET_READ_PROMPT, RISK_PROMPT, SUPPORT_PROMPT } from './viewpoints-debate.prompt.js'
+import { COUNTERPOINT_PROMPT } from './viewpoints-debate.prompt.js'
 
 // #122：會把快照數字寫成因果句或利率判讀的 agent 都要帶這兩條規則。
 const PROMPTS = [
@@ -17,9 +17,7 @@ const PROMPTS = [
   ['synthesizer', SYNTHESIZER_SYSTEM_PROMPT],
   ['narrative', NARRATIVE_WRITER_SYSTEM_PROMPT],
   ['narrative-weekend', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
-  ['support', SUPPORT_PROMPT],
-  ['risk', RISK_PROMPT],
-  ['net-read', NET_READ_PROMPT],
+  ['counterpoint', COUNTERPOINT_PROMPT],
   ['podcast', PODCAST_WRITER_SYSTEM_PROMPT],
 ] as const
 

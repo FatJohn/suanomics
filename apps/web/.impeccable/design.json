@@ -321,15 +321,15 @@
     {
       "name": "分節詳解標題與紅筆結論",
       "kind": "custom",
-      "description": "藍色「詳解 N／M」接節標題，下方一句 2px 紅色劃線的結論。",
-      "html": "<h2 class=\"ds-sec\"><span class=\"ds-sec-no\">詳解 1／3</span>實質利率推升估值壓力</h2><p class=\"ds-take\">利率上行壓縮成長股評價，半導體首當其衝。</p><p class=\"ds-src\"><b>出處</b><a href=\"#\">Fed 聲明</a>、<a href=\"#\">Reuters</a></p>",
-      "css": ".ds-sec{margin:0 0 6px;font:900 19px/1.5 var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);color:var(--ink,#16202b)} .ds-sec-no{white-space:nowrap;margin-right:.5em;font-size:.8em;color:var(--blue,#1e4fd8);letter-spacing:.12em} .ds-take{margin:6px 0 0;font:500 15.5px/1.75 var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);text-decoration:underline;text-decoration-color:var(--red,#d7262e);text-decoration-thickness:2px;text-underline-offset:.32em} .ds-src{margin:10px 0 0;font:14px/1.7 var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);color:var(--ink-2,#4a5562)} .ds-src b{margin-right:.4em} .ds-src a{color:var(--blue,#1e4fd8);text-decoration-thickness:1px;text-underline-offset:.22em} .ds-src a:hover{text-decoration-thickness:2px}"
+      "description": "節標題只有小標、不編號，下方一句 2px 紅色劃線的結論。",
+      "html": "<h2 class=\"ds-sec\">實質利率推升估值壓力</h2><p class=\"ds-take\">利率上行壓縮成長股評價，半導體首當其衝。</p><p class=\"ds-src\"><b>出處</b><a href=\"#\">Fed 聲明</a>、<a href=\"#\">Reuters</a></p>",
+      "css": ".ds-sec{margin:0 0 6px;font:900 19px/1.5 var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);color:var(--ink,#16202b)} .ds-take{margin:6px 0 0;font:500 15.5px/1.75 var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);text-decoration:underline;text-decoration-color:var(--red,#d7262e);text-decoration-thickness:2px;text-underline-offset:.32em} .ds-src{margin:10px 0 0;font:14px/1.7 var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);color:var(--ink-2,#4a5562)} .ds-src b{margin-right:.4em} .ds-src a{color:var(--blue,#1e4fd8);text-decoration-thickness:1px;text-underline-offset:.22em} .ds-src a:hover{text-decoration-thickness:2px}"
     },
     {
       "name": "本講義目錄",
       "kind": "nav",
       "description": "桌機右欄 sticky 目錄，3px 墨線頂、虛線分隔。",
-      "html": "<nav class=\"ds-toc\"><p class=\"ds-toc-title\">本講義目錄</p><ol><li><a href=\"#\">本日必考重點</a></li><li><a href=\"#\">導讀</a></li><li><a href=\"#\">詳解 1：實質利率</a></li></ol></nav>",
+      "html": "<nav class=\"ds-toc\"><p class=\"ds-toc-title\">本講義目錄</p><ol><li><a href=\"#\">本日必考重點</a></li><li><a href=\"#\">導讀</a></li><li><a href=\"#\">實質利率</a></li></ol></nav>",
       "css": ".ds-toc{width:15rem;border-top:3px solid var(--ink,#16202b);padding-top:8px;font:14px/1.6 var(--font-body, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif)} .ds-toc-title{margin:0 0 6px;font-weight:900;letter-spacing:.12em} .ds-toc ol{margin:0;padding:0;list-style:none} .ds-toc li{padding:5px 0;border-top:1px dashed var(--rule,#cfd6de)} .ds-toc a{color:var(--ink,#16202b);text-decoration-color:var(--rule,#cfd6de)} .ds-toc a:hover{color:var(--blue,#1e4fd8);text-decoration-color:var(--blue,#1e4fd8)}"
     }
   ],
@@ -389,7 +389,7 @@
       "**Don't** 加陰影、圓角或卡片式浮起；講義是一張平的紙。",
       "**Don't** 用綠色表示上漲、成功或任何方向以外的意義。",
       "**Don't** 只用顏色區分方向。",
-      "**Don't** 在標題上方加小字標籤或分類 kicker；節的編號寫在標題同一行（「詳解 N／M」）。"
+      "**Don't** 在標題上方加小字標籤或分類 kicker。"
     ]
   }
 }

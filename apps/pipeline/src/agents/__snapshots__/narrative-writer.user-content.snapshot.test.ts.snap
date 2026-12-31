@@ -5,12 +5,12 @@ exports[`narrative-writer formatUserContent — characterization baseline > rend
 
 ## 本日論點（thesis 脊椎、全文貫穿）
 AI 算力需求正把市場關注從單一龍頭擴散到整條供應鏈
-intro 以此立論、每個主題段用內容承接它（不要寫「這正印證了本日論點」這類宣告句）、outro 回到這條主線收尾。
+intro 以此立論（它是待檢驗的判斷、語氣跟著 body 權衡後的結果走）、每個主題段用內容承接它（不要寫「這正印證了本日論點」這類宣告句）、outro 交代這條主線目前的判斷與改判條件。
 
 ## 0. 當日主軸（narrative 組織骨幹）
 - 主軸一：AI 算力需求
 - 主軸二：地緣政治風險
-依這些主軸把相關新聞與 cascade 編織成 1-4 個主題段落、不要逐則新聞各寫一段。
+依這些主軸把相關新聞與 cascade 編織成主題段落、一條站得住的主線一段（1-4 段、不湊段數）、說不出台股影響的主軸不寫、不要逐則新聞各寫一段。
 
 ## 1. Synthesizer brief
 headline: 今日主要新聞標題
@@ -85,7 +85,7 @@ exports[`narrative-writer formatUserContent — characterization baseline > rend
 "今天 2026-01-05、請依下列素材產 narrative：
 
 ## 0. 當日主軸（narrative 組織骨幹）
-（未提供）請自行從下列選稿歸納 1-4 個當日主軸、依主軸組織主題段落、不要逐則新聞各寫一段。
+（未提供）請自行從下列選稿歸納當日主軸、一條站得住的主線一段（1-4 段、不湊段數）、不要逐則新聞各寫一段。
 
 ## 1. Synthesizer brief
 headline: h

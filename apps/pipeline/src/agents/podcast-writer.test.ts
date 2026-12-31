@@ -373,3 +373,15 @@ describe('callPodcastWriter — 升息碼數', () => {
     expect(result.podcast?.hook.body.startsWith('Fed 升息。')).toBe(true)
   })
 })
+
+// #282：線索除了只有標題的新聞，也列了有內文、沒寫進詳解的新聞；後者標成「只有標題」會說錯。
+describe('線索標題', () => {
+  it('只把沒送分析的線索列成只有標題的新聞', async () => {
+    vi.mocked(callAgent).mockResolvedValue(fakeValidPodcast())
+    const leads = [{ title: '只有標題那則', url: 'https://example.com/l' }, { title: 'TSMC news', url: 'https://example.com/n2' }]
+    await callPodcastWriter({ briefDate: '2026-04-30', brief: { ...FAKE_BRIEF, leads } })
+    const section = vi.mocked(callAgent).mock.calls[0]?.[1].userContent.split('# 只有標題的新聞')[1]
+    expect(section).toContain('- 只有標題那則')
+    expect(section).not.toContain('TSMC news')
+  })
+})

@@ -119,13 +119,11 @@ export const NarrativeSchema = z.object({
 })
 export type Narrative = z.infer<typeof NarrativeSchema>
 
-// 顯性正反觀點區塊（bounded-debate spike 驗證的平衡價值、獨立可見區塊、不內化 narrative）
+// 顯性正反觀點區塊。#282 起反證直接寫進 narrative，新報告不再產這個欄位；schema 留著讀已發布的舊報告。
 // support/risk = 對 dailyThesis 的正反論據；netRead = 綜合淨讀（情境判斷、非投資建議）
 export const ViewpointsSchema = z.object({
   supportPoints: z.array(z.string().min(1).max(120)).min(2).max(4),
   riskPoints: z.array(z.string().min(1).max(120)).min(2).max(4),
-  // prompt 目標 180-260、上限 300 字（NET_READ_PROMPT）、max=安全 buffer 天花板：刻意高於 prompt
-  // 目標、給 LLM 波動留餘裕、避免偶爾超標就整段 degrade null。勿縮到 300「對齊」prompt。
   netRead: z.string().min(120).max(360),
   // 與 supportPoints／riskPoints 逐項對應的詳解段落號（`narrative.sections` 的 1 起算序號），
   // null＝整體性論點。另開平行陣列而不把 points 改成物件，舊 brief 的 points 是字串陣列、要照常 parse。
@@ -141,7 +139,7 @@ export const ViewpointsSchema = z.object({
 })
 export type Viewpoints = z.infer<typeof ViewpointsSchema>
 
-// 選中但只有標題、也沒檢索到文件的新聞：標題不能當推論依據，只列標題與連結。strict 擋掉任何附加文字。
+// 選中但沒寫進詳解的新聞：只有標題也沒檢索到文件的，加上分析過但撐不起一段的（#282）。只列標題與連結，strict 擋掉任何附加文字。
 export const BriefLeadSchema = z.object({
   title: z.string().min(1),
   url: z.string().url(),
@@ -165,8 +163,8 @@ export const MarketBriefSchema = z.object({
   // null = graceful degrade（NarrativeWriter retry 失敗）
   // undefined = cache rows、向後相容
   narrative: NarrativeSchema.nullable().optional(),
-  // 顯性正反觀點區塊（bounded debate）
-  // null = graceful degrade（辯論失敗/違規）；undefined = 舊 cache/歷史 brief、不渲染
+  // 顯性正反觀點區塊，只有 #282 之前的報告有。
+  // null = 當時辯論失敗/違規；undefined = 新報告或更早的歷史 brief、不渲染
   viewpoints: ViewpointsSchema.nullable().optional(),
   // newsTitlesById：newsId → title 反查 map、供 relatedNewsIds 反查「本段涉及」標題
   newsTitlesById: z.record(z.string(), z.string()).optional(),

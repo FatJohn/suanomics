@@ -27,7 +27,7 @@ LLM agent 送給模型的文字集中放在這個目錄，與 `apps/pipeline/src
 | `news-tagger.prompt.ts` | `news-tagger.ts` | `NEWS_TAGGER_SYSTEM_PROMPT` |
 | `podcast-writer.prompt.ts` | `podcast-writer.ts` | `PODCAST_WRITER_SYSTEM_PROMPT` |
 | `synthesizer.prompt.ts` | `synthesizer.ts` | `SYNTHESIZER_SYSTEM_PROMPT` |
-| `viewpoints-debate.prompt.ts` | `viewpoints-debate.ts` | `SUPPORT_PROMPT`、`RISK_PROMPT`、`NET_READ_PROMPT`、`buildDebateMaterial()` |
+| `viewpoints-debate.prompt.ts` | `viewpoints-debate.ts` | `COUNTERPOINT_PROMPT`、`buildDebateMaterial()` |
 
 `macro-frames.ts` 也在這個目錄：它是手寫的總經數據解讀框架，由 `analyst-tier1.prompt.ts` 用
 `renderMacroFramesSection()` 接在 system prompt 尾端，換場景時要一起換。
