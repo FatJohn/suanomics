@@ -1,6 +1,7 @@
 import type { SeriesAnchor } from '@suanomics/shared'
 import { closeEnough, extractCheckedNumbers } from '@suanomics/shared'
 import { z } from 'zod'
+import { TWSE_SECTORS } from '../ingest/market-data/twse-sectors.js'
 
 /**
  * 報告與故事線裡的數字，在當天素材裡找不找得到出處（#264）。
@@ -181,7 +182,24 @@ export function dedupeSources(sources: readonly (NumberSource | null)[]): Number
   return [...out.values()]
 }
 
-export function checkSentence(sentence: string, pool: SourcePool): SentenceCheck {
+// 「半導體類股」「半導體股」「半導體、航運類股」都算寫到半導體類股；「半導體出口」不算。
+const SECTOR_MENTIONS: ReadonlyMap<string, RegExp> = new Map(TWSE_SECTORS.map(s =>
+  [s.seriesId, new RegExp(`(?:${s.names.join('|')})(?:[、與和及][\\u4E00-\\u9FFF]{1,10})*(?:類?股|類指數|族群)`)]))
+
+// 類股漲跌幅多半是 0～5 的小百分比，又有二十多個；每句都拿來比對的話，捏造的小數字幾乎都撞得到一條，
+// 新聞寫過的數字也會被改記成類股（#287）。所以只在句子寫到該類股時才算出處。
+function poolFor(sentence: string, pool: SourcePool): SourcePool {
+  return {
+    ...pool,
+    entries: pool.entries.filter((e) => {
+      const mention = e.source?.kind === 'series' ? SECTOR_MENTIONS.get(e.source.seriesId) : undefined
+      return mention === undefined || mention.test(sentence)
+    }),
+  }
+}
+
+export function checkSentence(sentence: string, fullPool: SourcePool): SentenceCheck {
+  const pool = poolFor(sentence, fullPool)
   const numbers = checkedNumbers(sentence, pool.dates)
   const tenThousands = tenThousandsWritten(sentence, pool.dates)
   const levels = levelsWritten(sentence, pool.dates)

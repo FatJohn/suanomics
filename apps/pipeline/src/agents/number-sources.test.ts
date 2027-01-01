@@ -254,4 +254,19 @@ describe('類股單日漲跌幅', () => {
     })
     expect(checkSentence('12/31 鋼鐵類股下跌 2.35%。', sectorPool).unsourced).toEqual([2.35])
   })
+
+  // 類股的值多半是 0～5 的小百分比，不限定句子的話，捏造的小數字幾乎都撞得到一條。
+  it('句子沒寫到該類股時，不拿它的漲跌幅當出處', () => {
+    for (const s of ['出口年增 1.07%。', '半導體出口年減 0.92%。', '類股輪動加快，出口年增 1.07%。', '鋼鐵類股下跌 0.92%。'])
+      expect(checkSentence(s, sectorPool).unsourced, s).toHaveLength(1)
+  })
+
+  it('新聞寫過同一個數字時，出處仍是新聞', () => {
+    const withNews = buildSourcePool([...snapshotMaterials(block, anchors), { text: '上修經濟成長率 0.9 個百分點', source: NEWS }], anchorValues(anchors))
+    expect(checkSentence('主計總處上修經濟成長率 0.9 個百分點。', withNews)).toEqual({ unsourced: [], sources: [NEWS] })
+  })
+
+  it.each(['半導體股下跌 0.92%。', '半導體、航運類股分別下跌 0.92% 與上漲 1.07%。', '半導體族群收跌 0.92%。', '半導體類指數下跌 0.92%。'])('常見寫法認得到類股：%s', (s) => {
+    expect(checkSentence(s, sectorPool).unsourced).toEqual([])
+  })
 })

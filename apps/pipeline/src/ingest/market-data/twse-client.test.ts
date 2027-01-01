@@ -288,6 +288,40 @@ describe('類股單日漲跌幅（傳統 JSON MI_INDEX）', () => {
     vi.stubGlobal('fetch', vi.fn(async () => okJson({ stat: 'OK', date: '20270101', tables: [{ fields: miIndexLegacy.tables[0]?.fields, data: [] }] })))
     expect(await createTwseSeriesFetcher()(sectors[0] as SeriesSpec)).toEqual([])
   })
+
+  function withRow(row: string[], fields = miIndexLegacy.tables[0]?.fields) {
+    return { ...miIndexLegacy, tables: [{ fields, data: [row] }] }
+  }
+  const semi = sectors[0] as SeriesSpec
+
+  it.each(['', ' ', '--'])('百分比欄是「%s」時不寫值，不能存成 0', async (pct) => {
+    vi.stubGlobal('fetch', vi.fn(async () => okJson(withRow(['半導體類指數', '1,331.33', '', '', pct, '']))))
+    expect(await createTwseSeriesFetcher()(semi)).toEqual([])
+  })
+
+  it('有資料列但找不到該指數或百分比欄時回空並 warn；非交易日沒有列則安靜', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const run = async (body: unknown) => {
+      vi.stubGlobal('fetch', vi.fn(async () => okJson(body)))
+      return createTwseSeriesFetcher()(semi)
+    }
+    expect(await run({ ...miIndexLegacy, tables: [{ fields: miIndexLegacy.tables[0]?.fields, data: [] }] })).toEqual([])
+    expect(warn).not.toHaveBeenCalled()
+    expect(await run(withRow(['半導體指數', '1,331.33', '', '', '-0.92', '']))).toEqual([])
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(await run(withRow(['半導體類指數', '1,331.33', '', '', '-0.92', ''], ['指數', '收盤指數', '漲跌(+/-)', '漲跌點數', '漲跌幅', '備註']))).toEqual([])
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
+  })
+
+  it('端點持續失敗時同一個 URL 最多打 3 次，不逐條類股重打', async () => {
+    const fetchMock = vi.fn(async () => new Response('', { status: 503 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const fetchSeries = createTwseSeriesFetcher()
+    for (const spec of sectors)
+      await expect(fetchSeries(spec)).rejects.toThrow(/503/)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
 })
 
 describe('parseTaiexCloseLegacy（傳統 JSON FMTQIK）', () => {

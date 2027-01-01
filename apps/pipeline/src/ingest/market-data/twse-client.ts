@@ -267,7 +267,14 @@ export function parseDealerNet(body: unknown): RawPoint[] {
 function parseSectorChange(indexName: string): (body: unknown) => RawPoint[] {
   return body => parseLegacyPoint(body, `MI_INDEX(${indexName})`, (b) => {
     const table = firstTable(b)
-    return table && toNumber(pickLegacyCell(table, indexName, '漲跌百分比(%)'))
+    if (!table || !Array.isArray(table.data) || table.data.length === 0)
+      return undefined // 非交易日 stat 仍是 OK，只是沒有列，不 warn
+    const cell = pickLegacyCell(table, indexName, '漲跌百分比(%)')
+    if (cell === undefined) {
+      console.warn(`twse-client: MI_INDEX 找不到「${indexName}」的漲跌百分比 — skip`)
+      return undefined
+    }
+    return cell.trim() === '' ? undefined : toNumber(cell)
   })
 }
 
@@ -330,23 +337,32 @@ async function fetchTaiexClose(
   return [...byDate].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date))
 }
 
+const MAX_ATTEMPTS_PER_URL = 3
+
 /**
  * 建一個依 SeriesSpec 拉 TWSE 序列的 fetcher：fetch 後依 seriesId 派對應 parser，
  * 無對應 parser 時 throw（caller 將其計入 failures）。
  *
  * 同一個 fetcher 內同一個 URL 只打一次：三大法人四條序列共用 BFI82U、融資融券共用
  * MI_MARGN，逐條各打一次會讓對 www.twse.com.tw 的請求數隨分項序列倍增。
- * 每次 refresh 建一個新的，快取不跨 refresh；失敗的請求不留在快取，下一條序列會重打。
+ * 每次 refresh 建一個新的，快取不跨 refresh；失敗的請求不留在快取，下一條序列會重打，
+ * 同一個 URL 失敗滿 {@link MAX_ATTEMPTS_PER_URL} 次就不再打：12 條類股共用一份 MI_INDEX，逐條重打會等滿 12 次逾時。
  * `now` 只用來決定月初回頭抓哪個月（測試接縫）。
  */
 export function createTwseSeriesFetcher(now = new Date()): (spec: SeriesSpec) => Promise<RawPoint[]> {
   const bodies = new Map<string, Promise<unknown>>()
+  const failures = new Map<string, number>()
   const fetchBody = (url: string): Promise<unknown> => {
     let body = bodies.get(url)
     if (!body) {
       body = fetchTwseDataset(url)
       bodies.set(url, body)
-      body.catch(() => bodies.delete(url))
+      body.catch(() => {
+        const count = (failures.get(url) ?? 0) + 1
+        failures.set(url, count)
+        if (count < MAX_ATTEMPTS_PER_URL)
+          bodies.delete(url)
+      })
     }
     return body
   }
