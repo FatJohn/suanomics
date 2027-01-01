@@ -37,6 +37,126 @@ describe('checkedNumbers', () => {
   })
 })
 
+describe('checkSentence 的「月-日」日期', () => {
+  const dated = buildSourcePool([
+    { text: '- 10 年期通膨預期：2.18%（2026-12-29）\n- 2026-10-15：法說會\n- 2027-01-04：開市\n- 2026-10-12、2026-01-03、2026-12-16', source: null },
+    { text: '12/28 開低，12 月 30 日公布', source: null },
+  ])
+
+  it.each([
+    '通膨預期 2.18%（12-29）。',
+    '通膨預期 2.18%（資料日 12-29）。',
+    '（2.18%，12-29）',
+    '截至 12-29，通膨預期為 2.18%。',
+    '12-29 收盤 2.18%。',
+    '12-28 開低、12-30 公布。',
+    '01-04 日圓貶值、01-04 年增、01-04 月營收、01-04 美股收高。',
+    '實質利率 2.18%（12-29）使估值承壓。',
+  ])('素材出現過的日期不算數字：%s', (sentence) => {
+    expect(checkSentence(sentence, dated).unsourced).toEqual([])
+  })
+
+  it.each([
+    ['出口年增 10-15%。', [10, 15]],
+    ['出口年增 10-15。', [10, 15]],
+    ['上漲（10-15）點。', [10, 15]],
+    ['本益比（10-12）倍。', [10, 12]],
+    ['同業 10-15 區間。', [10, 15]],
+    ['每桶多 01-03 美元。', [1, 3]],
+    ['約 10-15 個百分點。', [10, 15]],
+    ['交期拉長至 12-16 週。', [12, 16]],
+    ['堆疊 12-16 層。', [12, 16]],
+    ['延誤 10-15 分鐘。', [10, 15]],
+    ['股利 10-12 元大幅優於去年。', [10, 12]],
+    ['貶值（10-12）韓元。', [10, 12]],
+    ['年增（10-15）。', [10, 15]],
+    ['截至 12-27 公布。', [12, 27]],
+  ])('範圍，或素材沒出現過的日期，照樣受檢：%s', (sentence, unsourced) => {
+    expect(checkSentence(sentence, dated).unsourced).toEqual(unsourced)
+  })
+
+  it('素材裡的範圍仍可當數字的出處', () => {
+    expect(checkSentence('EPS 預估 10 至 12 元。', buildSourcePool([{ text: 'EPS 預估（10-12）元', source: null }])).unsourced).toEqual([])
+  })
+
+  it('範圍剛好等於素材裡的日期時，仍可當數字的出處', () => {
+    const p = buildSourcePool([{ text: '先進封裝交期 12-16 週，2026-12-16 公布', source: null }])
+    expect(checkSentence('交期約 12 至 16 週。', p).unsourced).toEqual([])
+  })
+
+  it('「10 月 15%」不是 10 月 15 日', () => {
+    const p = buildSourcePool([{ text: '10 月 15% 年增', source: null }])
+    expect(checkSentence('同業為 10-12、10-15。', p).unsourced).toEqual([10, 12, 10])
+  })
+
+  it('素材裡的日期不能當數字的出處', () => {
+    const p = buildSourcePool([{ text: '通膨預期（12-29），2026-12-29 公布', source: null }])
+    expect(checkSentence('下跌 29 點。', p).unsourced).toEqual([29])
+  })
+})
+
+describe('checkSentence 被誤刪過的句子（#292）', () => {
+  const dec31 = buildSourcePool([
+    '- 美債 10 年期殖利率：5.04%（2026-12-28）',
+    '- 美債 2 年期殖利率：4.85%（2026-12-28）',
+    '- 10 年期實質利率：2.87%（2026-12-28）',
+    '- 10 年期通膨預期：2.18%（2026-12-29）',
+  ].map(text => ({ text, source: null })))
+  // 句首條列編號「(2)」的 2 也會受檢，當天由別則素材對上。
+  const dec29 = buildSourcePool([
+    { text: '一度來到1美元兌162.60到162.70日圓區間，是今年7月聯合出手干預匯市以來的最低水準。', source: NEWS },
+    { text: '共 2 項', source: null },
+  ])
+
+  it.each([
+    '美債 10 年期殖利率 5.04%、2 年期 4.85%、10 年期實質利率 2.87%（皆為 12-28），10 年期通膨預期 2.18%（12-29）。',
+    '目前 10 年期通膨預期為 2.18%（12-29），尚無此路徑被觸發的直接證據。',
+    '其二，美債殖利率與實質利率更新後，是否偏離 12-28 的 5.04% 與 2.87%；',
+  ])('2026-12-31：%s', (sentence) => {
+    expect(checkSentence(sentence, dec31).unsourced).toEqual([])
+  })
+
+  it('2026-12-29：「162 區間」對得上 162.60–162.70，並記下出處', () => {
+    expect(checkSentence('(2) 日本財務省或美方是否再度干預，日圓能否離開 162 區間；', dec29)).toEqual({ unsourced: [], sources: [NEWS] })
+  })
+
+  it('「162 以上」也算', () => {
+    expect(checkSentence('日圓貶至 1 美元兌 162 以上。', dec29).unsourced).toEqual([])
+  })
+
+  it.each([
+    ['日圓收 162。', [162]],
+    ['日圓收 162，能否離開 162 區間。', [162, 162]],
+    ['日圓能否離開 161 區間。', [161]],
+    ['日圓在 150-162 區間。', [150, 162]],
+    ['日圓在 160 至 162 區間。', [160, 162]],
+    ['日圓在 150 - 162 區間。', [150, 162]],
+    ['日圓在 150－162 區間。', [150, 162]],
+    ['日圓在 150 至約 162 區間。', [150, 162]],
+    ['油價在 160 美元至 162 區間。', [160, 162]],
+    ['日圓在 150/162 區間。', [150, 162]],
+    ['日圓在 150 至大約 162 區間。', [150, 162]],
+    ['日圓在 −162 區間。', [162]],
+    ['成交 162 億以上。', [162]],
+    ['日圓在 162 區間，另一項是 12 點。', [12]],
+    ['日圓在 162 區間，較 150 差 12。', [150, 12]],
+  ])('一般寫法與範圍端點不放寬：%s', (sentence, unsourced) => {
+    expect(checkSentence(sentence, dec29).unsourced).toEqual(unsourced)
+  })
+
+  it('快照序列的精確值對得上時，出處只記序列', () => {
+    const series = { kind: 'series', seriesId: 'usd-jpy', asOf: '2026-12-28' } as const
+    const p = buildSourcePool([{ text: '賣超 162.8 億元', source: NEWS }], [{ value: 162.65, source: series }])
+    expect(checkSentence('日圓在 162 區間。', p).sources).toEqual([series])
+  })
+
+  it('模型以前寫的「162 區間」只能再當「162 區間」的出處', () => {
+    const p = buildSourcePool([{ text: '日圓能否離開 162 區間。', source: NEWS, byModel: true }])
+    expect(checkSentence('日圓仍在 162 區間。', p).unsourced).toEqual([])
+    expect(checkSentence('日圓收 162。', p).unsourced).toEqual([162])
+  })
+})
+
 describe('checkSentence', () => {
   it('2026-12-15 的「單日下跌 5.31%」「單週跌幅 10.13%」在當天素材找不到，判為沒有來源', () => {
     const r = checkSentence('前一個交易日（12/11）加權指數單日下跌 5.31% 至 36,814 點、單週跌幅 10.13%，外資賣超 502 億元。', pool())

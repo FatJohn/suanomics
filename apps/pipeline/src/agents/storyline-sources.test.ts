@@ -1,6 +1,7 @@
 import type { Storyline } from '../db/repos/storylines-repo.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { anchorValues, buildSourcePool, snapshotMaterials } from './number-sources.js'
+import { anchorValues, buildSourcePool, checkSentence, snapshotMaterials } from './number-sources.js'
+import { briefSourceMaterials } from './source-materials.js'
 import { sourceStorylineState, withoutUnverifiedNumbers } from './storyline-sources.js'
 
 // 2026-12-11 報告當天快照的兩行（原文節錄）。
@@ -50,6 +51,20 @@ describe('sourceStorylineState', () => {
       removed: [{ storyline: 7, field: 'note', sentence: '12/11開盤再跌1,121點至37,758.85點，4萬點下方整理延長。', numbers: [1121, 37758.85] }],
       dropped: [],
     })
+  })
+
+  it('舊進展的「162 區間」不能當隔天「收 162」的出處', () => {
+    captureWarn()
+    const old = line({ updates: [{ date: '2026-12-29', valence: 'support', note: '日圓能否離開 162 區間。', sources: [NEWS] }] as unknown as Storyline['updates'] })
+    const touch = (note: string) => sourceStorylineState({ storylineTouches: [{ storylineId: 7, valence: 'support', note }], resolveStorylines: [], newStorylines: [] }, [old], buildSourcePool([]), '2026-12-30').storylineTouches
+    expect(touch('日圓收 162。')).toEqual([])
+    expect(touch('日圓仍在 162 區間。')).toHaveLength(1)
+  })
+
+  it('餵給詳解的故事線區塊寫「162 區間」，不能當詳解「收 162」的出處', () => {
+    const pool = buildSourcePool(briefSourceMaterials({ news: [], retrieved: [], citations: [], chains: [], leadTitles: [], storylineBlock: '日圓能否離開 162 區間。' }))
+    expect(checkSentence('日圓收 162。', pool).unsourced).toEqual([162])
+    expect(checkSentence('日圓仍在 162 區間。', pool).unsourced).toEqual([])
   })
 
   it('當天新聞有這個數字時，記下新聞網址當出處', () => {
