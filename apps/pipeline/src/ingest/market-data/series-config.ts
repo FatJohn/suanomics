@@ -1,9 +1,10 @@
 import type { FreshnessRule } from '@suanomics/shared'
+import { TWSE_SECTORS } from './twse-sectors.js'
 
 export type SeriesTransform = 'level' | 'yoy' | 'mom-diff' | 'spread'
 // us-equity 獨立於 rates-markets：美股序列的日期是**美國**交易日（對台北早報＝昨夜），
 // 與台股「前一交易日」、月頻總經「上月」的 as-of 語意不同，分區才不會讓 LLM 混用日期。
-export type SeriesSection = 'us-macro' | 'rates-markets' | 'us-equity' | 'taiwan'
+export type SeriesSection = 'us-macro' | 'rates-markets' | 'us-equity' | 'taiwan' | 'taiwan-sector'
 export type SeriesKind = 'level' | 'flow'
 
 export interface SeriesSpec {
@@ -137,4 +138,7 @@ export const SERIES_SPECS: SeriesSpec[] = [
   // #270：櫃買中心黃金現貨臺銀金 AU9901 的成交均價，每台錢（3.75 公克）。交易時段 9:00–15:00，資料時間 16:30，
   // 2026-12-19 實測 Last-Modified 15:32 UTC，05:00 起跑時已有前一交易日；新台幣計價、不含前一晚紐約盤，所以只當背景。
   { seriesId: 'tw-gold-spot', source: 'tpex', sourceCode: '/tpex_gold_latest', displayName: '黃金現貨臺銀金（每台錢）', unit: '元', frequency: 'daily', transform: 'level', section: 'taiwan', kind: 'level', freshness: TW_TRADING_T1, backgroundOnly: true },
+  // #287：傳統 JSON 版盤後就有；OpenAPI 版台北 05:21 才更新（2027-01-01 實測 Last-Modified），晚於 05:00 起跑，
+  // 由 parseMiIndex 補前一交易日。值是官方公布的漲跌百分比，不從指數點位自己算。
+  ...TWSE_SECTORS.map(({ seriesId, displayName }): SeriesSpec => ({ seriesId, source: 'twse', sourceCode: 'https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&type=IND', displayName, unit: '%', frequency: 'daily', transform: 'level', section: 'taiwan-sector', kind: 'flow', freshness: TW_TRADING_T1 })),
 ]

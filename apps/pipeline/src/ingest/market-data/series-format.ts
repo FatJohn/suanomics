@@ -1,4 +1,5 @@
 import type { SeriesSpec } from './series-config.js'
+import { TWSE_SECTORS } from './twse-sectors.js'
 
 // toFixed(2) 後去尾零：4.32 → '4.32'、3.10 → '3.1'、3.00 → '3'。
 export function trimTrailingZeros(s: string): string {
@@ -96,6 +97,7 @@ export const FLOW_PHRASES: Record<string, { posCont: string, negCont: string, to
   'taiex-dealer-net': { posCont: '連續買超', negCont: '連續賣超', toPos: '由賣轉買', toNeg: '由買轉賣' },
   'us-nonfarm-payrolls': { posCont: '連續增加', negCont: '連續減少', toPos: '由減轉增', toNeg: '由增轉減' },
   'foreign-taifex-net': { posCont: '持續淨多', negCont: '持續淨空', toPos: '由淨空轉淨多', toNeg: '由淨多轉淨空' },
+  ...Object.fromEntries(TWSE_SECTORS.map(s => [s.seriesId, { posCont: '連續上漲', negCont: '連續下跌', toPos: '由跌轉漲', toNeg: '由漲轉跌' }])),
 }
 
 // 變化描述由 formatter 算好、analyst 照抄即可、維持「不得推算」防幻覺紀律。

@@ -1,4 +1,5 @@
 import { parseRocDate } from './twse-client.js'
+import { TWSE_SECTORS } from './twse-sectors.js'
 
 export interface SeriesPoint {
   seriesId: string
@@ -22,6 +23,8 @@ const MI_INDEX_SERIES: Readonly<Record<string, string>> = {
   航運類指數: 'twse-index-shipping',
 }
 
+const SECTOR_PCT_SERIES: ReadonlyMap<string, string> = new Map(TWSE_SECTORS.map(s => [s.indexName, s.seriesId]))
+
 function text(row: Row, key: string): string {
   const value = row[key]
   return typeof value === 'string' ? value.trim() : ''
@@ -33,12 +36,16 @@ function toNumber(raw: string): number {
 
 export function parseMiIndex(rows: readonly unknown[]): SeriesPoint[] {
   return (rows as Row[]).flatMap((row) => {
-    const seriesId = MI_INDEX_SERIES[text(row, '指數')]
-    const value = toNumber(text(row, '收盤指數'))
+    const name = text(row, '指數')
     const rawDate = text(row, '日期')
-    return seriesId !== undefined && rawDate !== '' && Number.isFinite(value)
-      ? [{ seriesId, date: parseRocDate(rawDate), value }]
-      : []
+    if (rawDate === '')
+      return []
+    const date = parseRocDate(rawDate)
+    const candidates: [string | undefined, number][] = [
+      [MI_INDEX_SERIES[name], toNumber(text(row, '收盤指數'))],
+      [SECTOR_PCT_SERIES.get(name), toNumber(text(row, '漲跌百分比'))],
+    ]
+    return candidates.flatMap(([seriesId, value]) => seriesId !== undefined && Number.isFinite(value) ? [{ seriesId, date, value }] : [])
   })
 }
 

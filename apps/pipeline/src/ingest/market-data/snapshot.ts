@@ -22,6 +22,7 @@ const SECTIONS = [
   // 美股緊鄰台股：兩個股市相鄰、方便 LLM 寫美台連動。
   ['us-equity', '美股'],
   ['taiwan', '台股'],
+  ['taiwan-sector', '台股類股指數（單日漲跌幅）'],
 ] as const satisfies readonly (readonly [SeriesSection, string])[]
 
 // 若 SeriesSection 新增成員而 SECTIONS 漏加、此行 type error（缺的 section 無法 assign 到 never）。

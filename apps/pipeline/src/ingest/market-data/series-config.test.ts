@@ -4,9 +4,9 @@ import { isBackgroundOnly, SERIES_SPECS } from './series-config.js'
 import { FLOW_PHRASES } from './series-format.js'
 
 describe('series config', () => {
-  it('has 33 series with unique ids', () => {
-    expect(SERIES_SPECS).toHaveLength(33)
-    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(33)
+  it('has 45 series with unique ids', () => {
+    expect(SERIES_SPECS).toHaveLength(45)
+    expect(new Set(SERIES_SPECS.map(s => s.seriesId)).size).toBe(45)
   })
   // #256：「哪些序列只當背景」只由 isBackgroundOnly 決定，快照走勢、跨市場訊號與 prompt 標記都從它來。
   // #270：黃金現貨每個台股交易日都有，但只涵蓋台灣時段、不含前一晚的國際行情，所以也只當背景。
@@ -118,7 +118,16 @@ describe('series config', () => {
   })
   it('every series has a snapshot section', () => {
     for (const s of SERIES_SPECS)
-      expect(['us-macro', 'rates-markets', 'us-equity', 'taiwan']).toContain(s.section)
+      expect(['us-macro', 'rates-markets', 'us-equity', 'taiwan', 'taiwan-sector']).toContain(s.section)
+  })
+  // #287：盤面與央行段落要落到具名產業，素材才需要類股。
+  it('12 條類股單日漲跌幅自成一區，台股交易日 T-1', () => {
+    const sectors = SERIES_SPECS.filter(s => s.section === 'taiwan-sector')
+    expect(sectors).toHaveLength(12)
+    for (const s of sectors) {
+      expect(s).toMatchObject({ source: 'twse', unit: '%', kind: 'flow', transform: 'level', freshness: { cadence: 'trading-daily', market: 'tw', lagTradingDays: 1 } })
+      expect(s.displayName).toMatch(/類股$/)
+    }
   })
 })
 
@@ -128,7 +137,7 @@ describe('series kind（flow/level 顯示語意）', () => {
   it('every series carries a kind and only 值本身帶方向的量 is flow', () => {
     for (const s of SERIES_SPECS)
       expect(['level', 'flow'], `${s.seriesId} kind`).toContain(s.kind)
-    expect(SERIES_SPECS.filter(s => s.kind === 'flow').map(s => s.seriesId).sort()).toEqual([
+    expect(SERIES_SPECS.filter(s => s.kind === 'flow' && s.section !== 'taiwan-sector').map(s => s.seriesId).sort()).toEqual([
       'foreign-taifex-net',
       'taiex-dealer-net',
       'taiex-foreign-net',

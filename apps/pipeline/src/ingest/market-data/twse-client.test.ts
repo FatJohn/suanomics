@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import bfi82u from './__fixtures__/twse-bfi82u-legacy.json' with { type: 'json' }
 import fmtqikLegacy from './__fixtures__/twse-fmtqik-legacy.json' with { type: 'json' }
 import fmtqik from './__fixtures__/twse-fmtqik.json' with { type: 'json' }
+import miIndexLegacy from './__fixtures__/twse-mi-index-legacy.json' with { type: 'json' }
 import miMargn from './__fixtures__/twse-mi-margn-legacy.json' with { type: 'json' }
 import twt93u from './__fixtures__/twse-twt93u-legacy.json' with { type: 'json' }
 import { SERIES_SPECS } from './series-config.js'
@@ -252,6 +253,40 @@ describe('createTwseSeriesFetcher 失敗不進快取', () => {
     await expect(fetchSeries(byId.get('taiex-institutional-net') as SeriesSpec)).rejects.toThrow()
     expect((await fetchSeries(byId.get('taiex-trust-net') as SeriesSpec))[0]?.value).toBeCloseTo(129.3700895, 6)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+// OpenAPI MI_INDEX 的 Last-Modified 是台北 05:21（2027-01-01 實測），05:00 起跑時還停在前前一交易日。
+describe('類股單日漲跌幅（傳統 JSON MI_INDEX）', () => {
+  const sectors = SERIES_SPECS.filter(s => s.section === 'taiwan-sector')
+
+  it('每條類股序列都從同一份回應取到官方百分比，只打一次', async () => {
+    const fetchMock = vi.fn(async (_url: string) => okJson(miIndexLegacy))
+    vi.stubGlobal('fetch', fetchMock)
+    const fetchSeries = createTwseSeriesFetcher()
+    const out = new Map<string, unknown>()
+    for (const spec of sectors)
+      out.set(spec.displayName, await fetchSeries(spec))
+    expect(fetchMock.mock.calls.map(c => c[0])).toEqual(['https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&type=IND'])
+    expect(Object.fromEntries(out)).toEqual(Object.fromEntries([
+      ['半導體類股', -0.92],
+      ['電腦及週邊設備類股', -1.1],
+      ['電子零組件類股', -0.02],
+      ['通信網路類股', 2.88],
+      ['金融保險類股', -0.96],
+      ['航運類股', 1.07],
+      ['塑膠類股', -5.28],
+      ['鋼鐵類股', -0.59],
+      ['油電燃氣類股', -2.91],
+      ['汽車類股', 0.61],
+      ['建材營造類股', -0.36],
+      ['生技醫療類股', 1.69],
+    ].map(([name, value]) => [name, [{ date: '2026-12-31', value }]])))
+  })
+
+  it('非交易日 stat 仍是 OK 但沒有列，回空', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => okJson({ stat: 'OK', date: '20270101', tables: [{ fields: miIndexLegacy.tables[0]?.fields, data: [] }] })))
+    expect(await createTwseSeriesFetcher()(sectors[0] as SeriesSpec)).toEqual([])
   })
 })
 

@@ -1066,3 +1066,32 @@ describe('黃金現貨（#270）', () => {
     expect(isBackgroundOnly(spec('tw-gold-spot'))).toBe(true)
   })
 })
+
+describe('台股類股單日漲跌幅（#287）', () => {
+  const semi = 'twse-sector-semiconductor-pct'
+
+  it('自成一區，帶正負號、前值與轉向', () => {
+    const out = buildSnapshotBlock([
+      { spec: spec('taiex-close'), points: [{ date: '2026-06-11', value: 23150 }] },
+      { spec: spec(semi), points: [{ date: '2026-06-11', value: -0.92 }, { date: '2026-06-10', value: 0.98 }] },
+      { spec: spec('twse-sector-shipping-pct'), points: [{ date: '2026-06-11', value: 1.07 }] },
+    ], NOW, REPORT_DATE)
+    expect(out).toContain('### 台股類股指數（單日漲跌幅）\n- 半導體類股：-0.92%（2026-06-11、前值 +0.98%、由漲轉跌）\n- 航運類股：+1.07%（2026-06-11）')
+  })
+
+  // OpenAPI 版 05:21 才更新；傳統 JSON 版抓不到時類股會比加權指數舊一天，要標出來而不是默默並列。
+  it('比加權指數舊一個交易日時標落後', () => {
+    const out = buildSnapshotBlock([
+      { spec: spec('taiex-close'), points: [{ date: '2026-12-16', value: 23150 }] },
+      { spec: spec(semi), points: [{ date: '2026-12-15', value: 0.98 }] },
+    ], new Date('2026-12-17T05:10:00+08:00'), '2026-12-17')
+    expect(out).toContain('- 加權指數：23,150 點（2026-12-16）')
+    expect(out).toContain('- 半導體類股：+0.98%（2026-12-15、落後 1 個交易日）')
+  })
+
+  it('claim 照抄帶號漲跌幅時補得上序列出處', () => {
+    const anchors = selectSeriesAnchors([{ spec: spec(semi), points: [{ date: '2026-06-11', value: -0.92 }, { date: '2026-06-10', value: 0.98 }] }], NOW, REPORT_DATE)
+    const { claims } = autoAttachSeriesRefs([{ id: 'c1', claim: '半導體類股單日 -0.92%', kind: 'fact', claimType: 'named-number', asOf: '2026-06-11', evidenceRefs: [], checks: [] }], anchors)
+    expect(claims[0]?.evidenceRefs).toEqual([{ kind: 'series', seriesId: semi, asOf: '2026-06-11' }])
+  })
+})

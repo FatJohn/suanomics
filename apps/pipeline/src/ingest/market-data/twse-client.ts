@@ -2,6 +2,7 @@ import type { SeriesSpec } from './series-config.js'
 import type { RawPoint } from './transform.js'
 import { taipeiDateOf } from '@suanomics/shared'
 import { fetchSource, SOURCE_TIMEOUT_MS } from './fetch-source.js'
+import { TWSE_SECTORS } from './twse-sectors.js'
 
 const TWSE_OPENAPI_BASE = 'https://openapi.twse.com.tw'
 
@@ -262,6 +263,14 @@ export function parseDealerNet(body: unknown): RawPoint[] {
   return parseLegacyPoint(body, 'BFI82U(自營商)', b => legacyRowSum(b, ['自營商(自行買賣)', '自營商(避險)']))
 }
 
+// MI_INDEX（傳統 JSON API、type=IND）第一張表「價格指數」→ 類股單日漲跌幅（%）。百分比欄自帶負號。
+function parseSectorChange(indexName: string): (body: unknown) => RawPoint[] {
+  return body => parseLegacyPoint(body, `MI_INDEX(${indexName})`, (b) => {
+    const table = firstTable(b)
+    return table && toNumber(pickLegacyCell(table, indexName, '漲跌百分比(%)'))
+  })
+}
+
 // seriesId → parser 對應表（以 seriesId 派 parser、不靠 URL 字串判斷、避免 endpoint 變動時誤判）。
 const TWSE_PARSERS: Record<string, (body: unknown) => RawPoint[]> = {
   'taiex-close': (body) => {
@@ -279,6 +288,7 @@ const TWSE_PARSERS: Record<string, (body: unknown) => RawPoint[]> = {
   'taiex-margin-balance': parseMarginBalance,
   'taiex-sbl-balance': parseSblBalance,
   'taiex-margin-short-balance': parseMarginShortBalance,
+  ...Object.fromEntries(TWSE_SECTORS.map(s => [s.seriesId, parseSectorChange(s.indexName)])),
 }
 
 // 加權指數的 OpenAPI FMTQIK 在台北 05:20 前後才更新（2026-11-27 實測 Last-Modified 05:22），

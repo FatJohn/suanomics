@@ -7,8 +7,22 @@ const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`__fi
 describe('parseMiIndex', () => {
   it('只取關注指數，民國日期轉 ISO、未列入的指數略過', () => {
     const out = parseMiIndex(fixture('twse-mi-index.json') as unknown[])
-    expect(out.map(p => p.seriesId).sort()).toEqual(['twse-index-electronics', 'twse-index-financial', 'twse-index-semiconductor', 'twse-index-shipping', 'twse-index-taiex'])
+    expect(out.map(p => p.seriesId).sort()).toEqual(['twse-index-electronics', 'twse-index-financial', 'twse-index-semiconductor', 'twse-index-shipping', 'twse-index-taiex', 'twse-sector-financial-pct', 'twse-sector-semiconductor-pct', 'twse-sector-shipping-pct'])
     expect(out.find(p => p.seriesId === 'twse-index-semiconductor')).toEqual({ seriesId: 'twse-index-semiconductor', date: '2026-11-06', value: 1328.81 })
+  })
+  // 傳統 JSON 版漏抓一天時，隔天這裡的前一交易日會補上，前值才不會跨兩天。
+  it('追蹤的類股另存單日漲跌幅，照抄官方百分比與正負號', () => {
+    const rows = [
+      { 日期: '1151231', 指數: '塑膠類指數', 收盤指數: '314.77', 漲跌: '-', 漲跌百分比: '-5.28' },
+      { 日期: '1151231', 指數: '航運類指數', 收盤指數: '218.63', 漲跌: '+', 漲跌百分比: '1.07' },
+      { 日期: '1151231', 指數: '玻璃陶瓷類指數', 收盤指數: '120.93', 漲跌: '-', 漲跌百分比: '-0.36' },
+      { 日期: '1151231', 指數: '鋼鐵類指數', 收盤指數: '113.27', 漲跌: '', 漲跌百分比: '--' },
+    ]
+    expect(parseMiIndex(rows)).toEqual([
+      { seriesId: 'twse-sector-plastics-pct', date: '2026-12-31', value: -5.28 },
+      { seriesId: 'twse-index-shipping', date: '2026-12-31', value: 218.63 },
+      { seriesId: 'twse-sector-shipping-pct', date: '2026-12-31', value: 1.07 },
+    ])
   })
   it('收盤不是數字的列略過', () => {
     expect(parseMiIndex([{ 日期: '1151106', 指數: '半導體類指數', 收盤指數: '--' }])).toEqual([])
