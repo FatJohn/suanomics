@@ -299,6 +299,11 @@ describe('類股單日漲跌幅（傳統 JSON MI_INDEX）', () => {
     expect(await createTwseSeriesFetcher()(semi)).toEqual([])
   })
 
+  it('漲跌點數小到百分比是 0.00% 時，證交所給「--」，要存成 0', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => okJson(withRow(['半導體類指數', '208.87', '', '0.01', '--', '']))))
+    expect(await createTwseSeriesFetcher()(semi)).toEqual([{ date: '2026-12-31', value: 0 }])
+  })
+
   it('有資料列但找不到該指數或百分比欄時回空並 warn；非交易日沒有列則安靜', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const run = async (body: unknown) => {

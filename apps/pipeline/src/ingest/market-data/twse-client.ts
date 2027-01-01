@@ -274,6 +274,12 @@ function parseSectorChange(indexName: string): (body: unknown) => RawPoint[] {
       console.warn(`twse-client: MI_INDEX 找不到「${indexName}」的漲跌百分比 — skip`)
       return undefined
     }
+    // 漲跌不到 0.005% 時證交所給「--」；略過的話快照會留著前一天的漲跌幅並標成落後。
+    if (cell.trim() === '--') {
+      const close = toNumber(pickLegacyCell(table, indexName, '收盤指數'))
+      const points = toNumber(pickLegacyCell(table, indexName, '漲跌點數') || undefined)
+      return close && points !== undefined && Math.abs(points / close) < 0.00005 ? 0 : undefined
+    }
     return cell.trim() === '' ? undefined : toNumber(cell)
   })
 }
