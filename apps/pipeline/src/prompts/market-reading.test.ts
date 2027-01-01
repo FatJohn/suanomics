@@ -1,8 +1,12 @@
+import type { SeriesSpec } from '../ingest/market-data/series-config.js'
 import { checkCompliance } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
+import { SERIES_SPECS } from '../ingest/market-data/series-config.js'
+import { buildSnapshotBlock } from '../ingest/market-data/snapshot.js'
 import { ANALYST_TIER1_SYSTEM_PROMPT } from './analyst-tier1.prompt.js'
 import { ANALYST_TIER2_SYSTEM_PROMPT } from './analyst-tier2.prompt.js'
-import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE } from './market-reading.js'
+import { EDITOR_SYSTEM_PROMPT } from './editor.prompt.js'
+import { HISTORICAL_RETURN_CAVEAT_LINE, MARKET_READING_SECTION, NEUTRAL_TERMS_LINE, SECTOR_MOVE_LINE } from './market-reading.js'
 import { NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { PODCAST_WRITER_SYSTEM_PROMPT } from './podcast-writer.prompt.js'
 import { SYNTHESIZER_SYSTEM_PROMPT } from './synthesizer.prompt.js'
@@ -166,5 +170,27 @@ describe('法人買賣超前一筆方向（#240）', () => {
   ] as const)('%s 要求前一筆方向照快照的前值正負與轉向標籤', (_, prompt) => {
     expect(prompt).toContain('寫法人買賣超前一筆的方向時，照市場數據段落該行的前值正負與轉向標籤（由買轉賣、由賣轉買、連續買超、連續賣超）')
     expect(prompt).toContain('前一筆是買超時不寫成賣壓或賣超收斂，前一筆是賣超時不寫成買盤')
+  })
+})
+
+// #287：類股漲跌幅進了共用快照，讀快照的 agent 都要知道它只是價格結果。
+describe('類股漲跌幅的讀法', () => {
+  it.each([
+    ...PROMPTS,
+    ['editor', EDITOR_SYSTEM_PROMPT],
+    ['narrative-writer', NARRATIVE_WRITER_SYSTEM_PROMPT],
+    ['narrative-writer 週末', NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT],
+    ['podcast-writer', PODCAST_WRITER_SYSTEM_PROMPT],
+    ['viewpoints-debate', COUNTERPOINT_PROMPT],
+  ] as const)('%s 帶入同一條規則', (_, prompt) => {
+    expect(prompt).toContain(SECTOR_MOVE_LINE)
+  })
+
+  it('不當原因、不當買賣超、不當影響的證據，段落名與快照一致', () => {
+    const block = buildSnapshotBlock([{ spec: SERIES_SPECS.find(s => s.section === 'taiwan-sector') as SeriesSpec, points: [{ date: '2026-12-16', value: 1 }] }], new Date('2026-12-17T05:10:00+08:00'), '2026-12-17')
+    const heading = /^### (.+)$/m.exec(block ?? '')?.[1] ?? 'missing'
+    expect(SECTOR_MOVE_LINE).toContain(`「${heading}」`)
+    expect(SECTOR_MOVE_LINE).toContain('不寫成「外資賣超集中在某類股」')
+    expect(SECTOR_MOVE_LINE).toContain('也不能反過來證明沒有影響')
   })
 })

@@ -37,7 +37,7 @@ analyst tier1／tier2、synthesizer、narrative-writer 共用，換場景時也�
 
 `thinking-methods.ts` 是 analyst tier1／tier2、decomposer、synthesizer、editor、narrative-writer、podcast-writer 共用的思考方法（`THINKING_METHODS_SECTION`），#234 取自 baguanomics 從財經直播思路軌跡歸納的方法，換場景時也要一起換。
 
-`market-reading.ts` 是 analyst tier1／tier2、synthesizer、narrative-writer、podcast-writer、viewpoints-debate 共用的判讀檢查（`MARKET_READING_SECTION`：法人買賣超拆項、通膨與利率定價、行情標籤基準、融資資料日、衝擊與信用的檢查問題），#150 取自 baguanomics 蒸餾的框架，換場景時也要一起換。
+`market-reading.ts` 是 analyst tier1／tier2、synthesizer、narrative-writer、podcast-writer、viewpoints-debate 共用的判讀檢查（`MARKET_READING_SECTION`：法人買賣超拆項、通膨與利率定價、行情標籤基準、融資資料日、衝擊與信用的檢查問題），#150 取自 baguanomics 蒸餾的框架，換場景時也要一起換。其中類股漲跌幅的讀法（`SECTOR_MOVE_LINE`）editor 也單獨帶入。
 
 `data-reading.ts` 是判讀市場數據的共用規則：資料日一致、只當背景的序列、利率路徑、目標區間的生效日與碼數。
 analyst tier1／tier2、synthesizer、editor、narrative-writer、podcast-writer、viewpoints-debate 使用；editor 不帶利率路徑，改帶目標區間那一段。換場景時也要一起換。
