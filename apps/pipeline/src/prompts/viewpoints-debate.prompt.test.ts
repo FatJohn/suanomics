@@ -26,6 +26,11 @@ describe('反證 system prompt', () => {
     expect(COUNTERPOINT_PROMPT).toContain('官方澄清或否認')
   })
 
+  // 12/22 影子報告：拿「連四個交易日收高」反駁日銀與美國政策的影響，還排成最強的一則。
+  it('指數或類股漲跌不能用來反駁消息的影響', () => {
+    expect(COUNTERPOINT_PROMPT).toContain('指數或類股的漲跌不能用來反駁某個消息或政策的影響')
+  })
+
   it('要求由強到弱排序', () => {
     expect(COUNTERPOINT_PROMPT).toContain('由強到弱')
   })

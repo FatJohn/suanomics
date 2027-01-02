@@ -234,3 +234,39 @@ describe('checkSentence', () => {
     expect(checkSentence('會議有 4 項決議。', buildSourcePool([{ text: '第 4 次會議 4 項決議', source: null }]))).toEqual({ unsourced: [], sources: [] })
   })
 })
+
+// #287：類股漲跌幅進快照後，文章寫「下跌 0.92%」不帶負號，也要對得回該類股，不能被當成沒有出處刪掉。
+describe('類股單日漲跌幅', () => {
+  const anchors = [
+    { seriesId: 'twse-sector-semiconductor-pct', displayName: '半導體類股', asOf: '2026-12-31', value: -0.92, displayValue: -0.92 },
+    { seriesId: 'twse-sector-shipping-pct', displayName: '航運類股', asOf: '2026-12-31', value: 1.07, displayValue: 1.07 },
+  ]
+  const block = '### 台股類股指數（單日漲跌幅）\n- 半導體類股：-0.92%（2026-12-31、前值 +0.98%、由漲轉跌）\n- 航運類股：+1.07%（2026-12-31）'
+  const sectorPool = buildSourcePool(snapshotMaterials(block, anchors), anchorValues(anchors))
+
+  it('照寫漲跌幅有出處，快照沒有的漲跌幅沒有', () => {
+    expect(checkSentence('12/31 半導體類股下跌 0.92%、航運類股上漲 1.07%。', sectorPool)).toEqual({
+      unsourced: [],
+      sources: [
+        { kind: 'series', seriesId: 'twse-sector-semiconductor-pct', asOf: '2026-12-31' },
+        { kind: 'series', seriesId: 'twse-sector-shipping-pct', asOf: '2026-12-31' },
+      ],
+    })
+    expect(checkSentence('12/31 鋼鐵類股下跌 2.35%。', sectorPool).unsourced).toEqual([2.35])
+  })
+
+  // 類股的值多半是 0～5 的小百分比，不限定句子的話，捏造的小數字幾乎都撞得到一條。
+  it('句子沒寫到該類股時，不拿它的漲跌幅當出處', () => {
+    for (const s of ['出口年增 1.07%。', '半導體出口年減 0.92%。', '類股輪動加快，出口年增 1.07%。', '鋼鐵類股下跌 0.92%。'])
+      expect(checkSentence(s, sectorPool).unsourced, s).toHaveLength(1)
+  })
+
+  it('新聞寫過同一個數字時，出處仍是新聞', () => {
+    const withNews = buildSourcePool([...snapshotMaterials(block, anchors), { text: '上修經濟成長率 0.9 個百分點', source: NEWS }], anchorValues(anchors))
+    expect(checkSentence('主計總處上修經濟成長率 0.9 個百分點。', withNews)).toEqual({ unsourced: [], sources: [NEWS] })
+  })
+
+  it.each(['半導體股下跌 0.92%。', '半導體、航運類股分別下跌 0.92% 與上漲 1.07%。', '半導體族群收跌 0.92%。', '半導體類指數下跌 0.92%。'])('常見寫法認得到類股：%s', (s) => {
+    expect(checkSentence(s, sectorPool).unsourced).toEqual([])
+  })
+})

@@ -77,6 +77,15 @@ export const marketDataFixtures: FixtureManifest = {
       note: '指數行情（MI_INDEX）。',
     },
     {
+      file: 'twse-mi-index-legacy.json',
+      kind: 'json',
+      origin: 'captured',
+      url: 'https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&type=IND',
+      capturedAt: '2027-01-01',
+      transform: '只留第一張表（價格指數）裡 twse-sectors.ts 用到的列與加權指數',
+      note: '類股單日漲跌幅的主來源（OpenAPI MI_INDEX 05:21 才更新）。漲跌百分比欄自帶負號。',
+    },
+    {
       file: 'twse-mi-qfiis-cat.json',
       kind: 'json',
       origin: 'captured',

@@ -2,6 +2,7 @@ import type { MarketBrief } from '@suanomics/shared'
 import { FORBIDDEN_PHRASES } from '@suanomics/shared'
 import { describe, expect, it } from 'vitest'
 import { formatUserContent } from '../agents/narrative-writer.js'
+import { SECTOR_MOVE_LINE } from './market-reading.js'
 import { NARRATIVE_CLAIM_LEDGER_INSTRUCTION, NARRATIVE_WRITER_SYSTEM_PROMPT, NARRATIVE_WRITER_WEEKEND_SYSTEM_PROMPT } from './narrative-writer.prompt.js'
 import { FORBIDDEN_PHRASES_LINE } from './source-authority.js'
 
@@ -296,5 +297,49 @@ describe('主題段要有台股落點，判斷與改判條件逐項對應', () =
   it('改判條件一項只對一個判斷，並寫出變化方向', () => {
     expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('一項條件只對應一個')
     expect(NARRATIVE_WRITER_SYSTEM_PROMPT).toContain('「細節揭露」「出現實質變化」')
+  })
+})
+
+// #287：下面的例子都是上一段那些規則已經寫進 prompt 之後的產出，所以補的是規則沒講到的情況。
+describe('盤面與央行段落的產業落點（#287）', () => {
+  const P = NARRATIVE_WRITER_SYSTEM_PROMPT
+
+  it('產業要有素材寫明的管道，類股漲跌不能代替管道', () => {
+    expect(P).toContain('# 盤面與央行段落的產業落點')
+    expect(P).toContain('管道只能取自 analyst 結果、新聞或引用來源')
+    expect(P).toContain('找不到管道就只寫資金條件、不點名受影響的產業')
+    expect(P).toContain(SECTOR_MOVE_LINE)
+  })
+
+  // 12/22：「對台股的傳導目前看不到具體事實」整段留在正文，因為散文風格節允許「目前還看不出…」。
+  it('自己寫明看不出台股影響的新聞整則刪掉，「目前還看不出」只限判斷的一部分', () => {
+    expect(P).toContain('把那則新聞整個刪掉、不留下說明句')
+    expect(P).toContain('只限已經寫出台股影響的新聞')
+  })
+
+  // 12/22 小標「政策變數尚未壓抑盤面」。
+  it('小標、結論句與結尾也不拿指數或類股漲跌推論消息的影響', () => {
+    expect(P).toContain('「政策變數尚未壓抑盤面」')
+  })
+
+  it('漲跌不能否定前一天的說法，靠漲跌反駁消息影響的反證不採用', () => {
+    expect(P).toContain('前一天追蹤的說法也不能用指數漲跌判定成立或被推翻')
+    expect(P).toContain('用指數或類股漲跌反駁消息影響的反證不採用')
+  })
+
+  it('尚無可檢驗資料、曝險看不出來的支線也刪掉', () => {
+    expect(P).toContain('「尚無可檢驗資料」「曝險看不出來」')
+  })
+
+  // 12/29 影子報告：古巴自成一段，台股落點只有「若擴大」加上「曝險看不出來」，還拿歐股收漲說衝擊較小。
+  it('只靠「若事件擴大」才碰得到台股的新聞撐不起一段，海外股市漲跌也不能證明衝擊大小', () => {
+    expect(P).toContain('要等事件擴大才碰得到台股')
+    expect(P).toContain('海外股市也一樣')
+  })
+
+  // 12/21 結尾：揭露 OpenAI 貸款的金額、利率，信貸壓力的判斷就會增強。
+  it('資訊揭露本身不算改判條件', () => {
+    expect(P).toContain('資訊被揭露本身不代表壓力變大或變小')
+    expect(P).toContain('信貸壓力的判斷就要下修')
   })
 })
